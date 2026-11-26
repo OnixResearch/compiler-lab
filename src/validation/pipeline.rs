@@ -109,6 +109,9 @@ struct StageFailure {
     seed: u64,
     source: String,
     input_blake3: String,
+    input: Option<[u64; 2]>,
+    expected: Option<u64>,
+    observed: Option<u64>,
     tool: String,
     tool_blake3: String,
 }
@@ -318,6 +321,9 @@ fn run_case(
                     .map(|path| path.display().to_string())
                     .unwrap_or_default(),
                 input_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
+                input: None,
+                expected: None,
+                observed: None,
                 tool: report.charon_version.clone(),
                 tool_blake3: report.charon_blake3.clone(),
             });
@@ -434,6 +440,9 @@ fn run_case(
                     .map(|path| path.display().to_string())
                     .unwrap_or_default(),
                 input_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
+                input: observation.mismatch.as_ref().map(|mismatch| mismatch.input),
+                expected: observation.mismatch.as_ref().map(|mismatch| mismatch.expected),
+                observed: observation.mismatch.as_ref().and_then(|mismatch| mismatch.observed),
                 tool: c_compiler.display().to_string(),
                 tool_blake3: hash_file(c_compiler)?,
             });
@@ -648,6 +657,173 @@ fn parse_values(stdout: &str) -> Result<Option<Vec<u64>>> {
     Ok(values.ok())
 }
 
+fn fresh_report(charon_version: &str, charon_blake3: &str, eurydice_blake3: &str) -> Report {
+    Report {
+        schema: 1,
+        outcome: Outcome::Pass,
+        charon_version: charon_version.to_owned(),
+        charon_blake3: charon_blake3.to_owned(),
+        eurydice_blake3: eurydice_blake3.to_owned(),
+        rust_blake3: None,
+        generated_c_blake3: None,
+        aeneas: Vec::new(),
+        stages: Vec::new(),
+        observations: Vec::new(),
+        failures: Vec::new(),
+    }
+}
+
+fn reduce_c_execution(
+    session: &mut Session,
+    options: &Options,
+    retained: &serde_json::Value,
+    failure: &serde_json::Value,
+    seed: u64,
+    original_size: usize,
+) -> Result<bool> {
+    let input: [u64; 2] = serde_json::from_value(
+        failure
+            .get("input")
+            .cloned()
+            .context("The retained C failure has no input")?,
+    )
+    .context("Decode the retained C failure input")?;
+    let expected = failure
+        .get("expected")
+        .and_then(serde_json::Value::as_u64)
+        .context("The retained C failure has no expected value")?;
+    let observed = failure
+        .get("observed")
+        .and_then(serde_json::Value::as_u64)
+        .context("The retained C failure has no observed value")?;
+    let mut case = generate(seed, original_size);
+    case.inputs = vec![input];
+    let expected_values = case.expected();
+    ensure!(
+        expected_values.first() == Some(&expected),
+        "The reduced input does not keep the original expected value"
+    );
+    let changed_probe = case.to_rust_probe(ENTRY);
+    let original_source_matches = blake3::hash(changed_probe.as_bytes()).to_hex().to_string()
+        == failure
+            .get("input_blake3")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+    let charon = tools::locate(options.charon.as_deref(), "charon")?;
+    let charon_version = tools::version(session, "charon", &charon)?;
+    ensure!(
+        snapshots::supported_charon(&charon_version),
+        "The Charon version {} is not supported",
+        charon_version
+    );
+    let charon_blake3 = hash_file(&charon)?;
+    let eurydice = tools::locate(options.eurydice.as_deref(), "eurydice")?;
+    let eurydice_blake3 = hash_file(&eurydice)?;
+    let c_compiler = resolve_c_compiler(&options.c_compiler)?;
+    let c_blake3 = hash_file(&c_compiler)?;
+    let glue = resolve_glue(&eurydice, &options.glue_header)?;
+    let toolchain = Toolchain::resolve(session, &options.common.toolchain)?;
+    let tool_matches = failure
+        .get("tool_blake3")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|hash| hash == c_blake3)
+        && retained
+            .get("charon_blake3")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|hash| hash == charon_blake3)
+        && retained
+            .get("eurydice_blake3")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|hash| hash == eurydice_blake3);
+    let matches = |item: &StageFailure| {
+        item.input == Some(input)
+            && item.expected == Some(expected)
+            && item.observed == Some(observed)
+    };
+    let mut first = fresh_report(&charon_version, &charon_blake3, &eurydice_blake3);
+    run_case(
+        session,
+        &mut first,
+        &case,
+        &expected_values,
+        &session.root.join("reduced/input"),
+        &charon,
+        &eurydice,
+        &glue,
+        &c_compiler,
+        &toolchain,
+        None,
+    )?;
+    let first_failure = first
+        .failures
+        .iter()
+        .find(|item| item.stage == "c-execution");
+    let first_match = first_failure.is_some_and(matches);
+    let source = first_failure.map(|item| item.source.clone());
+    let mut final_report = fresh_report(&charon_version, &charon_blake3, &eurydice_blake3);
+    run_case(
+        session,
+        &mut final_report,
+        &case,
+        &expected_values,
+        &session.root.join("reduced/final"),
+        &charon,
+        &eurydice,
+        &glue,
+        &c_compiler,
+        &toolchain,
+        None,
+    )?;
+    let final_failure = final_report
+        .failures
+        .iter()
+        .find(|item| item.stage == "c-execution");
+    let final_match = final_failure.is_some_and(matches);
+    let passed = tool_matches && original_source_matches && first_match && final_match;
+    let outcome = if passed {
+        Outcome::Pass
+    } else {
+        Outcome::Unverified
+    };
+    let source_blake3 = blake3::hash(changed_probe.as_bytes()).to_hex().to_string();
+    let reduction = serde_json::json!({
+        "schema": 1,
+        "outcome": outcome,
+        "stage": "c-execution",
+        "seed": seed,
+        "original_size": original_size,
+        "input": input,
+        "expected": expected,
+        "observed": observed,
+        "reduced_inputs": [input],
+        "proposals": [{"inputs": [input], "matched": first_match}],
+        "tool_matches": tool_matches,
+        "original_source_matches": original_source_matches,
+        "source": source,
+        "source_blake3": source_blake3,
+        "final_mismatch": final_failure.map(|item| serde_json::json!({
+            "input": item.input,
+            "expected": item.expected,
+            "observed": item.observed,
+        })),
+        "final_matches": final_match,
+        "detail": if passed {
+            "The reduced C disagreement replayed"
+        } else {
+            "The reduced C disagreement did not replay"
+        },
+    });
+    session.write("reduction.json", &reduction)?;
+    session.finish(
+        &serde_json::json!({
+            "schema": 1,
+            "outcome": outcome,
+            "reduction": "reduction.json",
+        }),
+        passed,
+    )
+}
+
 fn reduce_pipeline(session: &mut Session, retained: &Path, options: &Options) -> Result<bool> {
     let report: serde_json::Value = serde_json::from_slice(
         &fs::read(retained.join("pipeline.json"))
@@ -659,10 +835,10 @@ fn reduce_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
         .and_then(serde_json::Value::as_array)
         .and_then(|items| items.first())
         .context("The retained pipeline has no stage failure")?;
-    ensure!(
-        failure.get("stage").and_then(serde_json::Value::as_str) == Some("charon"),
-        "The retained failure is not a Charon stage"
-    );
+    let stage = failure
+        .get("stage")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
     let seed = failure
         .get("seed")
         .and_then(serde_json::Value::as_u64)
@@ -681,6 +857,13 @@ fn reduce_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
         .get("size")
         .and_then(serde_json::Value::as_u64)
         .context("The retained request has no size")? as usize;
+    if stage == "c-execution" {
+        return reduce_c_execution(session, options, &report, failure, seed, original_size);
+    }
+    ensure!(
+        stage == "charon",
+        "The retained failure is not a supported stage"
+    );
     let original_probe = generate(seed, original_size).to_rust_probe(ENTRY);
     let original_hash = blake3::hash(original_probe.as_bytes()).to_hex().to_string();
     let original_source_matches = original_hash

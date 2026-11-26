@@ -220,5 +220,33 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
             .unwrap()
             .contains("expected")
     );
+    assert!(failure["input"].is_array());
+    assert!(failure["expected"].is_number());
+    assert!(failure["observed"].is_number());
+
+    let reduce_out = root.join("reduced");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&reduce_out)
+        .arg("--reduce")
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--eurydice")
+        .arg(&eurydice)
+        .arg("--glue-header")
+        .arg(&glue)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let reduction: serde_json::Value =
+        serde_json::from_slice(&fs::read(reduce_out.join("reduction.json")).unwrap()).unwrap();
+    assert_eq!(reduction["outcome"], "pass");
+    assert_eq!(reduction["final_matches"], true);
+    assert_eq!(reduction["tool_matches"], true);
+    assert_eq!(reduction["original_source_matches"], true);
+    assert_eq!(reduction["reduced_inputs"][0], failure["input"]);
     let _ = fs::remove_dir_all(&root);
 }
