@@ -990,6 +990,15 @@ No symbolic result or witness replay ran.
 The [receipt](../validation/owi/receipt.json) records the shared gate.
 This record tracks [#146](https://github.com/brittonr/compiler-lab/issues/146), [#147](https://github.com/brittonr/compiler-lab/issues/147), [#148](https://github.com/brittonr/compiler-lab/issues/148), [#149](https://github.com/brittonr/compiler-lab/issues/149), [#150](https://github.com/brittonr/compiler-lab/issues/150), and [#158](https://github.com/brittonr/compiler-lab/issues/158).
 
+### Owi facts gate
+
+No Owi toolchain is available.
+No abstract invariant or division fact was imported.
+No search or worker benchmark ran.
+No counterexample feedback campaign ran.
+The [receipt](../validation/owi_facts/receipt.json) records the shared gate.
+This record tracks [#155](https://github.com/brittonr/compiler-lab/issues/155), [#156](https://github.com/brittonr/compiler-lab/issues/156), and [#157](https://github.com/brittonr/compiler-lab/issues/157).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
