@@ -13,6 +13,16 @@ import sys
 from pathlib import Path
 
 
+def directory_size(path: Path) -> int:
+    total = 0
+    for root, _, files in os.walk(path):
+        for name in files:
+            file = Path(root) / name
+            if file.is_file():
+                total += file.stat().st_size
+    return total
+
+
 def imports_of(text: str) -> list[str]:
     return [
         line.strip()
@@ -124,6 +134,7 @@ def main() -> int:
     parser.add_argument("--allow-sorry", action="store_true")
     parser.add_argument("--check-each-pass", action="store_true")
     parser.add_argument("--timeout-ms", type=int, default=300_000)
+    parser.add_argument("--max-storage-mib", type=int, default=0)
     args = parser.parse_args()
 
     project = args.project.resolve()
@@ -261,8 +272,12 @@ def main() -> int:
     )
     original_bytes = original.stat().st_size
     reduced_bytes = reduced.stat().st_size if reduced_exists else 0
+    storage_bytes = directory_size(out)
+    storage_budget = args.max_storage_mib * 1024 * 1024
+    storage_exceeded = storage_budget > 0 and storage_bytes > storage_budget
     passed = (
-        toolchain_matches
+        not storage_exceeded
+        and toolchain_matches
         and args.marker in original.read_text()
         and original_guard["exit"] == 0
         and minimize["exit"] == 0
@@ -318,6 +333,9 @@ def main() -> int:
         "minimize_stderr": "minimize.stderr",
         "reduced_guard": reduced_guard,
         "marker_present": marker_present,
+        "storage_bytes": storage_bytes,
+        "storage_budget_bytes": storage_budget,
+        "storage_exceeded": storage_exceeded,
         "detail": (
             "The reduced Lean source keeps the marker and replays the guard"
             if passed
