@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a Lean library identity check and build command.
 - Record the CIRCT HW/Comb export gate for the signed-scale pilot.
 - Add a live ast-grep mutation provider to source-fuzz.
 - Run a fresh Verus artifact recheck when the submission requests it.

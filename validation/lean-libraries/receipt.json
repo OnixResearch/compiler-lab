@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "issues": [
+    273,
+    274
+  ],
+  "outcome": "pass",
+  "mode": "check",
+  "manifest": "/Users/brittonr/git/compiler-lab/validation/lean-libraries/manifest.json",
+  "manifest_sha256": "1690a3044b0cd967d04e69366e165635daea1186301d78b1734c0e9d662a9523",
+  "checkouts": [
+    {
+      "name": "Physlib",
+      "checkout": "/Users/brittonr/git/compiler-lab/.tools/lean-libraries/physlib",
+      "revision": "56430c65b76f73c7c25fc03eed46be1d888520bb",
+      "target": "Physlib",
+      "lean": "leanprover/lean4:v4.36.0",
+      "outcome": "pass",
+      "problems": [],
+      "head": "56430c65b76f73c7c25fc03eed46be1d888520bb",
+      "lake_manifest_sha256": "ac0b49b342a1356e67cd7f4c4a1ea5938bfc6ca8026ba2cce86170100e5962f0",
+      "lean_toolchain_sha256": "9387b82b68652509fde6b2b4c61210a71fcc4b68b65d02f025414e000d47b567",
+      "recorded": {
+        "jobs": 9785,
+        "elapsed_ms": 1899710
+      }
+    },
+    {
+      "name": "CSLib",
+      "checkout": "/Users/brittonr/git/compiler-lab/.tools/lean-libraries/cslib",
+      "revision": "7c95c37f952458306479b64468cb98d101ee1cf1",
+      "target": "Cslib",
+      "lean": "leanprover/lean4:v4.37.0-rc1",
+      "outcome": "pass",
+      "problems": [],
+      "head": "7c95c37f952458306479b64468cb98d101ee1cf1",
+      "lake_manifest_sha256": "f8dae0425a152a30a2bff92300374e438e43f0cf37f053b51c72bd03caa3847a",
+      "lean_toolchain_sha256": "f11739c25d1640e2b3fda8a98af6d64e97d7b2b1c99840535587a9079b3afee7",
+      "recorded": {
+        "jobs": 6833,
+        "elapsed_ms": 859610
+      }
+    }
+  ],
+  "builds": [
+    {
+      "name": "Physlib",
+      "status": "not-run",
+      "reason": "The check mode does not build"
+    },
+    {
+      "name": "CSLib",
+      "status": "not-run",
+      "reason": "The check mode does not build"
+    }
+  ],
+  "notes": [
+    "A passing build is not proof admission of any theorem.",
+    "The two libraries do not share a Lean toolchain.",
+    "The arms stay opt-in and out of default lanes.",
+    "The check mode uses the recorded build costs."
+  ]
+}
