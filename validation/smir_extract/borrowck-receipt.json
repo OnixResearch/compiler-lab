@@ -3,7 +3,7 @@
   "issue": 197,
   "toolchain": "nightly-2026-10-26",
   "compiler": "rustc 1.101.0-nightly (76456a688 2026-10-25)",
-  "extractor_sha256": "568b8e639504b3afccbc30bac1225ade6db0ec62e5cb25c1bda5c5de24ad4b35",
+  "extractor_sha256": "8d63aeb77c1e43ebe64160cdec10500b4bdb49fa0bfdc09f0c4abfb14e779f7e",
   "fixture_sha256": "c0c4c2a89039448863b0daf0e73511d914286cfd665fc56be32e2578d2e614c3",
   "build": "pass",
   "run": {
@@ -27,6 +27,20 @@
           "checked_set",
           "write_through"
         ],
+        "may_writes": [
+          "((*_1).0: u64)",
+          "(*_1)",
+          "_0",
+          "_10",
+          "_2",
+          "_3",
+          "_4",
+          "_5",
+          "_6",
+          "_7",
+          "_8",
+          "_9"
+        ],
         "exit": "_2@bb2[1] _3@bb1[2] _4@bb0[8] _4@bb1[0] _5@bb1[1] _6@bb1[5] _6@bb2[0]"
       },
       {
@@ -45,6 +59,17 @@
           "_9"
         ],
         "calls": [],
+        "may_writes": [
+          "((*_1).0: u64)",
+          "_0",
+          "_10",
+          "_3",
+          "_4",
+          "_5",
+          "_7",
+          "_8",
+          "_9"
+        ],
         "exit": "_10@bb2[10] _10@bb2[11] _3@bb1[9] _3@bb2[3] _4@bb0[5] _4@bb1[8] _4@bb2[2] _5@bb0[4] _5@bb1[0] _5@bb2[0] _7@bb1[5] _7@bb1[6] _8@bb1[7] _9@bb2[6] _9@bb2[7]"
       },
       {
@@ -59,6 +84,9 @@
         "calls": [
           "std::string::String::len"
         ],
+        "may_writes": [
+          "_2"
+        ],
         "exit": "_2@bb0[2] _2@bb1[0]"
       },
       {
@@ -72,6 +100,10 @@
         "calls": [
           "core::num::<impl u64>::wrapping_add"
         ],
+        "may_writes": [
+          "_3",
+          "_4"
+        ],
         "exit": "_3@bb0[4] _3@bb1[1] _4@bb0[4] _4@bb1[0]"
       },
       {
@@ -84,6 +116,11 @@
           "_3"
         ],
         "calls": [],
+        "may_writes": [
+          "(*_1)",
+          "_0",
+          "_3"
+        ],
         "exit": "_3@bb0[2] _3@bb0[3]"
       }
     ]
@@ -94,12 +131,13 @@
     "drop_terminators": true,
     "write_set": true,
     "call_set": true,
-    "summaries": false
+    "summaries": true
   },
   "limitations": [
-    "The borrow set, move paths, drop terminators, write places, and call targets are exported per body.",
-    "The write and call sets are the raw body facts, not an interprocedural may-effect summary.",
+    "The may-write summaries join direct callees over the local bodies.",
+    "The summaries are raw compiler facts, not #194 proof premises.",
     "The callees show no borrow because the mutable reference arrives as a parameter.",
+    "The profile excludes recursion, loops, raw pointers, and external calls.",
     "The default lanes stay unchanged."
   ]
 }

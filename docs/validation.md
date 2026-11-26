@@ -1041,8 +1041,9 @@ The extractor also exports `MoveData` move-outs with their places and locations,
 The `consume` body owns a `String` and shows two drop terminators.
 It exports each assigned place and each direct call target.
 The `write_through` body writes `(*_1)`, and `checked_set` writes `((*_1).0: u64)`.
-The [receipt](../validation/smir_extract/borrowck-receipt.json) records the borrows, moves, drops, writes, and calls.
-The sets are raw body facts, not an interprocedural may-effect summary.
+The [receipt](../validation/smir_extract/borrowck-receipt.json) records the borrows, moves, drops, writes, calls, and may-write summaries.
+The `caller` summary includes `((*_1).0: u64)` from `checked_set` and `(*_1)` from `write_through`, so the helper writes are visible interprocedurally.
+The summaries join direct callees over the local bodies; they are compiler facts, not #194 proof premises.
 Numeric compiler ids never leave the process.
 The fixture covers a cross-module call (`inner::helper`), a generic `wrap` instance, a struct, a branch, and a tuple return.
 

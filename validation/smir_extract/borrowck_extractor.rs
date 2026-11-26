@@ -22,7 +22,17 @@ use rustc_middle::util::Providers;
 use rustc_middle::ty::TyCtxt;
 use rustc_session::Session;
 
-static ITEMS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+#[derive(Clone)]
+struct Item {
+    name: String,
+    borrows: Vec<String>,
+    drops: usize,
+    writes: Vec<String>,
+    calls: Vec<String>,
+    exit: String,
+}
+
+static ITEMS: Mutex<Vec<Item>> = Mutex::new(Vec::new());
 
 fn escape(text: &str) -> String {
     text.replace('\\', "\\\\").replace('"', "\\\"")
@@ -100,15 +110,14 @@ fn record(tcx: TyCtxt<'_>, def_id: rustc_span::def_id::LocalDefId) {
     writes.dedup();
     calls.sort();
     calls.dedup();
-    ITEMS.lock().unwrap().push(format!(
-        "{{\"name\":\"{}\",\"borrows\":{},\"drops\":{},\"writes\":{},\"calls\":{},\"exit\":\"{}\"}}",
-        escape(&name),
-        serde_like(&borrows),
+    ITEMS.lock().unwrap().push(Item {
+        name,
+        borrows,
         drops,
-        serde_like(&writes),
-        serde_like(&calls),
-        escape(&exit),
-    ));
+        writes,
+        calls,
+        exit,
+    });
 }
 
 type MirBorrowckFn = for<'tcx> fn(
@@ -153,8 +162,52 @@ impl Callbacks for Extract {
 
     fn after_analysis<'tcx>(&mut self, _compiler: &Compiler, _tcx: TyCtxt<'tcx>) -> Compilation {
         let mut items = ITEMS.lock().unwrap().clone();
-        items.sort();
-        println!("{{\"schema\":1,\"items\":[{}]}}", items.join(","));
+        items.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut writes: std::collections::BTreeMap<String, Vec<String>> =
+            std::collections::BTreeMap::new();
+        let mut calls: std::collections::BTreeMap<String, Vec<String>> =
+            std::collections::BTreeMap::new();
+        for item in &items {
+            writes.insert(item.name.clone(), item.writes.clone());
+            calls.insert(item.name.clone(), item.calls.clone());
+        }
+        let mut summaries = std::collections::BTreeMap::new();
+        for name in writes.keys() {
+            let mut seen = std::collections::BTreeSet::new();
+            let mut effect = writes[name].clone();
+            let mut pending = calls[name].clone();
+            while let Some(callee) = pending.pop() {
+                if !seen.insert(callee.clone()) {
+                    continue;
+                }
+                if let Some(callee_writes) = writes.get(&callee) {
+                    effect.extend(callee_writes.iter().cloned());
+                }
+                if let Some(callee_calls) = calls.get(&callee) {
+                    pending.extend(callee_calls.iter().cloned());
+                }
+            }
+            effect.sort();
+            effect.dedup();
+            summaries.insert(name.clone(), effect);
+        }
+        let rendered = items
+            .iter()
+            .map(|item| {
+                let effect = summaries.get(&item.name).cloned().unwrap_or_default();
+                format!(
+                    "{{\"name\":\"{}\",\"borrows\":{},\"drops\":{},\"writes\":{},\"calls\":{},\"may_writes\":{},\"exit\":\"{}\"}}",
+                    escape(&item.name),
+                    serde_like(&item.borrows),
+                    item.drops,
+                    serde_like(&item.writes),
+                    serde_like(&item.calls),
+                    serde_like(&effect),
+                    escape(&item.exit),
+                )
+            })
+            .collect::<Vec<_>>();
+        println!("{{\"schema\":1,\"items\":[{}]}}", rendered.join(","));
         Compilation::Stop
     }
 }
