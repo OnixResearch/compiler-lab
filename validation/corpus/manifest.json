@@ -112,6 +112,20 @@
       "cargo_lock_blake3": "e45af22396314be1bcb6cc6d697925879233e44646e47268689ab17feefb7406",
       "manifest": "Cargo.toml",
       "expected_reference": "success"
+    },
+    {
+      "name": "tree-sitter-language",
+      "origin": "https://crates.io/crates/tree-sitter-language/0.1.9",
+      "source": {
+        "kind": "snapshot",
+        "path": "tree-sitter-language-0.1.9",
+        "blake3": "8ba475cd9efd86b26f286885b5fdf8414d30a1b0acddd56f57a71ae9736c7c40"
+      },
+      "license": "MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "9c79ef9876230449e30ff037dc06f034e194db4683880b7a4adb68b7859eaed6",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
     }
   ]
 }
