@@ -28,6 +28,20 @@
       "cargo_lock_blake3": "b4421e33906e009c8f6f925454b9c3bd4b0e2c40ab9337e0dd39b7c9be81be34",
       "manifest": "Cargo.toml",
       "expected_reference": "success"
+    },
+    {
+      "name": "colorchoice",
+      "origin": "https://crates.io/crates/colorchoice/1.0.5",
+      "source": {
+        "kind": "snapshot",
+        "path": "colorchoice-1.0.5",
+        "blake3": "59853164a274902be0043401129466c43217b0298619e994f13f9885b9335ec2"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "e2176b791d2bf0b919cbb64e4ba9c6fb79c6f11abeb2c60a7f3524c7fdc1adc3",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
     }
   ]
 }
