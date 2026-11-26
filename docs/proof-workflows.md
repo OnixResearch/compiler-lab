@@ -118,6 +118,7 @@ The profile uses `--no-sorry` by default and marks a proof-preserving scope.
 `--allow-sorry` permits a diagnostic-only artifact and records any new `sorry`.
 A reduced source that fails the final guard is rejected.
 A new `sorry` fails the proof-preserving outcome; `--allow-sorry` is the diagnostic-only path.
+A different reduced diagnostic fails the final guard.
 
 ## Provenance
 
