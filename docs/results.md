@@ -1043,6 +1043,14 @@ No linked-byte ABI boundary proof ran.
 The [receipt](../validation/modular_proof/receipt.json) records the shared gate.
 This record tracks [#127](https://github.com/brittonr/compiler-lab/issues/127), [#128](https://github.com/brittonr/compiler-lab/issues/128), [#129](https://github.com/brittonr/compiler-lab/issues/129), and [#130](https://github.com/brittonr/compiler-lab/issues/130).
 
+### Inverse dataset gate
+
+The dataset format has no explicit inverse task direction.
+No information-budget field exists.
+No recovered C or IR was scored.
+The [receipt](../validation/inverse_dataset/receipt.json) records the gate.
+This record tracks [#123](https://github.com/brittonr/compiler-lab/issues/123).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

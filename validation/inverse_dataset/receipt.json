@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 123,
+  "checks": {
+    "task_direction": false,
+    "information_budget": false,
+    "semantic_scoring": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "The dataset format has no explicit inverse task direction.",
+    "No information-budget field exists.",
+    "No recovered C or IR was scored.",
+    "The default lanes stay unchanged."
+  ]
+}

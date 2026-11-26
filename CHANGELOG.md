@@ -81,6 +81,7 @@
 - Record the bit-vector certificate gate.
 - Record the proof milestone gate.
 - Record the modular proof gate.
+- Record the inverse dataset gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.
