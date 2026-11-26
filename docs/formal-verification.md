@@ -863,6 +863,9 @@ The upstream binary decoder remains trusted.
 An admitted case needs `--timeout-ms 600000` here, because each theorem takes 75 to 116 s.
 The shared default is `30000`, which stops every admitted case, so name a longer timeout.
 `--generation switch` generates one fixed switch shape from the seed. A sweep over seeds 0 through 23 admits two shapes: seed 21 (`word_wrap`) proves in 113 s, and seed 22 (no arms) proves too. The other 22 seeds report `unsupported` at once with the span rule.
+A temporary `BI_br_table` and `BI_cvtop` guard let a dense module pass the feature guard.
+The equality-chain replay still exceeded 40 seconds at bounds 12 through 24.
+Dense switches remain unsupported until the replay has a bounded proof.
 `inventory.json` pins those 24 verdicts, and a test reads them back against the admission.
 The switch profile keeps one step, so `--size` does not change its case.
 A replay of the generated switch session passes in 116 s and keeps the same generator identity.

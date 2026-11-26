@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Record the dense-switch feature-guard finding.
 - Port SemantEq to Lean 4.33 and record the build.
 - Add a pinned Lean REPL session adapter.
 - Add a native-artifact consumer with recheck and report acceptance.
