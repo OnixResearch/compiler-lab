@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "issue": 242,
+  "checks": {
+    "lli": true,
+    "native": true,
+    "llubi": false,
+    "llvm_reduce": true
+  },
+  "run": true,
+  "fixtures": [
+    {
+      "name": "add",
+      "source_sha256": "602f63f1868c6a1da2f8a97b0b224218e4e170795421ac6e73ebb2beb9081bae",
+      "inputs": [20, 22],
+      "expected": 42,
+      "lli": 42,
+      "native": 42,
+      "outcome": "pass"
+    },
+    {
+      "name": "high_bit_truncation",
+      "source_sha256": "05d2c3d6257ea1fbe6cd4b8dd17b32898e8e8f3a6b76b9f39de2ec36df3d6a57",
+      "inputs": [1099511627776, 1],
+      "expected": 1099511627777,
+      "lli": 1,
+      "native": 1,
+      "outcome": "disagreement"
+    }
+  ],
+  "reduction": {
+    "subject": "high_bit_truncation",
+    "predicate": "lli output equals 1",
+    "reduced_sha256": "46b4657504bb36e79dbc1a85df4691b9934835bb0347d99eedabf9f998500a93",
+    "lines_before": 16,
+    "lines_after": 9,
+    "reduced_output": 1,
+    "outcome": "reproduced"
+  },
+  "tools": {
+    "llvm": "21.1.8",
+    "lli": true,
+    "llvm_reduce": true,
+    "llubi": false
+  },
+  "limitations": [
+    "The llubi interpreter is absent from the LLVM 21.1.8 package, so lli supplied the IR execution.",
+    "The fixtures are frozen loop-free integer functions, not generated Cases.",
+    "The native run comes from llc and clang on the same IR.",
+    "The default lanes stay unchanged."
+  ]
+}

@@ -1310,6 +1310,10 @@ compiler-lab validate llvm-pair \
 
 The checker runs on the exact retained modules in the requested direction.
 An equivalence request checks both directions.
+The `validation/llvm_exec/receipt.json` lane runs frozen loop-free integer fixtures through `lli` and the native `llc` and `clang` output.
+The high-bit truncation control returns `1` where the full-width reference returns `1099511627777`.
+`llvm-reduce` reproduces the reduced subject at nine lines.
+The `llubi` interpreter is absent from LLVM 21.1.8.
 The exclude policy bounds the obligation to concrete inputs, and the checker skips undef and poison inputs.
 The preserve-symbolic policy keeps them in the obligation and skips the native replay.
 The symbolic profile waives only the shapes the native replay alone refuses.
