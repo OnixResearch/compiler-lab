@@ -166,6 +166,7 @@ class EvidenceContractTests(unittest.TestCase):
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_REPORT = ROOT / "src/validation/repair/submissions/artifact/report.json"
 REPAIR_REPORT = ROOT / "tests/fixtures/consumer/repair-submit.json"
+REPAIR_RUN = ROOT / "tests/fixtures/consumer/repair-run.json"
 
 
 class ProofConsumerTests(unittest.TestCase):
@@ -201,6 +202,33 @@ class ProofConsumerTests(unittest.TestCase):
             "verus_reexecuted": True,
             "rustc_reexecuted": False,
         }
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair(report)
+
+
+    def test_repair_run_requires_every_candidate(self):
+        self.assertEqual(consume.inspect("repair", REPAIR_RUN), "pass")
+        report = deepcopy(consume.load(REPAIR_RUN))
+        report["outcome"] = "fail"
+        self.assertEqual(consume.repair(report), "non_success")
+        report = deepcopy(consume.load(REPAIR_RUN))
+        report["candidates"][0]["accepted"] = False
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair(report)
+        report = deepcopy(consume.load(REPAIR_RUN))
+        report["candidates"][0]["acceptance_trace"]["accepted"] = False
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair(report)
+        report = deepcopy(consume.load(REPAIR_RUN))
+        report["candidates"][0]["claim"]["checked_source_blake3"] = "short"
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair(report)
+        report = deepcopy(consume.load(REPAIR_RUN))
+        report["summary"]["checked"] = 2
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair(report)
+        report = deepcopy(consume.load(REPAIR_RUN))
+        report["refinement"]["passed"] = False
         with self.assertRaises(consume.EvidenceError):
             consume.repair(report)
 

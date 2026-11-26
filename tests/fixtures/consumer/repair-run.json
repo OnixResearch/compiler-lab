@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "outcome": "pass",
+  "runner": "exverus-recheck",
+  "invoking": false,
+  "external_exit_code": null,
+  "external_detail": null,
+  "detail": null,
+  "summary": {
+    "status_files": 1,
+    "external_passed": 1,
+    "checked": 1,
+    "verus_passed": 1,
+    "lean_passed": 1,
+    "accepted": 1,
+    "rejected": 0,
+    "unknown": 0,
+    "unsupported": 0,
+    "contract_rejected": 0
+  },
+  "candidates": [
+    {
+      "task": "bounded-add",
+      "external_status": "verification_pass",
+      "verus": "pass",
+      "lean": "pass",
+      "accepted": true,
+      "reason": "Both independent provers accept the candidate",
+      "candidate": "/tmp/bounded-add/candidate.rs",
+      "detail": null,
+      "proof_status": "proved",
+      "claim": {
+        "contract": {
+          "schema": 1,
+          "module": "add",
+          "file": "test.rs"
+        },
+        "checked_source_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "checker_blake3": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "runtime_policy": "proof-only-lynette-comparison",
+        "lean_audit": null,
+        "admission": {
+          "schema": 1
+        },
+        "admission_theorem": "theorem bounded_add_refines_the_core",
+        "admission_core_blake3": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "semantic": null,
+      "acceptance_trace": {
+        "path": "/tmp/bounded-add/blake3",
+        "blake3": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "events": 8,
+        "accepted": true
+      }
+    }
+  ],
+  "checker_blake3": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "originals_manifest_blake3": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "refinement": {
+    "passed": true,
+    "checked": 1,
+    "failures": []
+  },
+  "semantic": null,
+  "artifact": null
+}

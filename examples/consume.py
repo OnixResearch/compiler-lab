@@ -199,7 +199,84 @@ def verus_artifact(value):
     return "pass"
 
 
+def repair_artifact(artifact):
+    require(isinstance(artifact, dict)
+            and artifact.get("claim") == "verus-source-rustc-object-hol-lab-eval-v2",
+            "The artifact claim differs")
+    require(proof_hex(artifact.get("source_sha256")), "The artifact source identity is absent")
+    recheck = artifact.get("recheck")
+    if recheck is not None:
+        require(isinstance(recheck, dict)
+                and recheck.get("verus_reexecuted") is False
+                and recheck.get("rustc_reexecuted") is False,
+                "The artifact recheck reused a tool")
+
+
+def repair_run(value):
+    require(value.get("schema") == 2, "Unsupported repair schema")
+    require(value.get("runner") in ("exverus-repair", "exverus-recheck"),
+            "The repair run family differs")
+    if value.get("outcome") != "pass":
+        return "non_success"
+    require(proof_hex(value.get("checker_blake3")), "The repair checker identity is absent")
+    require(proof_hex(value.get("originals_manifest_blake3")),
+            "The originals manifest identity is absent")
+    refinement = value.get("refinement")
+    require(isinstance(refinement, dict) and refinement.get("passed") is True,
+            "The admission refinement did not pass")
+    summary = value.get("summary")
+    require(isinstance(summary, dict)
+            and type(summary.get("checked")) is int and summary["checked"] > 0,
+            "The repair summary has no checked candidates")
+    require(summary.get("accepted") == summary["checked"],
+            "The repair summary has rejected candidates")
+    semantic = value.get("semantic")
+    if semantic is not None:
+        require(isinstance(semantic, dict) and semantic.get("passed") is True
+                and semantic.get("outcome") == "pass",
+                "The semantic gate did not pass")
+    rows = value.get("candidates")
+    require(isinstance(rows, list) and len(rows) == summary["checked"],
+            "The repair candidate count differs")
+    for row in rows:
+        require(isinstance(row, dict), "A repair candidate is invalid")
+        require(row.get("external_status") == "verification_pass",
+                "The external status is not a pass")
+        require(row.get("accepted") is True, "A repair candidate is not accepted")
+        require(row.get("proof_status") == "proved", "A repair proof status is not proved")
+        require(row.get("verus") == "pass" and row.get("lean") == "pass",
+                "A required prover did not pass")
+        claim = row.get("claim")
+        require(isinstance(claim, dict) and isinstance(claim.get("contract"), dict),
+                "A repair claim is absent")
+        require(proof_hex(claim.get("checked_source_blake3")),
+                "The checked source identity is absent")
+        require(proof_hex(claim.get("checker_blake3")),
+                "The claim checker identity is absent")
+        require(proof_hex(claim.get("admission_core_blake3")),
+                "The admission core identity is absent")
+        require(isinstance(claim.get("admission"), dict),
+                "The admission evidence is absent")
+        require(isinstance(claim.get("runtime_policy"), str)
+                and claim.get("runtime_policy"), "The runtime policy is absent")
+        row_semantic = row.get("semantic")
+        if row_semantic is not None:
+            require(isinstance(row_semantic, dict) and row_semantic.get("passed") is True
+                    and row_semantic.get("outcome") == "pass",
+                    "The candidate semantic gate did not pass")
+        trace = row.get("acceptance_trace")
+        require(isinstance(trace, dict) and trace.get("accepted") is True,
+                "The candidate acceptance trace is not accepted")
+        require(proof_hex(trace.get("blake3")), "The candidate trace identity is absent")
+    artifact = value.get("artifact")
+    if artifact is not None:
+        repair_artifact(artifact)
+    return "pass"
+
+
 def repair(value):
+    if value.get("schema") == 2:
+        return repair_run(value)
     schema(value, "repair submission")
     require(value.get("runner") == "repair-submit", "The repair family differs")
     if value.get("outcome") != "pass":
@@ -224,16 +301,7 @@ def repair(value):
                 "The semantic gate did not pass")
     artifact = value.get("artifact")
     if artifact is not None:
-        require(isinstance(artifact, dict)
-                and artifact.get("claim") == "verus-source-rustc-object-hol-lab-eval-v2",
-                "The artifact claim differs")
-        require(proof_hex(artifact.get("source_sha256")), "The artifact source identity is absent")
-        recheck = artifact.get("recheck")
-        if recheck is not None:
-            require(isinstance(recheck, dict)
-                    and recheck.get("verus_reexecuted") is False
-                    and recheck.get("rustc_reexecuted") is False,
-                    "The artifact recheck reused a tool")
+        repair_artifact(artifact)
     return "pass"
 
 

@@ -261,9 +261,9 @@ The gate then runs `verus-artifact --recheck` and requires a fresh pass.
 The fresh report records that Verus and rustc did not run.
 The [recheck submission](../src/validation/repair/submissions/artifact/submission-recheck.json) is the control.
 Without `recheck`, the gate consumes the retained proof only.
-The external consumer reads `verus-artifact` and `repair-submit` reports.
+The external consumer reads `verus-artifact`, `repair-submit`, and repair run/recheck reports.
 For an artifact report it requires the claim, source, object, bundle, function byte, and HOL identities.
-For a repair submission it requires the accepted check, acceptance trace, and refinement.
+For a repair submission or a repair run/recheck report it requires the accepted rows, trace, and refinement.
 It does not rerun the proof checkers.
 The submission report also keeps the production admission core digest and its finite refinement theorem.
 The `repair-protocol` check enumerates every typed evidence record and compares the core decision with the protocol decision.
