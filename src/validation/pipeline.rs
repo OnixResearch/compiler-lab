@@ -99,6 +99,20 @@ struct Report {
     stages: Vec<Stage>,
     observations: Vec<Observation>,
     failures: Vec<StageFailure>,
+    provenance: Vec<CaseProvenance>,
+}
+
+#[derive(Debug, Serialize)]
+struct CaseProvenance {
+    case: u64,
+    source: String,
+    source_blake3: String,
+    llbc: String,
+    llbc_blake3: String,
+    c: Vec<String>,
+    c_blake3: String,
+    span_count: usize,
+    mapping_status: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -220,6 +234,7 @@ pub fn run(options: Options) -> Result<bool> {
         stages: Vec::new(),
         observations: Vec::new(),
         failures: Vec::new(),
+        provenance: Vec::new(),
     };
     let mut passed = true;
     let aeneas = aeneas::Lane::prepare(&mut session, &options);
@@ -299,7 +314,7 @@ fn run_case(
     } else {
         &["--rustc-arg=--crate-type=lib", "--preset=eurydice"]
     };
-    let (_, root) = match snapshots::write_charon_llbc(
+    let (llbc_path, root) = match snapshots::write_charon_llbc(
         session,
         charon,
         &report.charon_version,
@@ -395,6 +410,27 @@ fn run_case(
         "c-output",
         &format!("{} generated C files", generated.len()),
     ));
+    let relative = |path: &Path| {
+        path.strip_prefix(&session.root)
+            .map(|path| path.display().to_string())
+            .unwrap_or_default()
+    };
+    let span_count = count_spans(&root);
+    report.provenance.push(CaseProvenance {
+        case: seed,
+        source: relative(&work.join("charon/source.rs")),
+        source_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
+        llbc: relative(&llbc_path),
+        llbc_blake3: hash_file(&llbc_path)?,
+        c: generated.iter().map(|path| relative(path)).collect(),
+        c_blake3: report.generated_c_blake3.clone().unwrap_or_default(),
+        span_count,
+        mapping_status: if span_count == 0 {
+            "unavailable".to_owned()
+        } else {
+            "tool_supplied".to_owned()
+        },
+    });
     let rust = rust_observation(session, toolchain, case, work, &probe, expected, seed)?;
     report.rust_blake3 = rust.blake3.clone();
     report.observations.push(rust.observation);
@@ -670,6 +706,7 @@ fn fresh_report(charon_version: &str, charon_blake3: &str, eurydice_blake3: &str
         stages: Vec::new(),
         observations: Vec::new(),
         failures: Vec::new(),
+        provenance: Vec::new(),
     }
 }
 
@@ -1121,6 +1158,17 @@ fn diagnostic_signature(text: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase()
+}
+
+fn count_spans(value: &serde_json::Value) -> usize {
+    match value {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .map(|(key, value)| usize::from(key == "span") + count_spans(value))
+            .sum(),
+        serde_json::Value::Array(items) => items.iter().map(count_spans).sum(),
+        _ => 0,
+    }
 }
 
 fn first_line(text: &str) -> String {

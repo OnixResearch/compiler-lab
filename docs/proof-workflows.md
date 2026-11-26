@@ -79,6 +79,8 @@ A retained stage failure replays with `--recheck`; the source hash, tool identit
 `--reduce` regenerates smaller Case sizes and retains the first Charon crash that matches the original diagnostic signature.
 A C execution disagreement records a `c-execution` stage failure with the failing input and the expected and observed values.
 `--reduce` also reduces a C disagreement to its failing input and replays the mismatch.
+Each case records the source, LLBC, and C paths and hashes, with an explicit mapping status.
+The pilot marks a missing source-span mapping as `unavailable`.
 Missing binaries produce `unavailable` with exit 1, without substitute tools.
 The report keeps each missing binary in `errors`.
 Probes use wrapping arithmetic, branches, and bounded loops and cannot panic.

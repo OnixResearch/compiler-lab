@@ -223,6 +223,13 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert!(failure["input"].is_array());
     assert!(failure["expected"].is_number());
     assert!(failure["observed"].is_number());
+    let provenance = report["provenance"].as_array().unwrap().first().unwrap();
+    assert_eq!(provenance["case"], 1);
+    assert_eq!(provenance["mapping_status"], "unavailable");
+    assert_eq!(provenance["span_count"], 0);
+    assert_eq!(provenance["source_blake3"], failure["input_blake3"]);
+    assert!(provenance["llbc_blake3"].is_string());
+    assert_eq!(provenance["c"].as_array().unwrap().len(), 1);
 
     let reduce_out = root.join("reduced");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
