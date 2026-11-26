@@ -503,6 +503,14 @@ The model records 25 source-line pins in `src/integer.rs` and `src/engine.rs`.
 The [receipt](../validation/interpret_model/receipt.json) records 5,120 vectors, 40 worker runs, no disagreement, and a failing control.
 A pass is concrete differential agreement, not a proof about the interpreter.
 
+The optional [Lean session adapter](../validation/lean_session/run.py) keeps immutable tactic states for one frozen theorem.
+Each step materializes the challenge and runs Lean 4.33.1 on a cold file.
+The adapter rejects `sorry`, extra axioms, a wrong step, a changed statement, a missing theorem, malformed proposals, and timeouts.
+A branch check proves that a failed child cannot change its sibling.
+A restarted session rejects a stale state identity.
+The [receipt](../validation/lean_session/receipt.json) records the transcript, accepted source, cold replay, and controls.
+A pass is one checked theorem, not a proof-search service or a REPL claim.
+
 ## Aeneas Rust to Lean stage
 
 `validate pipeline --aeneas PATH` translates the same Charon LLBC that Eurydice consumes into Lean with Aeneas.

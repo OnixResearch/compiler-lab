@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "issue": 218,
+  "outcome": "pass",
+  "mode": "session",
+  "manifest_sha256": "197e4817e48ddb356c6c16285811162843758c56abda17956ff7c8ff155aad70",
+  "lean": {
+    "path": ".tools/lean4331/lean-4.33.1-darwin_aarch64/bin/lean",
+    "version": "Lean (version 4.33.1, arm64-apple-darwin24.6.0, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)",
+    "sha256": "1b370cfcbf44e80d1b004ab1b1ab9a4c73951f9f7c242140bcff9bc577576554"
+  },
+  "challenge": {
+    "path": "challenge.lean",
+    "sha256": "f56f691f9ebfbeaab85d25a99f641507dcbac7778f39cff9460947e0a01e2132",
+    "theorem": "add_zero",
+    "statement": "theorem add_zero (n : Nat) : n + 0 = n"
+  },
+  "proposal": {
+    "path": "proposal.json",
+    "sha256": "d87a94e487d25953e7a5c53bd471c6552d3138034700e8b863f28c8d0d5636ec",
+    "steps": [
+      "rfl"
+    ]
+  },
+  "session": {
+    "epoch": 1795684966235454000,
+    "states": 4,
+    "transcript": [
+      {
+        "state": "1795684966235454000:2",
+        "parent": "1795684966235454000:1",
+        "tactic": "rfl",
+        "outcome": "pass",
+        "elapsed_ms": 166,
+        "axioms": []
+      },
+      {
+        "state": "1795684966235454000:4",
+        "parent": "1795684966235454000:3",
+        "tactic": "exact 0",
+        "outcome": "fail",
+        "elapsed_ms": 150,
+        "axioms": [
+          "sorryAx"
+        ]
+      }
+    ]
+  },
+  "accepted": {
+    "state": "1795684966235454000:2",
+    "steps": [
+      "rfl"
+    ],
+    "candidate": {
+      "path": "accepted.lean",
+      "sha256": "7ae0cc69e1b636ac93dc51f4c3294b6b59737f8964f45e654ec22e4e33bed0fb"
+    },
+    "cold_replay": {
+      "outcome": "pass",
+      "elapsed_ms": 150,
+      "stdout": "add_zero (n : Nat) : n + 0 = n\n'add_zero' does not depend on any axioms\n",
+      "stderr": "",
+      "axioms": []
+    }
+  },
+  "branches": {
+    "branch": "1795684966235454000:3",
+    "failed_state": "1795684966235454000:4",
+    "failed_outcome": "fail",
+    "sibling_outcome": "pass",
+    "stale_state": "rejected",
+    "restarted_state": "rejected"
+  },
+  "controls": {
+    "sorry": {
+      "outcome": "sorry",
+      "expected": "sorry",
+      "elapsed_ms": 150
+    },
+    "wrong_step": {
+      "outcome": "fail",
+      "expected": "fail",
+      "elapsed_ms": 149
+    },
+    "wrong_statement": {
+      "outcome": "fail",
+      "expected": "fail",
+      "elapsed_ms": 151
+    },
+    "extra_axiom": {
+      "outcome": "axioms",
+      "expected": "axioms",
+      "elapsed_ms": 149
+    },
+    "missing_theorem": {
+      "outcome": "fail",
+      "expected": "fail",
+      "elapsed_ms": 148
+    },
+    "malformed_proposal": {
+      "outcome": "rejected",
+      "expected": "rejected"
+    },
+    "timeout": {
+      "outcome": "timeout",
+      "expected": "timeout"
+    }
+  },
+  "budget": {
+    "steps": 8,
+    "states": 16,
+    "wall_ms": 30000
+  },
+  "limits": [
+    "The adapter checks one root theorem without Mathlib.",
+    "Each tactic step runs a cold Lean file check.",
+    "No persistent REPL process or pickle is used.",
+    "The adapter is a bounded session, not a proof-search service."
+  ]
+}
