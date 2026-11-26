@@ -291,6 +291,14 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert_eq!(mapping["origin"], "tool_supplied");
     assert_eq!(mapping["verified"], false);
     assert!(mapping["stale"].is_null());
+    let bundle: serde_json::Value = serde_json::from_slice(
+        &fs::read(out.join("cases/0000000000000001/bundle.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(bundle["case"], 1);
+    assert!(bundle["charon_blake3"].is_string());
+    assert_eq!(bundle["artifacts"]["c_libraries"].as_array().unwrap().len(), 2);
+    assert_eq!(bundle["artifacts"]["headers"].as_array().unwrap().len(), 1);
 
     let reduce_out = root.join("reduced");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
@@ -898,5 +906,13 @@ fn multiple_cases_keep_separate_provenance() {
         provenance[0]["c_libraries"][0]["path"],
         provenance[1]["c_libraries"][0]["path"]
     );
+    for seed in ["0000000000000001", "0000000000000002"] {
+        let bundle: serde_json::Value = serde_json::from_slice(
+            &fs::read(out.join(format!("cases/{seed}/bundle.json"))).unwrap(),
+        )
+        .unwrap();
+        assert!(bundle["artifacts"]["rust"]["sha256"].is_string());
+        assert_eq!(bundle["artifacts"]["c_libraries"].as_array().unwrap().len(), 2);
+    }
     let _ = fs::remove_dir_all(&root);
 }

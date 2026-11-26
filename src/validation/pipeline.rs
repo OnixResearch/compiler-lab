@@ -636,6 +636,24 @@ fn run_case(
             });
         }
     }
+    if let Some(entry) = report.provenance.iter().find(|entry| entry.case == seed) {
+        let bundle = serde_json::json!({
+            "schema": 1,
+            "case": seed,
+            "charon_version": report.charon_version,
+            "charon_blake3": report.charon_blake3,
+            "eurydice_blake3": report.eurydice_blake3,
+            "rustc_version": toolchain.version,
+            "rustc_blake3": toolchain.rustc_blake3,
+            "c_compiler": c_compiler.display().to_string(),
+            "c_compiler_blake3": hash_file(c_compiler)?,
+            "artifacts": entry,
+        });
+        fs::write(
+            work.join("bundle.json"),
+            serde_json::to_vec_pretty(&bundle)?,
+        )?;
+    }
     Ok(matched && rust_matched(&report.observations, seed))
 }
 
