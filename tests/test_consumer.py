@@ -167,6 +167,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_REPORT = ROOT / "src/validation/repair/submissions/artifact/report.json"
 REPAIR_REPORT = ROOT / "tests/fixtures/consumer/repair-submit.json"
 REPAIR_RUN = ROOT / "tests/fixtures/consumer/repair-run.json"
+REPAIR_SEMANTICS = ROOT / "tests/fixtures/consumer/repair-semantics.json"
 
 
 class ProofConsumerTests(unittest.TestCase):
@@ -239,6 +240,29 @@ class ProofConsumerTests(unittest.TestCase):
         report["refinement"]["passed"] = False
         with self.assertRaises(consume.EvidenceError):
             consume.repair(report)
+
+
+    def test_repair_semantics_requires_every_spec_control(self):
+        self.assertEqual(consume.inspect("repair-semantics", REPAIR_SEMANTICS), "pass")
+        report = deepcopy(consume.load(REPAIR_SEMANTICS))
+        report["outcome"] = "fail"
+        self.assertEqual(consume.repair_semantics(report), "non_success")
+        report = deepcopy(consume.load(REPAIR_SEMANTICS))
+        report["cases"][1]["passed"] = False
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair_semantics(report)
+        report = deepcopy(consume.load(REPAIR_SEMANTICS))
+        report["cases"][0]["verdict"]["corrected"] = False
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair_semantics(report)
+        report = deepcopy(consume.load(REPAIR_SEMANTICS))
+        report["domain_inputs"] = 0
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair_semantics(report)
+        report = deepcopy(consume.load(REPAIR_SEMANTICS))
+        report["safety"] = "other"
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair_semantics(report)
 
 
 if __name__ == "__main__":

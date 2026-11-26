@@ -317,7 +317,7 @@ Use the necessary fields in [the results contract](results.md#external-consumer-
 Keep unsigned 64-bit values exact.
 Do not parse them through JavaScript `Number`.
 Validation and proof families have their own checker gates and rejection controls.
-The consumer also checks the `verus-artifact`, `repair-submit`, and repair run/recheck report shapes.
+The consumer also checks the `verus-artifact`, `repair-submit`, repair run/recheck, and `repair-semantics` report shapes.
 Those readers bind the recorded identities and acceptance gates.
 They do not rerun the checkers.
 The repair fixture is a shape control, not a fresh repair pass.
@@ -333,6 +333,7 @@ python3 examples/consume.py inspect campaign runs/consumer-smoke/clif/campaign.j
 python3 examples/consume.py inspect verus-artifact src/validation/repair/submissions/artifact/report.json
 python3 examples/consume.py inspect repair tests/fixtures/consumer/repair-submit.json
 python3 examples/consume.py inspect repair tests/fixtures/consumer/repair-run.json
+python3 examples/consume.py inspect repair-semantics tests/fixtures/consumer/repair-semantics.json
 python3 -m unittest discover -s tests -p test_consumer.py
 ```
 

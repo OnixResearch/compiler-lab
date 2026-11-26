@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "scope": "A finite byte-buffer codec profile with corrected behavior inside the declared defect region and preservation outside it.",
+  "domain_inputs": 42,
+  "defect_region_inputs": 18,
+  "termination": "bounded",
+  "termination_checked": true,
+  "safety": "no-panic-in-enumerated-domain",
+  "useful_behavior": true,
+  "preservation": true,
+  "correction": true,
+  "cases": [
+    {
+      "name": "repaired",
+      "required": "preservation outside and correction inside",
+      "candidate_blake3": "af3a9d94476453ce2d06424cf318ea2abf9f0c8fb7e1de24aa6faa791cb24a1a",
+      "termination": "bounded",
+      "verdict": {
+        "budget_exceeded": false,
+        "corrected": true,
+        "inside_failures": [],
+        "outside_failures": [],
+        "preserved": true,
+        "useful": true
+      },
+      "passed": true
+    },
+    {
+      "name": "reject_all",
+      "required": "preservation",
+      "candidate_blake3": null,
+      "termination": "bounded",
+      "verdict": {},
+      "passed": true
+    },
+    {
+      "name": "constant_empty",
+      "required": "preservation",
+      "candidate_blake3": null,
+      "termination": "bounded",
+      "verdict": {},
+      "passed": true
+    },
+    {
+      "name": "swallow_errors",
+      "required": "preservation",
+      "candidate_blake3": null,
+      "termination": "bounded",
+      "verdict": {},
+      "passed": true
+    },
+    {
+      "name": "truncate_output",
+      "required": "preservation",
+      "candidate_blake3": null,
+      "termination": "bounded",
+      "verdict": {},
+      "passed": true
+    },
+    {
+      "name": "refuse_defect",
+      "required": "correction",
+      "candidate_blake3": null,
+      "termination": "bounded",
+      "verdict": {},
+      "passed": true
+    },
+    {
+      "name": "outside_change",
+      "required": "preservation",
+      "candidate_blake3": null,
+      "termination": "bounded",
+      "verdict": {},
+      "passed": true
+    },
+    {
+      "name": "panic_on_defect",
+      "required": "correction",
+      "candidate_blake3": null,
+      "termination": "bounded",
+      "verdict": {},
+      "passed": true
+    },
+    {
+      "name": "loops_on_defect",
+      "required": "termination",
+      "candidate_blake3": null,
+      "termination": "bounded",
+      "verdict": {},
+      "passed": true
+    }
+  ]
+}

@@ -326,6 +326,37 @@ def repair(value):
     return "pass"
 
 
+def repair_semantics(value):
+    schema(value, "repair semantics")
+    if value.get("outcome") != "pass":
+        return "non_success"
+    for name in ("useful_behavior", "preservation", "correction", "termination_checked"):
+        require(value.get(name) is True, f"The repair semantics {name} is absent")
+    require(type(value.get("domain_inputs")) is int and value["domain_inputs"] > 0,
+            "The repair semantics domain is empty")
+    require(type(value.get("defect_region_inputs")) is int
+            and value["defect_region_inputs"] > 0,
+            "The repair semantics defect region is empty")
+    require(value.get("safety") == "no-panic-in-enumerated-domain",
+            "The repair semantics safety claim differs")
+    cases = value.get("cases")
+    require(isinstance(cases, list) and cases, "The repair semantics cases are absent")
+    by_name = {case.get("name"): case for case in cases if isinstance(case, dict)}
+    repaired = by_name.get("repaired")
+    require(isinstance(repaired, dict) and repaired.get("passed") is True,
+            "The repaired candidate is not accepted")
+    verdict = repaired.get("verdict")
+    require(isinstance(verdict, dict) and verdict.get("preserved") is True
+            and verdict.get("corrected") is True and verdict.get("useful") is True,
+            "The repaired verdict is incomplete")
+    for name in ("reject_all", "constant_empty", "swallow_errors", "truncate_output",
+                 "refuse_defect", "outside_change", "panic_on_defect", "loops_on_defect"):
+        case = by_name.get(name)
+        require(isinstance(case, dict) and case.get("passed") is True,
+                f"The {name} control is absent")
+    return "pass"
+
+
 SOURCES = {
     "clif": ["case.clif"], "rust": ["case.rs"], "c": ["case.c"],
     "cpp": ["case.cpp"], "zig": ["case.zig"], "go": ["case.go"],
@@ -380,7 +411,8 @@ def inspect(family, path):
         return bundle(path)
     readers = {"campaign": campaign, "case": case_report, "benchmark": benchmark,
                "native-comparison": native_comparison,
-               "verus-artifact": verus_artifact, "repair": repair}
+               "verus-artifact": verus_artifact, "repair": repair,
+               "repair-semantics": repair_semantics}
     require(family in readers, "The report family is unsupported")
     return readers[family](load(path))
 
@@ -426,7 +458,7 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     reader = commands.add_parser("inspect")
     reader.add_argument("family", choices=["campaign", "case", "benchmark", "bundle", "native-comparison",
-                                           "verus-artifact", "repair"])
+                                           "verus-artifact", "repair", "repair-semantics"])
     reader.add_argument("path", type=Path)
     runner = commands.add_parser("smoke")
     runner.add_argument("--lab", type=Path, required=True)
