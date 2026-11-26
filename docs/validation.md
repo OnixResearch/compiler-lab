@@ -373,6 +373,7 @@ The `number_prefix` snapshot removes absolute exclude paths from its published m
 The `typeid` and `crunchy` snapshots exercise build scripts.
 
 The [corpus receipt](../validation/corpus/receipt.json) records the ten-project adoption decision and the build-system blocker.
+It also records the Git-source blocker.
 
 The protocol workflow runs the corpus stages through the process lifecycle model.
 It runs the corpus at the default and optimized profiles.

@@ -36,6 +36,11 @@
     "direct_controls": "pass",
     "detail": "The Nix adapter needs a trusted local daemon."
   },
+  "git_source": {
+    "outcome": "unavailable",
+    "decision": "pending",
+    "detail": "The anstyle workspace test aborts with SIGABRT."
+  },
   "limits": [
     "The corpus holds ten independent crates.",
     "The build-system comparison is not complete.",

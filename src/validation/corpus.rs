@@ -1395,6 +1395,11 @@ mod tests {
                 && receipt["build_system"]["outcome"] == "unavailable",
             "The receipt build-system decision differs"
         );
+        ensure!(
+            receipt["git_source"]["outcome"] == "unavailable"
+                && receipt["git_source"]["decision"] == "pending",
+            "The receipt Git-source decision differs"
+        );
         Ok(())
     }
 
