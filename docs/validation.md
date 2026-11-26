@@ -1033,6 +1033,10 @@ The MIR phase is recorded as `optimized`: `rustc_public` exposes the post-pass b
 The record also holds monomorphized instances beside the definition-level items: each kept instance names its definition, block count, and local count.
 The `wrap::<u32>` instance is required, so a generic static call resolves to a real body.
 It also keeps the compiler flags and the external crate names, so a feature or dependency change is visible in the identity.
+
+The borrow, move, and drop extractor builds against `rustc_borrowck` and `rustc_mir_dataflow` with the same nightly.
+The `after_analysis` callback runs after the optimized body is consumed, so `get_bodies_with_borrowck_facts` hits a stolen body.
+The [receipt](../validation/smir_extract/borrowck-receipt.json) records the build pass and the blocked run.
 Numeric compiler ids never leave the process.
 The fixture covers a cross-module call (`inner::helper`), a generic `wrap` instance, a struct, a branch, and a tuple return.
 

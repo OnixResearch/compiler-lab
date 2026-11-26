@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "issue": 197,
+  "toolchain": "nightly-2026-10-26",
+  "compiler": "rustc 1.101.0-nightly (76456a688 2026-10-25)",
+  "extractor_sha256": "310896034554a39f41f817eb222f591c01f4bd2ef4514f18d309d7db1b82768b",
+  "fixture_sha256": "aeecbcd5e38c8aa6c02a047351df88c6ef847ad9249e6512a5ac1876b8a38968",
+  "build": "pass",
+  "run": {
+    "outcome": "blocked",
+    "error": "attempted to read from stolen value: rustc_middle::mir::Body<'_>",
+    "reason": "The after_analysis callback runs after the optimized body is consumed, so get_bodies_with_borrowck_facts cannot read it."
+  },
+  "checks": {
+    "borrow_set": false,
+    "move_drop": false,
+    "summaries": false
+  },
+  "limitations": [
+    "The extractor builds but the run panics on the stolen optimized body.",
+    "No borrow, move, or drop fact was exported.",
+    "No may-effect summary ran.",
+    "The default lanes stay unchanged."
+  ]
+}
