@@ -999,6 +999,15 @@ No counterexample feedback campaign ran.
 The [receipt](../validation/owi_facts/receipt.json) records the shared gate.
 This record tracks [#155](https://github.com/brittonr/compiler-lab/issues/155), [#156](https://github.com/brittonr/compiler-lab/issues/156), and [#157](https://github.com/brittonr/compiler-lab/issues/157).
 
+### Owi campaign gate
+
+No Owi toolchain is available.
+No E-ACSL clause audit ran.
+No C or Rust kernel campaign ran.
+No memory-contract or pure-integer pair check ran.
+The [receipt](../validation/owi_campaigns/receipt.json) records the shared gate.
+This record tracks [#151](https://github.com/brittonr/compiler-lab/issues/151), [#152](https://github.com/brittonr/compiler-lab/issues/152), [#153](https://github.com/brittonr/compiler-lab/issues/153), and [#154](https://github.com/brittonr/compiler-lab/issues/154).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

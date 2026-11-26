@@ -76,6 +76,7 @@
 - Record the Serc bytecode gate.
 - Record the Owi integration gate.
 - Record the Owi facts gate.
+- Record the Owi campaign gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.
