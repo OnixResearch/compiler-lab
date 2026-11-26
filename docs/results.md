@@ -476,8 +476,9 @@ The manifest records the lockfile and toolchain digests, job counts, and wall ti
 `validation/lean-libraries/run.py` checks the checkout revisions, lockfile digests, toolchain digests, and recorded build costs.
 The [check receipt](../validation/lean-libraries/receipt.json) passes.
 `--build` runs `lake build <target>` with the pinned toolchain.
-The current host no longer has the two pinned toolchains, so a fresh build reports `unavailable`.
-The [build probe](../validation/lean-libraries/build-probe.json) records that state.
+The host now has both pinned toolchains, and a fresh build reports `pass`.
+The [build receipt](../validation/lean-libraries/build.json) records the pass.
+The [build probe](../validation/lean-libraries/build-probe.json) keeps the earlier missing-toolchain state.
 A passing build is not proof admission of any theorem.
 The two builds do not share a toolchain.
 The arms stay opt-in and out of default lanes.
