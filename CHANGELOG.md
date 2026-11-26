@@ -2,7 +2,7 @@
 
 ## Unreleased
 - Size the dense switch target table to its span.
-- Record the dense-switch feature-guard and replay-cost findings.
+- Record the dense-switch feature-guard and symbolic-default cost findings.
 - Port SemantEq to Lean 4.33 and record the build.
 - Add a pinned Lean REPL session adapter.
 - Add a native-artifact consumer with recheck and report acceptance.
