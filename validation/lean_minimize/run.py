@@ -13,6 +13,18 @@ import sys
 from pathlib import Path
 
 
+def expected_message(text: str, marker: str) -> str:
+    index = text.find(marker)
+    if index < 0:
+        return ""
+    before = text[:index]
+    end = before.rfind("-/")
+    start = before.rfind("/--", 0, max(end, 0))
+    if start < 0 or end < 0:
+        return ""
+    return before[start + 3 : end].strip()
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -113,6 +125,17 @@ def main() -> int:
     shutil.copyfile(source, original)
     if reduced.exists():
         reduced.unlink()
+    config = out / "config"
+    config.mkdir(parents=True, exist_ok=True)
+    config_files = {}
+    for name in ["lakefile.toml", "lean-toolchain", "lake-manifest.json"]:
+        path = project / name
+        if path.is_file():
+            shutil.copyfile(path, config / name)
+            config_files[name] = {
+                "path": f"config/{name}",
+                "sha256": sha256(path),
+            }
 
     env = os.environ.copy()
     env["PATH"] = os.pathsep.join(
@@ -181,6 +204,8 @@ def main() -> int:
         "source": str(source),
         "original": str(original),
         "reduced": str(reduced),
+        "expected_message": expected_message(original.read_text(), args.marker),
+        "config": config_files,
         "original_sha256": sha256(original),
         "reduced_sha256": sha256(reduced) if reduced_exists else None,
         "original_bytes": original_bytes,

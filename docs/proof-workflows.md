@@ -120,6 +120,7 @@ A reduced source that fails the final guard is rejected.
 A new `sorry` fails the proof-preserving outcome; `--allow-sorry` is the diagnostic-only path.
 A different reduced diagnostic fails the final guard.
 A missing import in the reduced source fails the final guard.
+The profile retains the expected message and the Lake configuration.
 
 ## Provenance
 

@@ -43,6 +43,9 @@ class LeanMinimizeTest(unittest.TestCase):
             )
             self.assertEqual(report["proof_scope"], "proof_preserving")
             self.assertFalse(report["sorry_introduced"])
+            self.assertIn("Tactic `rfl` failed", report["expected_message"])
+            for name in ["lakefile.toml", "lean-toolchain", "lake-manifest.json"]:
+                self.assertTrue((Path(out) / "config" / name).is_file())
 
     def test_allow_sorry_marks_diagnostic_only(self):
         root = Path(__file__).resolve().parents[1]
