@@ -867,6 +867,7 @@ A temporary `BI_br_table` and `BI_cvtop` guard let a dense module pass the featu
 The equality-chain replay still exceeded 40 seconds at bounds 12 through 24.
 A concrete arm proves with `cbn` in about one second.
 The symbolic default case still exceeded 240 seconds.
+The default `cbn` stops at the dependent fuel match, so it needs `cbv`.
 The emitted branch table holds five targets.
 Dense switches remain unsupported until the symbolic default replay is bounded.
 `inventory.json` pins those 24 verdicts, and a test reads them back against the admission.
