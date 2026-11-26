@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 119,
+  "checks": {
+    "elf_import": false,
+    "manifest": false,
+    "closure_evidence": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No selected-function import profile exists.",
+    "No static fully linked AArch64 ELF was admitted.",
+    "No code, data, and ABI manifest ran.",
+    "The default lanes stay unchanged."
+  ]
+}

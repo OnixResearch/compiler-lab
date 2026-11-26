@@ -1051,6 +1051,14 @@ No recovered C or IR was scored.
 The [receipt](../validation/inverse_dataset/receipt.json) records the gate.
 This record tracks [#123](https://github.com/brittonr/compiler-lab/issues/123).
 
+### AArch64 ELF import gate
+
+No selected-function import profile exists.
+No static fully linked AArch64 ELF was admitted.
+No code, data, and ABI manifest ran.
+The [receipt](../validation/elf_import/receipt.json) records the gate.
+This record tracks [#119](https://github.com/brittonr/compiler-lab/issues/119).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
