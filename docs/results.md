@@ -902,6 +902,14 @@ No P150 device is attached.
 The [receipt](../validation/interaction_nets/receipt.json) records the shared gate.
 This record tracks [#177](https://github.com/brittonr/compiler-lab/issues/177), [#178](https://github.com/brittonr/compiler-lab/issues/178), [#179](https://github.com/brittonr/compiler-lab/issues/179), and [#180](https://github.com/brittonr/compiler-lab/issues/180).
 
+### Vine-to-Ivy gate
+
+No Vine or Ivy toolchain is available.
+No retained net artifact exists.
+No U64 differential ran.
+The [receipt](../validation/vine_ivy/receipt.json) records the gate.
+This record tracks [#168](https://github.com/brittonr/compiler-lab/issues/168).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
