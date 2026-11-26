@@ -1086,6 +1086,15 @@ No derivative or floating-point campaign ran.
 The [receipt](../validation/futhark/receipt.json) records the shared gate.
 This record tracks [#93](https://github.com/brittonr/compiler-lab/issues/93), [#94](https://github.com/brittonr/compiler-lab/issues/94), [#95](https://github.com/brittonr/compiler-lab/issues/95), [#96](https://github.com/brittonr/compiler-lab/issues/96), [#97](https://github.com/brittonr/compiler-lab/issues/97), and [#98](https://github.com/brittonr/compiler-lab/issues/98).
 
+### Target runner gate
+
+No frozen-contract target runner exists.
+No CUDA device or RVFI harness is available.
+No Aristotle or Futhark server adapter is available.
+No hardware Pareto comparison ran.
+The [receipt](../validation/target_runners/receipt.json) records the shared gate.
+This record tracks [#87](https://github.com/brittonr/compiler-lab/issues/87), [#88](https://github.com/brittonr/compiler-lab/issues/88), [#89](https://github.com/brittonr/compiler-lab/issues/89), [#90](https://github.com/brittonr/compiler-lab/issues/90), [#91](https://github.com/brittonr/compiler-lab/issues/91), and [#92](https://github.com/brittonr/compiler-lab/issues/92).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

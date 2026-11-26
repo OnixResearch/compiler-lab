@@ -86,6 +86,7 @@
 - Record the binary reconstruction gate.
 - Record the array contract gate.
 - Record the Futhark gate.
+- Record the target runner gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.
