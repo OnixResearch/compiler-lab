@@ -75,6 +75,15 @@ struct Observation {
     observed: Option<usize>,
     matched: bool,
     backend: String,
+    mismatch: Option<Mismatch>,
+}
+
+#[derive(Debug, Serialize)]
+struct Mismatch {
+    index: usize,
+    input: [u64; 2],
+    expected: u64,
+    observed: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -339,6 +348,7 @@ fn run_case(
                 observed: item.values.as_ref().map(Vec::len),
                 matched: item.matched,
                 backend: item.backend.clone(),
+                mismatch: None,
             });
         }
         report.aeneas.push(result);
@@ -398,6 +408,36 @@ fn run_case(
             expected,
         )?;
         matched &= observation.matched;
+        if !observation.matched {
+            let detail = observation
+                .mismatch
+                .as_ref()
+                .map(|mismatch| {
+                    format!(
+                        "C O{} expected {} observed {} at input [{}, {}]",
+                        optimization,
+                        mismatch.expected,
+                        mismatch.observed.unwrap_or(0),
+                        mismatch.input[0],
+                        mismatch.input[1]
+                    )
+                })
+                .unwrap_or_else(|| format!("C O{optimization} output length mismatch"));
+            report.failures.push(StageFailure {
+                stage: "c-execution".to_owned(),
+                category: "execution_disagreement".to_owned(),
+                diagnostic: detail,
+                seed,
+                source: work
+                    .join("charon/source.rs")
+                    .strip_prefix(&session.root)
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_default(),
+                input_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
+                tool: c_compiler.display().to_string(),
+                tool_blake3: hash_file(c_compiler)?,
+            });
+        }
         report.observations.push(observation);
     }
     Ok(matched && rust_matched(&report.observations, seed))
@@ -459,6 +499,9 @@ fn rust_observation(
             observed: observed.as_ref().map(Vec::len),
             matched,
             backend: "rustc-o".to_owned(),
+            mismatch: observed
+                .as_deref()
+                .and_then(|values| observation_mismatch(case, expected, values)),
         },
         blake3: Some(hash_file(&binary)?),
     })
@@ -510,14 +553,34 @@ fn c_observation(
         first_stderr(&output)
     );
     let observed = parse_values(&output.stdout)?;
+    let matched = observed.as_deref() == Some(expected);
+    let mismatch = observed
+        .as_deref()
+        .and_then(|values| observation_mismatch(case, expected, values));
     Ok(Observation {
         case: case.seed,
         optimization,
         expected: expected.len(),
-        matched: observed.as_deref() == Some(expected),
+        matched,
         observed: observed.as_ref().map(Vec::len),
         backend: format!("eurydice-c-o{optimization}"),
+        mismatch,
     })
+}
+
+fn observation_mismatch(case: &Case, expected: &[u64], observed: &[u64]) -> Option<Mismatch> {
+    expected
+        .iter()
+        .zip(observed.iter())
+        .enumerate()
+        .find_map(|(index, (expected, observed))| {
+            (expected != observed).then(|| Mismatch {
+                index,
+                input: case.inputs.get(index).copied().unwrap_or([0, 0]),
+                expected: *expected,
+                observed: Some(*observed),
+            })
+        })
 }
 
 fn rust_matched(observations: &[Observation], seed: u64) -> bool {

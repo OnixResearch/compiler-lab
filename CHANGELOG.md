@@ -5,6 +5,7 @@
 - Retain the failed Charon source in the stage failure.
 - Replay retained pipeline stage failures.
 - Reduce retained Charon stage failures by regenerated case size.
+- Record C execution disagreements in the translation pipeline.
 - Record the zero-offset dense-default replay result.
 - Record the shallow dense-default replay result.
 - Size the dense switch target table to its span.
