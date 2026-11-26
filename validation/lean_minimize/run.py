@@ -105,6 +105,17 @@ def main() -> int:
     )
     timeout = max(1, args.timeout_ms // 1000)
 
+    toolchain_pin = (project / "lean-toolchain").read_text().strip()
+    toolchain_expected = toolchain_pin.rsplit(":", 1)[-1].strip().removeprefix("v")
+    toolchain_probe = run(
+        [str(toolchain / "bin/lean"), "--version"], project, env, timeout
+    )
+    toolchain_version = toolchain_probe["stdout"].strip()
+    toolchain_matches = (
+        toolchain_probe["exit"] == 0
+        and f"version {toolchain_expected}" in toolchain_version
+    )
+
     original_guard = run(
         ["lake", "env", "lean", str(original)], project, env, timeout
     )
@@ -133,7 +144,8 @@ def main() -> int:
     original_bytes = original.stat().st_size
     reduced_bytes = reduced.stat().st_size if reduced_exists else 0
     passed = (
-        args.marker in original.read_text()
+        toolchain_matches
+        and args.marker in original.read_text()
         and original_guard["exit"] == 0
         and minimize["exit"] == 0
         and reduced_exists
@@ -159,6 +171,11 @@ def main() -> int:
         "lean_toolchain": str(toolchain),
         "lean_sha256": sha256(toolchain / "bin/lean"),
         "lake_sha256": sha256(toolchain / "bin/lake"),
+        "toolchain_pin": toolchain_pin,
+        "toolchain_expected": toolchain_expected,
+        "toolchain_version": toolchain_version,
+        "toolchain_matches": toolchain_matches,
+        "toolchain_probe": toolchain_probe,
         "original_guard": original_guard,
         "minimize": minimize,
         "reduced_guard": reduced_guard,

@@ -39,6 +39,42 @@ class LeanMinimizeTest(unittest.TestCase):
             self.assertLess(report["reduced_bytes"], report["original_bytes"])
             self.assertIn("#guard_msgs", (Path(out) / "reduced.lean").read_text())
 
+    def test_substituted_toolchain_is_not_accepted(self):
+        root = Path(__file__).resolve().parents[1]
+        minimizer = root / ".tools/lean-minimizer/.lake/build/bin/minimize"
+        toolchain = root / ".tools/lean4331/lean-4.33.1-darwin_aarch64"
+        alternate = (
+            root
+            / ".tools/lean-repl/elan/toolchains/leanprover--lean4---v4.33.0"
+        )
+        if (
+            not minimizer.is_file()
+            or not (toolchain / "bin/lean").is_file()
+            or not (alternate / "bin/lean").is_file()
+        ):
+            self.skipTest("The pinned Lean toolchains are not built")
+
+        with tempfile.TemporaryDirectory() as out:
+            report_path = Path(out) / "out/report.json"
+            process = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "validation/lean_minimize/run.py"),
+                    "--out",
+                    str(Path(out) / "out"),
+                    "--lean-toolchain",
+                    str(alternate),
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            self.assertNotEqual(process.returncode, 0)
+            report = json.loads(report_path.read_text())
+            self.assertEqual(report["outcome"], "fail")
+            self.assertFalse(report["toolchain_matches"])
+
     def test_erased_guard_is_not_accepted(self):
         root = Path(__file__).resolve().parents[1]
         minimizer = root / ".tools/lean-minimizer/.lake/build/bin/minimize"
