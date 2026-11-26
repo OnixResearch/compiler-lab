@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": 159,
+  "checks": {
+    "python_lane": false,
+    "serc": false,
+    "byte_identity": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Python emission of the scalar case language exists.",
+    "No Serc revision or binary is available.",
+    "No .pyc byte comparison or execution ran.",
+    "The lane stays out of --lane all.",
+    "The default lanes stay unchanged."
+  ]
+}

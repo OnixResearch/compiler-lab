@@ -73,6 +73,7 @@
 - Record the AArch64 ELF process gate.
 - Record the IVM parallel error gate.
 - Record the Vine effect algebra gate.
+- Record the Serc bytecode gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.

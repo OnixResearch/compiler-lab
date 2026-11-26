@@ -974,6 +974,14 @@ No retained Vine-to-IVM graph transformation trace exists.
 The [receipt](../validation/vine_effect/receipt.json) records the shared gate.
 This record tracks [#170](https://github.com/brittonr/compiler-lab/issues/170) and [#171](https://github.com/brittonr/compiler-lab/issues/171).
 
+### Serc bytecode gate
+
+No Python emission of the scalar case language exists.
+No Serc revision or binary is available.
+No `.pyc` byte comparison or execution ran.
+The [receipt](../validation/serc/receipt.json) records the gate.
+This record tracks [#159](https://github.com/brittonr/compiler-lab/issues/159).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
