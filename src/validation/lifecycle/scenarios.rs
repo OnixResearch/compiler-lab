@@ -172,8 +172,11 @@ fn observe(session: &mut Session, scenario: Scenario) -> Result<Observation> {
     let expected_error = scenario.mode.is_none();
     let error_is_not_found = result.as_ref().err().is_some_and(|error| {
         error
-            .downcast_ref::<std::io::Error>()
-            .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+            .downcast_ref::<crate::process::MissingProgram>()
+            .is_some()
+            || error
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound)
     });
     let (output, error) = match result {
         Ok(output) => (Some(output), None),
