@@ -317,8 +317,11 @@ Use the necessary fields in [the results contract](results.md#external-consumer-
 Keep unsigned 64-bit values exact.
 Do not parse them through JavaScript `Number`.
 Validation and proof families have their own checker gates and rejection controls.
-The consumer also checks the `verus-artifact`, `repair-submit`, repair run/recheck, and `repair-semantics` report shapes.
-Those readers bind the recorded identities and acceptance gates.
+The consumer also checks the `native-artifact`, `verus-artifact`, `repair-submit`, repair run/recheck, and `repair-semantics` report shapes.
+The `native-artifact` reader needs a pass, two kernel runs, a result identity, a machine proof, and rejected controls.
+Its `recheck` command invokes the family-specific assembly proof recheck and writes a fresh report.
+An inspection does not rerun the checker.
+The other readers bind the recorded identities and acceptance gates.
 They do not rerun the checkers.
 The repair fixture is a shape control, not a fresh repair pass.
 Dataset and native-candidate reports use separate schemas outside this compatibility profile.
@@ -330,6 +333,10 @@ It executes CLIF success, an unavailable-compiler control, generation, replay, a
 python3 examples/consume.py smoke \
   --lab ./target/debug/compiler-lab --out runs/consumer-smoke
 python3 examples/consume.py inspect campaign runs/consumer-smoke/clif/campaign.json
+python3 examples/consume.py inspect native-artifact validation/assembly-evidence/scalar-recheck.json
+python3 examples/consume.py recheck native-artifact \
+  --lab ./target/debug/compiler-lab --proofs-root .tools/assembly-proof-checker \
+  --bundle runs/assembly-proof-scalar-recheck/recheck --out runs/native-recheck
 python3 examples/consume.py inspect verus-artifact src/validation/repair/submissions/artifact/report.json
 python3 examples/consume.py inspect repair tests/fixtures/consumer/repair-submit.json
 python3 examples/consume.py inspect repair tests/fixtures/consumer/repair-run.json

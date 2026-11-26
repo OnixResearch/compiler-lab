@@ -265,5 +265,48 @@ class ProofConsumerTests(unittest.TestCase):
             consume.repair_semantics(report)
 
 
+    def test_native_artifact_requires_runs_and_controls(self):
+        report = {
+            "schema": 1,
+            "claim": "universal-lab-eval-result-termination-abi-event-memory-v2",
+            "proof_domain": "Every input under the retained valid-call preconditions.",
+            "outcome": "pass",
+            "passed": True,
+            "results": [{
+                "outcome": "pass",
+                "identity": "1" * 64,
+                "kernel_runs": 2,
+                "machine_proof": "retained",
+                "controls": [{"rejected": True}],
+            }],
+        }
+        self.assertEqual(consume.native_artifact(report), "inspection")
+        report["outcome"] = "fail"
+        self.assertEqual(consume.native_artifact(report), "non_success")
+        for change in ["identity", "kernel_runs", "controls"]:
+            report = {
+                "schema": 1,
+                "claim": "universal-lab-eval-result-termination-abi-event-memory-v2",
+                "proof_domain": "Every input under the retained valid-call preconditions.",
+                "outcome": "pass",
+                "passed": True,
+                "results": [{
+                    "outcome": "pass",
+                    "identity": "1" * 64,
+                    "kernel_runs": 2,
+                    "machine_proof": "retained",
+                    "controls": [{"rejected": True}],
+                }],
+            }
+            if change == "identity":
+                report["results"][0]["identity"] = "short"
+            elif change == "kernel_runs":
+                report["results"][0]["kernel_runs"] = 1
+            else:
+                report["results"][0]["controls"] = [{"rejected": False}]
+            with self.subTest(change=change), self.assertRaises(consume.EvidenceError):
+                consume.native_artifact(report)
+
+
 if __name__ == "__main__":
     unittest.main()

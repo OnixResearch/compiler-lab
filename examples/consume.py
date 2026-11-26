@@ -199,6 +199,61 @@ def verus_artifact(value):
     return "pass"
 
 
+def native_artifact(value):
+    schema(value, "native artifact")
+    require(isinstance(value.get("claim"), str) and value["claim"],
+            "The native artifact claim is absent")
+    require(isinstance(value.get("proof_domain"), str) and value["proof_domain"],
+            "The native artifact proof domain is absent")
+    if value.get("outcome") != "pass" or value.get("passed") is not True:
+        return "non_success"
+    results = value.get("results")
+    require(isinstance(results, list) and results, "The native artifact results are absent")
+    for result in results:
+        require(isinstance(result, dict) and result.get("outcome") == "pass",
+                "A native artifact result is not a pass")
+        require(proof_hex(result.get("identity")),
+                "A native artifact result identity is absent")
+        runs = result.get("kernel_runs")
+        require(type(runs) is int and runs >= 2,
+                "A native artifact result lacks two kernel runs")
+        require(isinstance(result.get("machine_proof"), str) and result["machine_proof"],
+                "A native artifact result lacks its machine proof")
+        controls = result.get("controls")
+        require(isinstance(controls, list) and controls
+                and all(isinstance(control, dict) and control.get("rejected") is True
+                        for control in controls),
+                "A native artifact result lacks its rejection controls")
+    return "inspection"
+
+
+def recheck_native(lab, proofs_root, bundle, out, timeout_ms):
+    command = [
+        str(lab), "validate", "assembly-proof",
+        "--proofs-root", str(proofs_root),
+        "--recheck", str(bundle),
+        "--out", str(out),
+        "--timeout-ms", str(timeout_ms),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=timeout_ms / 1000 + 60)
+    report_path = out / "report.json"
+    require(report_path.is_file(), "The recheck wrote no report")
+    report = load(report_path)
+    require(report.get("outcome") == "pass" and report.get("passed") is True,
+            "The recheck did not pass")
+    require(native_artifact(report) == "inspection",
+            "The recheck report is not a native artifact report")
+    (out / "consumer.json").write_text(json.dumps({
+        "schema": 1,
+        "family": "native-artifact",
+        "outcome": "pass",
+        "command": command,
+        "exit_code": result.returncode,
+        "report": str(report_path),
+    }, indent=2) + "\n")
+    return "pass"
+
+
 def contract_evidence(value):
     require(isinstance(value, dict), "The repair contract is absent")
     for name in ("original_source_blake3", "candidate_source_blake3", "contract_blake3"):
@@ -411,6 +466,7 @@ def inspect(family, path):
         return bundle(path)
     readers = {"campaign": campaign, "case": case_report, "benchmark": benchmark,
                "native-comparison": native_comparison,
+               "native-artifact": native_artifact,
                "verus-artifact": verus_artifact, "repair": repair,
                "repair-semantics": repair_semantics}
     require(family in readers, "The report family is unsupported")
@@ -458,19 +514,34 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     reader = commands.add_parser("inspect")
     reader.add_argument("family", choices=["campaign", "case", "benchmark", "bundle", "native-comparison",
-                                           "verus-artifact", "repair", "repair-semantics"])
+                                           "native-artifact", "verus-artifact", "repair",
+                                           "repair-semantics"])
     reader.add_argument("path", type=Path)
     runner = commands.add_parser("smoke")
     runner.add_argument("--lab", type=Path, required=True)
     runner.add_argument("--out", type=Path, required=True)
+    rechecker = commands.add_parser("recheck")
+    rechecker.add_argument("family", choices=["native-artifact"])
+    rechecker.add_argument("--lab", type=Path, required=True)
+    rechecker.add_argument("--proofs-root", type=Path, required=True)
+    rechecker.add_argument("--bundle", type=Path, required=True)
+    rechecker.add_argument("--out", type=Path, required=True)
+    rechecker.add_argument("--timeout-ms", type=int, default=3_600_000)
     args = parser.parse_args()
     try:
         if args.action == "smoke":
             smoke(args.lab, args.out)
             return 0
+        if args.action == "recheck":
+            outcome = recheck_native(
+                args.lab.resolve(strict=True), args.proofs_root.resolve(strict=True),
+                args.bundle.resolve(strict=True), args.out.resolve(),
+                args.timeout_ms)
+            print(json.dumps({"family": args.family, "outcome": outcome}))
+            return 0
         outcome = inspect(args.family, args.path)
         print(json.dumps({"family": args.family, "outcome": outcome}))
-        return 0 if outcome in ("pass", "generated", "feedback_only") else 1
+        return 0 if outcome in ("pass", "generated", "feedback_only", "inspection") else 1
     except (EvidenceError, OSError, subprocess.TimeoutExpired) as error:
         parser.exit(2, f"Evidence error: {error}\n")
 

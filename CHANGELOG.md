@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a native-artifact consumer and recheck command.
 - Add a bounded cold Lean session adapter.
 - Add a SystemVerilog ast-grep proposal and fixture controls to RTL admission.
 - Measure a line-pinned Lean model against the scalar interpreter.
