@@ -150,6 +150,7 @@ The script initializes the submodules, builds `wasm2c` with the pinned runtime, 
 The bounded-buffer profile initializes the exported memory, runs the function per input, and reads the output per invocation. It uses the cranelift and wasm2c routes. The spacewasm memory route is deferred.
 Tables and imports are deferred.
 A trap module traps on the wasm2c C route through a host trap handler and on the Wasm engines. Native faults, timeouts, and setup errors do not count as Wasm traps.
+Separate wasm2c instance lifetimes produce the same observations.
 A deliberately wrong generated C route fails with the differing input.
 `--recheck` rebuilds the retained exact module and reruns the wasm2c and Wasm routes without regenerating the Case module.
 Translation, build, and unavailable-tool failures write a failed or unavailable report.

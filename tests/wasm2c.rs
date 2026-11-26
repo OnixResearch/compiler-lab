@@ -446,3 +446,79 @@ fn a_trap_module_traps_on_both_routes() {
     }
     let _ = fs::remove_dir_all(&work);
 }
+
+#[cfg(unix)]
+#[test]
+fn separate_instance_lifetimes_are_deterministic() {
+    use compiler_lab::case::generate;
+    use std::fs;
+    use std::process::Command;
+
+    let root = std::env::current_dir().unwrap();
+    let wasm2c = root.join(".tools/wabt/build/wasm2c");
+    let wabt = root.join(".tools/wabt");
+    if !wasm2c.is_file() || !wabt.join("wasm2c/wasm-rt-impl.c").is_file() {
+        eprintln!("The pinned wasm2c build is absent");
+        return;
+    }
+    let case = generate(1, 8);
+    let expected = case.expected();
+    let inputs = case
+        .inputs
+        .iter()
+        .map(|[a, b]| format!("        {{{a}u, {b}u}},\n"))
+        .collect::<String>();
+    let work = std::env::temp_dir().join(format!(
+        "compiler-lab-wasm2c-lifetimes-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let case_path = work.join("case.json");
+    fs::write(&case_path, serde_json::to_vec(&case).unwrap()).unwrap();
+    let module = compiler_lab::wasm::encode(&case).unwrap();
+    fs::write(work.join("module.wasm"), &module).unwrap();
+    let output = Command::new(&wasm2c)
+        .current_dir(&work)
+        .arg("module.wasm")
+        .arg("-o")
+        .arg("module.c")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let host = work.join("host.c");
+    fs::write(
+        &host,
+        format!(
+            "#include \"module.h\"\n#include <inttypes.h>\n#include <stdio.h>\nint main(void) {{\n    wasm_rt_init();\n    for (int lifetime = 0; lifetime < 2; ++lifetime) {{\n        w2c_module instance;\n        wasm2c_module_instantiate(&instance);\n        const uint64_t inputs[][2] = {{\n{inputs}        }};\n        for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {{\n            printf(\"%\" PRIu64 \"\\n\", (uint64_t)w2c_module_generated(&instance, inputs[index][0], inputs[index][1]));\n        }}\n        wasm2c_module_free(&instance);\n    }}\n    wasm_rt_free();\n    return 0;\n}}\n"
+        ),
+    )
+    .unwrap();
+    let binary = work.join("lifetimes");
+    let output = Command::new("cc")
+        .current_dir(&work)
+        .args(["-std=c11", "-O0", "-I"])
+        .arg(wabt.join("wasm2c"))
+        .arg("-I")
+        .arg(&work)
+        .arg(work.join("module.c"))
+        .arg(&host)
+        .arg(wabt.join("wasm2c/wasm-rt-impl.c"))
+        .arg(wabt.join("wasm2c/wasm-rt-mem-impl.c"))
+        .arg("-lm")
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(&binary).output().unwrap();
+    assert!(output.status.success());
+    let values = String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .map(|value| value.parse::<u64>().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(values.len(), expected.len() * 2);
+    assert_eq!(&values[..expected.len()], expected.as_slice());
+    assert_eq!(&values[expected.len()..], expected.as_slice());
+    let _ = fs::remove_dir_all(&work);
+}
