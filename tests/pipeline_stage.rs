@@ -61,7 +61,69 @@ fn a_charon_crash_is_a_translator_stage_failure() {
     );
     let source = out.join(failures[0]["source"].as_str().unwrap());
     assert!(source.is_file());
-    let source_hash = blake3::hash(&fs::read(source).unwrap()).to_hex().to_string();
+    let source_hash = blake3::hash(&fs::read(&source).unwrap()).to_hex().to_string();
     assert_eq!(failures[0]["input_blake3"], source_hash);
+
+    let recheck_out = root.join("recheck");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&recheck_out)
+        .arg("--recheck")
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let recheck: serde_json::Value =
+        serde_json::from_slice(&fs::read(recheck_out.join("recheck.json")).unwrap()).unwrap();
+    assert_eq!(recheck["outcome"], "pass");
+    assert_eq!(recheck["source_hash_matches"], true);
+    assert_eq!(recheck["tool_matches"], true);
+    assert_eq!(recheck["diagnostic_matches"], true);
+
+    fs::write(
+        &charon,
+        "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\necho 'error: different crash at src/lib.rs:2' >&2\nexit 1\n",
+    )
+    .unwrap();
+    let changed_out = root.join("recheck-changed");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&changed_out)
+        .arg("--recheck")
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let changed: serde_json::Value =
+        serde_json::from_slice(&fs::read(changed_out.join("recheck.json")).unwrap()).unwrap();
+    assert_eq!(changed["outcome"], "fail");
+    assert_eq!(changed["diagnostic_matches"], false);
+
+    fs::write(&source, "changed source\n").unwrap();
+    let stale_out = root.join("recheck-stale");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&stale_out)
+        .arg("--recheck")
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stale: serde_json::Value =
+        serde_json::from_slice(&fs::read(stale_out.join("recheck.json")).unwrap()).unwrap();
+    assert_eq!(stale["outcome"], "fail");
+    assert_eq!(stale["source_hash_matches"], false);
     let _ = fs::remove_dir_all(&root);
 }

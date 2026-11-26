@@ -49,6 +49,9 @@ pub struct Options {
     /// C compiler for generated C.
     #[arg(long, default_value = "cc")]
     pub c_compiler: String,
+    /// Retained pipeline report to replay.
+    #[arg(long)]
+    pub recheck: Option<PathBuf>,
 }
 
 #[derive(Debug, Serialize)]
@@ -112,8 +115,12 @@ pub fn run(options: Options) -> Result<bool> {
             "aeneas_lake": options.aeneas_lake,
             "glue_header": options.glue_header,
             "c_compiler": options.c_compiler,
+            "recheck": options.recheck,
         }),
     )?;
+    if let Some(retained) = &options.recheck {
+        return replay_pipeline(&mut session, retained, &options);
+    }
     let charon = tools::locate(options.charon.as_deref(), "charon");
     let eurydice = tools::locate(options.eurydice.as_deref(), "eurydice");
     let c_compiler = resolve_c_compiler(&options.c_compiler);
@@ -562,6 +569,128 @@ fn parse_values(stdout: &str) -> Result<Option<Vec<u64>>> {
         .map(str::parse::<u64>)
         .collect::<std::result::Result<Vec<_>, _>>();
     Ok(values.ok())
+}
+
+fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) -> Result<bool> {
+    let report: serde_json::Value = serde_json::from_slice(
+        &fs::read(retained.join("pipeline.json"))
+            .with_context(|| format!("Read the retained pipeline at {}", retained.display()))?,
+    )
+    .context("Decode the retained pipeline report")?;
+    let failure = report
+        .get("failures")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| items.first())
+        .context("The retained pipeline has no stage failure")?;
+    ensure!(
+        failure.get("stage").and_then(serde_json::Value::as_str) == Some("charon"),
+        "The retained failure is not a Charon stage"
+    );
+    let source = failure
+        .get("source")
+        .and_then(serde_json::Value::as_str)
+        .context("The retained failure has no source")?;
+    ensure!(
+        !Path::new(source).is_absolute() && !source.split('/').any(|part| part == ".."),
+        "The retained source path is unsafe"
+    );
+    let bytes = fs::read(retained.join(source))
+        .with_context(|| format!("Read the retained source {source}"))?;
+    let source_hash = blake3::hash(&bytes).to_hex().to_string();
+    let recorded_hash = failure
+        .get("input_blake3")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let source_hash_matches = source_hash == recorded_hash;
+    let charon = tools::locate(options.charon.as_deref(), "charon")?;
+    let charon_version = tools::version(session, "charon", &charon)?;
+    ensure!(
+        snapshots::supported_charon(&charon_version),
+        "The Charon version {} is not supported",
+        charon_version
+    );
+    let charon_blake3 = hash_file(&charon)?;
+    let replayed = if source_hash_matches {
+        match snapshots::write_charon_llbc(
+            session,
+            &charon,
+            &charon_version,
+            &bytes,
+            &session.root.join("replay/charon"),
+            "pipeline-recheck-charon",
+            &["--rustc-arg=--crate-type=lib", "--preset=eurydice"],
+        ) {
+            Ok(_) => "Charon produced LLBC".to_owned(),
+            Err(error) => first_line(&error.to_string()),
+        }
+    } else {
+        "source hash mismatch".to_owned()
+    };
+    let original = failure
+        .get("diagnostic")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let recorded_tool = failure
+        .get("tool")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let recorded_tool_hash = failure
+        .get("tool_blake3")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let tool_matches = recorded_tool == charon_version && recorded_tool_hash == charon_blake3;
+    let diagnostic_matches =
+        source_hash_matches && diagnostic_signature(original) == diagnostic_signature(&replayed);
+    let passed = source_hash_matches && tool_matches && diagnostic_matches;
+    let outcome = if passed { Outcome::Pass } else { Outcome::Fail };
+    let recheck = serde_json::json!({
+        "schema": 1,
+        "outcome": outcome,
+        "stage": "charon",
+        "source": source,
+        "source_hash_matches": source_hash_matches,
+        "tool_matches": tool_matches,
+        "diagnostic_matches": diagnostic_matches,
+        "original": {"diagnostic": original, "tool": recorded_tool, "tool_blake3": recorded_tool_hash},
+        "replayed": {"diagnostic": replayed, "tool": charon_version, "tool_blake3": charon_blake3},
+        "detail": if passed {
+            "The retained Charon failure reproduced"
+        } else {
+            "The retained Charon failure did not reproduce"
+        },
+    });
+    session.write("recheck.json", &recheck)?;
+    session.finish(
+        &serde_json::json!({
+            "schema": 1,
+            "outcome": outcome,
+            "recheck": "recheck.json",
+        }),
+        passed,
+    )
+}
+
+fn diagnostic_signature(text: &str) -> String {
+    text.split_whitespace()
+        .map(|word| {
+            let word = if word.ends_with("source.rs") || word.contains("/source.rs:") {
+                "<source>"
+            } else {
+                word
+            };
+            word.chars()
+                .map(|character| {
+                    if character.is_ascii_digit() {
+                        '#'
+                    } else {
+                        character
+                    }
+                })
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 fn first_line(text: &str) -> String {
