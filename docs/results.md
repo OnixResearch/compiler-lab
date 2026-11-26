@@ -783,6 +783,14 @@ No SM partition, stream baseline, or spatial pipeline ran.
 The [receipt](../validation/gpu_spatial/receipt.json) records the gate.
 This record tracks [#213](https://github.com/brittonr/compiler-lab/issues/213).
 
+### Fidget JIT gate
+
+No Fidget tool or crate is available.
+The conformance campaign in #209 is open.
+No evaluator or concurrency profile ran.
+The [receipt](../validation/fidget/receipt.json) records the gate.
+This record tracks [#210](https://github.com/brittonr/compiler-lab/issues/210).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
