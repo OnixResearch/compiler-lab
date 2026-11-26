@@ -91,6 +91,7 @@ Only `execution_disagreement` is a wrong-result reducer target.
 `--reduce` also reduces a C disagreement to its failing input and replays the mismatch.
 Each case records the source, LLBC, and C paths and hashes, with an explicit mapping status.
 It also records the Rust binary and both compiled C binaries with hashes.
+The C stage builds a static library and links a separate consumer against it.
 The pilot marks a missing source-span mapping as `unavailable`.
 A tool-supplied LLBC span is retained with its JSON path and stays unverified.
 Generated C `#line` directives are recorded as tool-supplied C mappings.

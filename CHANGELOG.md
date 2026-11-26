@@ -9,6 +9,7 @@
 - Reduce retained C execution disagreements to the failing input.
 - Record per-case source, LLBC, and C provenance in the pipeline.
 - Record per-case Rust and compiled C artifacts in the pipeline.
+- Build a static C library and consumer in the pipeline.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.

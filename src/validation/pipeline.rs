@@ -116,6 +116,8 @@ struct CaseProvenance {
     mappings: Vec<SpanMapping>,
     rust: Option<FileArtifact>,
     c_binaries: Vec<FileArtifact>,
+    headers: Vec<FileArtifact>,
+    c_libraries: Vec<FileArtifact>,
 }
 
 #[derive(Debug, Serialize)]
@@ -422,6 +424,9 @@ fn run_case(
     collect_c(&c_output, &mut generated)?;
     generated.sort();
     ensure!(!generated.is_empty(), "Eurydice produced no C files");
+    let mut headers = Vec::new();
+    collect_headers(&c_output, &mut headers)?;
+    headers.sort();
     let mut generated_hashes = String::new();
     for path in &generated {
         generated_hashes.push_str(&hash_file(path)?);
@@ -461,6 +466,8 @@ fn run_case(
         span_count,
         rust: None,
         c_binaries: Vec::new(),
+        headers: Vec::new(),
+        c_libraries: Vec::new(),
         mapping_status: if mappings.iter().any(|mapping| mapping.stale == Some(true)) {
             "stale".to_owned()
         } else if mappings
@@ -614,6 +621,19 @@ fn run_case(
                     sha256: hash_file(&binary)?,
                 });
             }
+            let library = work.join(format!("libcase-o{optimization}.a"));
+            if library.is_file() {
+                entry.c_libraries.push(FileArtifact {
+                    path: relative(&library),
+                    sha256: hash_file(&library)?,
+                });
+            }
+        }
+        for header in &headers {
+            entry.headers.push(FileArtifact {
+                path: relative(header),
+                sha256: hash_file(header)?,
+            });
         }
     }
     Ok(matched && rust_matched(&report.observations, seed))
@@ -699,6 +719,48 @@ fn c_observation(
     let include = glue_header
         .parent()
         .context("The glue header has no parent")?;
+    let library = work.join(format!("libcase-o{optimization}.a"));
+    let mut objects = Vec::new();
+    for (index, source) in generated.iter().enumerate() {
+        let object = work.join(format!("case-o{optimization}-{index}.o"));
+        let mut build = Command::new(compiler);
+        build
+            .current_dir(work)
+            .args(["-std=c11"])
+            .arg(format!("-O{optimization}"))
+            .arg("-I")
+            .arg(include)
+            .arg("-c")
+            .arg(source)
+            .arg("-o")
+            .arg(&object);
+        let output = session.run(
+            &format!(
+                "pipeline-{:016x}-c-object-o{optimization}-{index}",
+                case.seed
+            ),
+            &mut build,
+        )?;
+        ensure!(
+            process_passed(&output),
+            "The generated C did not compile at O{optimization}: {} ({})",
+            first_stderr(&output),
+            output.status.label()
+        );
+        objects.push(object);
+    }
+    let mut archive = Command::new("ar");
+    archive.current_dir(work).arg("rcs").arg(&library).args(&objects);
+    let output = session.run(
+        &format!("pipeline-{:016x}-c-archive-o{optimization}", case.seed),
+        &mut archive,
+    )?;
+    ensure!(
+        process_passed(&output),
+        "The generated C did not archive at O{optimization}: {} ({})",
+        first_stderr(&output),
+        output.status.label()
+    );
     let mut command = Command::new(compiler);
     command
         .current_dir(work)
@@ -706,16 +768,17 @@ fn c_observation(
         .arg(format!("-O{optimization}"))
         .arg("-I")
         .arg(include)
-        .arg(harness);
-    command.args(generated);
-    command.arg("-o").arg(&binary);
+        .arg(harness)
+        .arg(&library)
+        .arg("-o")
+        .arg(&binary);
     let output = session.run(
-        &format!("pipeline-{:016x}-c-build-o{optimization}", case.seed),
+        &format!("pipeline-{:016x}-c-link-o{optimization}", case.seed),
         &mut command,
     )?;
     ensure!(
         process_passed(&output),
-        "The generated C did not compile at O{optimization}: {} ({})",
+        "The generated C did not link at O{optimization}: {} ({})",
         first_stderr(&output),
         output.status.label()
     );
@@ -802,6 +865,20 @@ fn resolve_glue(eurydice: &Path, explicit: &Option<PathBuf>) -> Result<PathBuf> 
         }
     }
     anyhow::bail!("The glue header is not available. Use --glue-header")
+}
+
+fn collect_headers(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+    for entry in fs::read_dir(directory)
+        .with_context(|| format!("Read the generated headers at {}", directory.display()))?
+    {
+        let path = entry?.path();
+        if path.is_dir() {
+            collect_headers(&path, files)?;
+        } else if path.extension().is_some_and(|extension| extension == "h") {
+            files.push(path);
+        }
+    }
+    Ok(())
 }
 
 fn collect_c(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
@@ -1456,7 +1533,10 @@ fn c_failure_category(error: &str) -> &'static str {
         "resource_exhaustion"
     } else if error.contains("timed out") || error.contains("timeout") {
         "timeout"
-    } else if error.contains("did not compile") {
+    } else if error.contains("did not compile")
+        || error.contains("did not archive")
+        || error.contains("did not link")
+    {
         "target_compiler_failure"
     } else if error.contains("did not execute") {
         "execution_failure"

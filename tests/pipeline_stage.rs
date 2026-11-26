@@ -228,7 +228,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     let eurydice = root.join("bin/eurydice");
     fs::write(
         &eurydice,
-        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\n#line 7 \"src/lib.rs\"\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\nexit 0\n",
+        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\n#line 7 \"src/lib.rs\"\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\ncat > \"$out/wrong.h\" <<'H'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y);\nH\nexit 0\n",
     )
     .unwrap();
     fs::set_permissions(&eurydice, fs::Permissions::from_mode(0o755)).unwrap();
@@ -279,6 +279,8 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert_eq!(provenance["source_blake3"], failure["input_blake3"]);
     assert!(provenance["llbc_blake3"].is_string());
     assert_eq!(provenance["c"].as_array().unwrap().len(), 1);
+    assert_eq!(provenance["headers"].as_array().unwrap().len(), 1);
+    assert_eq!(provenance["c_libraries"].as_array().unwrap().len(), 2);
     let mappings = provenance["mappings"].as_array().unwrap();
     let llbc = mappings.iter().find(|mapping| mapping["artifact"] == "llbc").unwrap();
     assert_eq!(llbc["stale"], true);
@@ -487,7 +489,7 @@ fn a_c_compile_timeout_is_a_timeout_failure() {
     let eurydice = root.join("bin/eurydice");
     fs::write(
         &eurydice,
-        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\nexit 0\n",
+        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\ncat > \"$out/wrong.h\" <<'H'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y);\nH\nexit 0\n",
     )
     .unwrap();
     fs::set_permissions(&eurydice, fs::Permissions::from_mode(0o755)).unwrap();
@@ -569,7 +571,7 @@ fn a_c_storage_limit_is_a_resource_failure() {
     let eurydice = root.join("bin/eurydice");
     fs::write(
         &eurydice,
-        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\nexit 0\n",
+        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\ncat > \"$out/wrong.h\" <<'H'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y);\nH\nexit 0\n",
     )
     .unwrap();
     fs::set_permissions(&eurydice, fs::Permissions::from_mode(0o755)).unwrap();
@@ -846,7 +848,7 @@ fn multiple_cases_keep_separate_provenance() {
     let eurydice = root.join("bin/eurydice");
     fs::write(
         &eurydice,
-        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\nexit 0\n",
+        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\ncat > \"$out/wrong.h\" <<'H'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y);\nH\nexit 0\n",
     )
     .unwrap();
     fs::set_permissions(&eurydice, fs::Permissions::from_mode(0o755)).unwrap();
@@ -881,6 +883,8 @@ fn multiple_cases_keep_separate_provenance() {
     for entry in provenance {
         assert!(entry["rust"]["sha256"].is_string());
         assert_eq!(entry["c_binaries"].as_array().unwrap().len(), 2);
+        assert_eq!(entry["c_libraries"].as_array().unwrap().len(), 2);
+        assert_eq!(entry["headers"].as_array().unwrap().len(), 1);
     }
     assert_ne!(
         provenance[0]["rust"]["sha256"],
@@ -889,6 +893,10 @@ fn multiple_cases_keep_separate_provenance() {
     assert_ne!(
         provenance[0]["c_binaries"][0]["sha256"],
         provenance[1]["c_binaries"][0]["sha256"]
+    );
+    assert_ne!(
+        provenance[0]["c_libraries"][0]["path"],
+        provenance[1]["c_libraries"][0]["path"]
     );
     let _ = fs::remove_dir_all(&root);
 }
