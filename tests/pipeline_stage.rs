@@ -822,3 +822,73 @@ fn a_reference_disagreement_stops_before_the_c_stage() {
     assert!(combined.contains("supported stage"));
     let _ = fs::remove_dir_all(&root);
 }
+
+#[cfg(unix)]
+#[test]
+fn multiple_cases_keep_separate_provenance() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let root = std::env::temp_dir().join(format!(
+        "compiler-lab-pipeline-cases-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("bin")).unwrap();
+    let charon = root.join("bin/charon");
+    fs::write(
+        &charon,
+        "#!/bin/sh\ndest=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--dest-file\" ]; then dest=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\nprintf '{\"charon_version\":\"0.1.304\",\"has_errors\":false}' > \"$dest\"\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&charon, fs::Permissions::from_mode(0o755)).unwrap();
+    let eurydice = root.join("bin/eurydice");
+    fs::write(
+        &eurydice,
+        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&eurydice, fs::Permissions::from_mode(0o755)).unwrap();
+    let glue = root.join("eurydice_glue.h");
+    fs::write(&glue, "\n").unwrap();
+
+    let out = root.join("out");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--eurydice")
+        .arg(&eurydice)
+        .arg("--glue-header")
+        .arg(&glue)
+        .arg("--cases")
+        .arg("2")
+        .arg("--size")
+        .arg("8")
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("pipeline.json")).unwrap()).unwrap();
+    let provenance = report["provenance"].as_array().unwrap();
+    assert_eq!(provenance.len(), 2);
+    assert_eq!(provenance[0]["case"], 1);
+    assert_eq!(provenance[1]["case"], 2);
+    for entry in provenance {
+        assert!(entry["rust"]["sha256"].is_string());
+        assert_eq!(entry["c_binaries"].as_array().unwrap().len(), 2);
+    }
+    assert_ne!(
+        provenance[0]["rust"]["sha256"],
+        provenance[1]["rust"]["sha256"]
+    );
+    assert_ne!(
+        provenance[0]["c_binaries"][0]["sha256"],
+        provenance[1]["c_binaries"][0]["sha256"]
+    );
+    let _ = fs::remove_dir_all(&root);
+}

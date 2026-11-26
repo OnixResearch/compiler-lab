@@ -114,6 +114,14 @@ struct CaseProvenance {
     span_count: usize,
     mapping_status: String,
     mappings: Vec<SpanMapping>,
+    rust: Option<FileArtifact>,
+    c_binaries: Vec<FileArtifact>,
+}
+
+#[derive(Debug, Serialize)]
+struct FileArtifact {
+    path: String,
+    sha256: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -451,6 +459,8 @@ fn run_case(
         c: generated.iter().map(|path| relative(path)).collect(),
         c_blake3: report.generated_c_blake3.clone().unwrap_or_default(),
         span_count,
+        rust: None,
+        c_binaries: Vec::new(),
         mapping_status: if mappings.iter().any(|mapping| mapping.stale == Some(true)) {
             "stale".to_owned()
         } else if mappings
@@ -472,6 +482,12 @@ fn run_case(
     });
     let rust = rust_observation(session, toolchain, case, work, &probe, expected, seed)?;
     report.rust_blake3 = rust.blake3.clone();
+    if let Some(entry) = report.provenance.iter_mut().find(|entry| entry.case == seed) {
+        entry.rust = rust.blake3.as_ref().map(|hash| FileArtifact {
+            path: relative(&work.join("rust-program")),
+            sha256: hash.clone(),
+        });
+    }
     if !rust.observation.matched {
         let detail = rust
             .observation
@@ -588,6 +604,17 @@ fn run_case(
             });
         }
         report.observations.push(observation);
+    }
+    if let Some(entry) = report.provenance.iter_mut().find(|entry| entry.case == seed) {
+        for optimization in [0_u8, 2] {
+            let binary = work.join(format!("c-program-o{optimization}"));
+            if binary.is_file() {
+                entry.c_binaries.push(FileArtifact {
+                    path: relative(&binary),
+                    sha256: hash_file(&binary)?,
+                });
+            }
+        }
     }
     Ok(matched && rust_matched(&report.observations, seed))
 }
