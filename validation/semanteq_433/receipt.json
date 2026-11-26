@@ -3,7 +3,7 @@
   "issue": 67,
   "outcome": "pass",
   "scope": "semanteq-4.33-build-and-fixtures",
-  "statement_audit": "partial",
+  "statement_audit": "driver-pass",
   "semanteq": "f92767000e14d11744580946980cf874324f5d19",
   "lean": "leanprover/lean4:v4.33.0",
   "mathlib": {
@@ -15,6 +15,18 @@
     "update": "pass",
     "library": "pass, 24 jobs",
     "executable": "pass, 48 jobs"
+  },
+  "audit_driver": {
+    "request": "audit-request.json",
+    "request_sha256": "37320524710fa47f2a50fff0c22101443d376a5c7f0030ebbec2afcc3f607ac7",
+    "output": "audit-output.json",
+    "output_sha256": "ac6f4c51683a918bc1a0559689d84c90c8d07daad0e69895ef0a4364da499f6e",
+    "driver_sha256": "15f983680621be3e70132a4888600551908662a0c0a420ee7137f403cd63d9b0",
+    "directions": [
+      "ref_to_cand:PASS",
+      "cand_to_ref:PASS"
+    ],
+    "refusals": 0
   },
   "fixtures": [
     {
@@ -33,6 +45,7 @@
     "The library and executable build on Lean 4.33.0.",
     "The exact-match fixture needs no implication proof.",
     "The changed-quantifier fixture stays inconclusive.",
+    "The supplied-proof logical-rearrangement fixture passes both directions.",
     "The 4.30 audit fixtures are not yet re-pinned.",
     "Repair-corpus and generated-case Lean 4.33 obligations remain open.",
     "A build and a fixture run are not proof admission of any theorem."

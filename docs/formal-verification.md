@@ -690,8 +690,9 @@ Isolation preserves the global Lean toolchain and repair acceptance policy.
 The Lean 4.33 corpus profile is `unsupported`. Cross-version re-elaboration cannot preserve proof identity.
 The [4.33 port](../validation/semanteq_433/receipt.json) applies a one-line `addDeclCore` patch and builds SemantEq and its executable on Lean 4.33.0.
 The exact-match fixture passes, and the changed-quantifier fixture stays inconclusive.
+The 4.33 audit driver passes both directions on a supplied-proof logical-rearrangement fixture.
 The 4.30 audit profile stays in place.
-The 4.33 audit driver, repair-corpus obligation, and generated-case obligation remain open.
+The repair-corpus and generated-case obligations remain open.
 
 ```sh
 nix develop .#statement-audit --command cargo build --locked
