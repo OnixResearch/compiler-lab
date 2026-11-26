@@ -148,7 +148,8 @@ Run `validation/wasm2c/setup.sh`.
 The script initializes the submodules, builds `wasm2c` with the pinned runtime, and prints the runtime paths and hashes.
 `validate wasm2c` encodes one Case module once. It runs the module through wasm2c-generated C at O0 and O2. It also runs the same bytes through the cranelift and spacewasm engines. The report binds the module, toolchain, runtime, generated C, host, and artifacts.
 The bounded-buffer profile initializes the exported memory, runs the function per input, and reads the output per invocation. It uses the cranelift and wasm2c routes. The spacewasm memory route is deferred.
-Tables, imports, and non-scalar trap profiles are deferred.
+Tables and imports are deferred.
+A trap module traps on the wasm2c C route through a host trap handler and on the Wasm engines. Native faults, timeouts, and setup errors do not count as Wasm traps.
 A deliberately wrong generated C route fails with the differing input.
 `--recheck` rebuilds the retained exact module and reruns the wasm2c and Wasm routes without regenerating the Case module.
 Translation, build, and unavailable-tool failures write a failed or unavailable report.

@@ -26,6 +26,7 @@
 - Replay the exact retained wasm2c translation.
 - Report wasm2c translation and availability failures.
 - Add a bounded-buffer memory wasm2c profile.
+- Test a trap module on the wasm2c and Wasm routes.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.

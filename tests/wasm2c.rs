@@ -361,3 +361,88 @@ fn a_bounded_buffer_case_matches_the_memory() {
     }
     let _ = fs::remove_dir_all(&work);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_trap_module_traps_on_both_routes() {
+    use std::fs;
+    use std::process::Command;
+
+    let root = std::env::current_dir().unwrap();
+    let wasm2c = root.join(".tools/wabt/build/wasm2c");
+    let wabt = root.join(".tools/wabt");
+    let wasm_tools = root.join(".tools/wasm-fuzz/bin/wasm-tools");
+    if !wasm2c.is_file()
+        || !wabt.join("wasm2c/wasm-rt-impl.c").is_file()
+        || !wasm_tools.is_file()
+    {
+        eprintln!("The pinned wasm2c or wasm-tools build is absent");
+        return;
+    }
+    let work = std::env::temp_dir().join(format!(
+        "compiler-lab-wasm2c-trap-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let wat = work.join("trap.wat");
+    fs::write(
+        &wat,
+        "(module\n  (func (export \"generated\") (param i64 i64) (result i64)\n    i64.const 0\n    i64.const 0\n    i64.div_u))\n",
+    )
+    .unwrap();
+    let module = work.join("module.wasm");
+    let output = Command::new(&wasm_tools)
+        .args(["parse"])
+        .arg(&wat)
+        .arg("-o")
+        .arg(&module)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let mut command = Command::new(&wasm2c);
+    command.current_dir(&work).arg(&module).arg("-o").arg("module.c");
+    let output = command.output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let host = work.join("host.c");
+    fs::write(
+        &host,
+        "#include \"module.h\"\n#include <inttypes.h>\n#include <stdio.h>\nvoid host_trap(wasm_rt_trap_t code) { fprintf(stderr, \"wasm trap %d\\n\", (int)code); }\nint main(void) {\n    wasm_rt_init();\n    w2c_module instance;\n    wasm2c_module_instantiate(&instance);\n    printf(\"%\" PRIu64 \"\\n\", (uint64_t)w2c_module_generated(&instance, 0, 0));\n    wasm2c_module_free(&instance);\n    wasm_rt_free();\n    return 0;\n}\n",
+    )
+    .unwrap();
+    let binary = work.join("trap");
+    let output = Command::new("cc")
+        .current_dir(&work)
+        .args(["-std=c11", "-O0", "-DWASM_RT_TRAP_HANDLER=host_trap", "-I"])
+        .arg(wabt.join("wasm2c"))
+        .arg("-I")
+        .arg(&work)
+        .arg(work.join("module.c"))
+        .arg(&host)
+        .arg(wabt.join("wasm2c/wasm-rt-impl.c"))
+        .arg(wabt.join("wasm2c/wasm-rt-mem-impl.c"))
+        .arg("-lm")
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(&binary).output().unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_lowercase();
+    assert!(!output.status.success());
+    assert!(
+        stderr.contains("trap") || stderr.contains("divide"),
+        "{}",
+        stderr
+    );
+
+    let case = compiler_lab::case::generate(1, 8);
+    for strategy in ["cranelift", "spacewasm"] {
+        assert!(
+            compiler_lab::wasm::run_encoded(&case, &fs::read(&module).unwrap(), strategy).is_err(),
+            "{} did not trap",
+            strategy
+        );
+    }
+    let _ = fs::remove_dir_all(&work);
+}
