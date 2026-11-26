@@ -854,6 +854,14 @@ No backend-use evidence exists.
 The [receipt](../validation/relax/receipt.json) records the gate.
 This record tracks [#188](https://github.com/brittonr/compiler-lab/issues/188).
 
+### Relax live session gate
+
+No Relax host exists, so no live source update or checker verdict ran.
+No persistent session or memory measurement ran.
+The #188 adapter gate blocks both lanes.
+The [receipt](../validation/relax_live/receipt.json) records the gate.
+This record tracks [#189](https://github.com/brittonr/compiler-lab/issues/189) and [#190](https://github.com/brittonr/compiler-lab/issues/190).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
