@@ -33,6 +33,7 @@
 - Run the iCE40 decode path.
 - Run the LLVM execution and reduction controls.
 - Record the Creusot contract gate.
+- Record the LEAF runtime gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.

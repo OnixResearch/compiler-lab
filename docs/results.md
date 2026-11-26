@@ -714,6 +714,14 @@ No eBPF diagnostic repair comparison ran: the host is Darwin arm64, which has no
 The [receipt](../validation/ebpf/receipt.json) records the gate.
 This record tracks [#249](https://github.com/brittonr/compiler-lab/issues/249) and [#248](https://github.com/brittonr/compiler-lab/issues/248).
 
+### LEAF runtime gate
+
+No `leafc` binary or Nix package is available.
+Issue #197 remains open, so the effect facts are incomplete.
+No instrumented or ordinary execution ran.
+The [receipt](../validation/leaf/receipt.json) records the gate.
+This record tracks [#240](https://github.com/brittonr/compiler-lab/issues/240).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
