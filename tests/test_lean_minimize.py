@@ -39,6 +39,41 @@ class LeanMinimizeTest(unittest.TestCase):
             self.assertLess(report["reduced_bytes"], report["original_bytes"])
             self.assertIn("#guard_msgs", (Path(out) / "reduced.lean").read_text())
 
+    def test_erased_guard_is_not_accepted(self):
+        root = Path(__file__).resolve().parents[1]
+        minimizer = root / ".tools/lean-minimizer/.lake/build/bin/minimize"
+        toolchain = root / ".tools/lean4331/lean-4.33.1-darwin_aarch64"
+        if not minimizer.is_file() or not (toolchain / "bin/lean").is_file():
+            self.skipTest("The pinned Lean minimizer is not built")
+
+        with tempfile.TemporaryDirectory() as out:
+            source = Path(out) / "Broken.lean"
+            source.write_text(
+                (root / "validation/lean_minimize/fixture/Fixture.lean")
+                .read_text()
+                .replace("#guard_msgs in\n", "")
+            )
+            report_path = Path(out) / "out/report.json"
+            process = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "validation/lean_minimize/run.py"),
+                    "--out",
+                    str(Path(out) / "out"),
+                    "--source",
+                    str(source),
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            self.assertNotEqual(process.returncode, 0)
+            report = json.loads(report_path.read_text())
+            self.assertEqual(report["outcome"], "fail")
+            self.assertFalse(report["marker_present"])
+            self.assertNotEqual(report["original_guard"]["exit"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

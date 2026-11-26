@@ -16,6 +16,7 @@
 - Categorize C compile failures and guard the wrong-result reducer.
 - Test the pipeline C compile timeout category.
 - Run the pinned Lean minimizer on a guarded fixture.
+- Test an erased Lean guard in the minimize profile.
 - Pin and build the Lean diagnostic minimizer.
 - Add localization and reproduction attribution to pipeline reports.
 - Test a stale Charon executable in the pipeline recheck.

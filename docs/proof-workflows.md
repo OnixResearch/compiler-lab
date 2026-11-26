@@ -110,6 +110,7 @@ The script clones the pinned source, builds the `minimize` executable, and print
 It checks the original guard, runs the minimizer with `--no-sorry`, checks the marker and the reduced guard, and reports hashes, sizes, commands, and outcomes.
 `tests/test_lean_minimize.py` runs the profile when the tool is built.
 The profile keeps `#guard_msgs` and replays the reduced source cold.
+An erased guard fails the original check and the profile outcome.
 
 ## Provenance
 
