@@ -50,3 +50,85 @@ fn one_module_matches_the_wasm_and_wasm2c_routes() {
     assert_eq!(report["module_sha256"].as_str().unwrap().len(), 64);
     let _ = fs::remove_dir_all(&work);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_deliberately_wrong_c_route_is_rejected() {
+    use compiler_lab::case::generate;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let root = std::env::current_dir().unwrap();
+    let wabt = root.join(".tools/wabt");
+    if !wabt.join("wasm2c/wasm-rt-impl.c").is_file() {
+        eprintln!("The pinned WABT runtime is absent");
+        return;
+    }
+    let case = generate(1, 8);
+    let expected = case.expected();
+    let arms = case
+        .inputs
+        .iter()
+        .zip(&expected)
+        .enumerate()
+        .map(|(index, ([x, y], value))| {
+            let value = if index == 0 { value ^ 1 } else { *value };
+            format!("  if (x == {x}u && y == {y}u) return {value}u;\n")
+        })
+        .collect::<String>();
+    let work = std::env::temp_dir().join(format!(
+        "compiler-lab-wasm2c-wrong-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let fake = work.join("fake-wasm2c");
+    let header = "#ifndef MODULE_H_GENERATED_\n#define MODULE_H_GENERATED_\n#include \"wasm-rt.h\"\n#include <stdint.h>\n#ifndef WASM_RT_CORE_TYPES_DEFINED\n#define WASM_RT_CORE_TYPES_DEFINED\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef int8_t s8;\ntypedef int16_t s16;\ntypedef int32_t s32;\ntypedef int64_t s64;\ntypedef float f32;\ntypedef double f64;\n#endif\ntypedef struct w2c_module { char dummy_member; } w2c_module;\nvoid wasm2c_module_instantiate(w2c_module*);\nvoid wasm2c_module_free(w2c_module*);\nu64 w2c_module_generated(w2c_module*, u64, u64);\n#endif\n";
+    let module = format!(
+        "#include \"module.h\"\nvoid wasm2c_module_instantiate(w2c_module* instance) {{ (void)instance; }}\nvoid wasm2c_module_free(w2c_module* instance) {{ (void)instance; }}\nu64 w2c_module_generated(w2c_module* instance, u64 x, u64 y) {{\n  (void)instance;\n{arms}  return 0;\n}}\n"
+    );
+    fs::write(
+        &fake,
+        format!(
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 0.1.0; exit 0; fi\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"-o\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\ncat > module.h <<'H'\n{header}H\ncat > \"$out\" <<'C'\n{module}C\nexit 0\n"
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let case_path = work.join("case.json");
+    fs::write(&case_path, serde_json::to_vec(&case).unwrap()).unwrap();
+    let out = work.join("out");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "wasm2c", "--out"])
+        .arg(&out)
+        .arg("--case")
+        .arg(&case_path)
+        .arg("--wasm2c")
+        .arg(&fake)
+        .arg("--wabt-root")
+        .arg(&wabt)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("wasm2c.json")).unwrap()).unwrap();
+    assert_eq!(report["outcome"], "fail");
+    let observations = report["observations"].as_array().unwrap();
+    for observation in observations {
+        if observation["route"]
+            .as_str()
+            .unwrap()
+            .starts_with("wasm2c")
+        {
+            assert_eq!(observation["matched"], false);
+            let values: Vec<u64> = serde_json::from_value(observation["values"].clone()).unwrap();
+            assert_ne!(values[0], expected[0]);
+        } else {
+            assert_eq!(observation["matched"], true);
+        }
+    }
+    let _ = fs::remove_dir_all(&work);
+}

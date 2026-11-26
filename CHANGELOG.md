@@ -22,6 +22,7 @@
 - Record the bundle seed, steps, and input vectors.
 - Pin and build wasm2c for the Wasm translation lane.
 - Add a scalar wasm2c conformance lane.
+- Test a deliberately wrong wasm2c C route.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.
