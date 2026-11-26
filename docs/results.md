@@ -966,6 +966,14 @@ No worker or breadth-first scheduler control ran.
 The [receipt](../validation/ivm_parallel/receipt.json) records the gate.
 This record tracks [#169](https://github.com/brittonr/compiler-lab/issues/169).
 
+### Vine effect algebra gate
+
+No Vine source or serialized VIR fragment is available.
+No Lean formalization of the effect algebra ran.
+No retained Vine-to-IVM graph transformation trace exists.
+The [receipt](../validation/vine_effect/receipt.json) records the shared gate.
+This record tracks [#170](https://github.com/brittonr/compiler-lab/issues/170) and [#171](https://github.com/brittonr/compiler-lab/issues/171).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

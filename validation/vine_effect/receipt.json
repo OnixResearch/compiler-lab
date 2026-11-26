@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": [170, 171],
+  "checks": {
+    "vine_source": false,
+    "lean_algebra": false,
+    "vir_fragment": false,
+    "graph_trace": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Vine source or serialized VIR fragment is available.",
+    "No Lean formalization of the effect algebra ran.",
+    "No retained Vine-to-IVM graph transformation trace exists.",
+    "The default lanes stay unchanged."
+  ]
+}
