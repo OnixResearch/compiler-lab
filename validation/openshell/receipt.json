@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "issue": 231,
+  "repository": "https://github.com/NVIDIA/OpenShell",
+  "checks": {
+    "prover": false,
+    "prover_package": false,
+    "z3": true,
+    "native_matcher": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No openshell-prover binary or Nix package is available.",
+    "Z3 is available through the Verus closure.",
+    "No containment or native-matcher corpus ran.",
+    "The default lanes stay unchanged."
+  ]
+}

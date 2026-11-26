@@ -745,6 +745,14 @@ No kernel ran at any of the five stages.
 The [receipt](../validation/tt_lang/receipt.json) records the gate.
 This record tracks [#232](https://github.com/brittonr/compiler-lab/issues/232).
 
+### OpenShell containment gate
+
+No `openshell-prover` binary or Nix package is available.
+Z3 is available through the Verus closure.
+No containment or native-matcher corpus ran.
+The [receipt](../validation/openshell/receipt.json) records the gate.
+This record tracks [#231](https://github.com/brittonr/compiler-lab/issues/231).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
