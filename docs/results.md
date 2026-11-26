@@ -1115,6 +1115,15 @@ No bounded artifact-proof PR run exists.
 The [receipt](../validation/release_infra/receipt.json) records the shared gate.
 This record tracks [#59](https://github.com/brittonr/compiler-lab/issues/59), [#63](https://github.com/brittonr/compiler-lab/issues/63), [#65](https://github.com/brittonr/compiler-lab/issues/65), [#66](https://github.com/brittonr/compiler-lab/issues/66), [#71](https://github.com/brittonr/compiler-lab/issues/71), and [#72](https://github.com/brittonr/compiler-lab/issues/72).
 
+### DiffusionGemma gate
+
+No DiffusionGemma checkpoint, tokenizer, or adapter is available.
+No held-out corpus run exists.
+No AArch64 assembly artifact was checked.
+Training and weights stay outside compiler-lab.
+The [receipt](../validation/diffusiongemma/receipt.json) records the gate.
+This record tracks [#31](https://github.com/brittonr/compiler-lab/issues/31).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
