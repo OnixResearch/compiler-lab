@@ -49,6 +49,9 @@ module tb;
     check(64'd1024, 64'd2);
     check(64'hfffffffffffffc00, 64'd3);
     check(64'd7, 64'd0);
+    for (int shift = 0; shift < 64; shift = shift + 1) begin
+      check(64'h0123456789abcdef, shift);
+    end
     $display("PASS");
     $finish;
   end

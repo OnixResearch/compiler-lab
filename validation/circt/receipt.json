@@ -26,7 +26,7 @@
     "reference": "validation/circt/ref-signed-scale.sv",
     "reference_sha256": "d37341fd59a02c92e5039dfbd377229380fda545430a9ce436ba0fcdbd1ffb40",
     "testbench": "validation/circt/tb-signed-scale.sv",
-    "testbench_sha256": "90619fc8a5af584cb1b4b6efad5d52b49591678ecaaed90780290d87861232b3",
+    "testbench_sha256": "552d4fde1ff218c05b584917a98730bbc0a2ba0877bd0888e60a908d1787a006",
     "outcome": "pass",
     "limit": "The HLS path emits a sequential handshake wrapper with clock, reset, valid and ready. The HLS IR holds hw and comb operations."
   },
@@ -34,12 +34,12 @@
     "Yosys 0.62 read the SystemVerilog, selected signed_scale, and reported no check problems.",
     "Icarus Verilog 13.0 elaborated signed_scale with -g2012.",
     "Yosys equivalence proved for the shift and and modules against the retained reference.",
-    "Icarus simulated three clocked signed-scale cases through the handshake wrapper."
+    "Icarus simulated 67 clocked signed-scale cases through the handshake wrapper."
   ],
   "checks_not_run": [
     "Yosys equivalence of the signed_scale composite",
     "independent reference comparison"
   ],
-  "claim": "The signed-scale pilot emits an elaborating Verilog handshake wrapper with hw and comb operations. The shift and and modules match the reference. Three clocked cases match the shift model.",
+  "claim": "The signed-scale pilot emits an elaborating Verilog handshake wrapper with hw and comb operations. The shift and and modules match the reference. 67 clocked cases match the shift model.",
   "next": "Check the signed_scale composite equivalence."
 }
