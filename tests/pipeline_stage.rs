@@ -677,3 +677,117 @@ fn an_unsupported_charon_input_is_not_a_crash_target() {
     assert!(combined.contains("translator crash"));
     let _ = fs::remove_dir_all(&root);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_reference_disagreement_stops_before_the_c_stage() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let root = std::env::temp_dir().join(format!(
+        "compiler-lab-pipeline-reference-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("bin")).unwrap();
+    let sysroot = root.join("sysroot");
+    fs::create_dir_all(&sysroot).unwrap();
+    let rustup = root.join("bin/rustup");
+    fs::write(
+        &rustup,
+        format!(
+            "#!/bin/sh\nif [ \"$4\" = \"rustc\" ]; then echo {}/bin/rustc; else echo {}/bin/cargo; fi\n",
+            root.display(),
+            root.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&rustup, fs::Permissions::from_mode(0o755)).unwrap();
+    let rustc = root.join("bin/rustc");
+    fs::write(
+        &rustc,
+        format!(
+            "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"-o\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nif [ \"$1\" = \"-vV\" ]; then echo 'rustc 1.99.0'; echo 'host: aarch64-apple-darwin'; exit 0; fi\nif [ \"$1\" = \"--print\" ] && [ \"$2\" = \"sysroot\" ]; then echo '{}'; exit 0; fi\nprintf '#!/bin/sh\\necho 0\\n' > \"$out\"\n/bin/chmod +x \"$out\"\nexit 0\n",
+            sysroot.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&rustc, fs::Permissions::from_mode(0o755)).unwrap();
+    let cargo = root.join("bin/cargo");
+    fs::write(&cargo, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let charon = root.join("bin/charon");
+    fs::write(
+        &charon,
+        "#!/bin/sh\ndest=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--dest-file\" ]; then dest=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\nprintf '{\"charon_version\":\"0.1.304\",\"has_errors\":false}' > \"$dest\"\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&charon, fs::Permissions::from_mode(0o755)).unwrap();
+    let eurydice = root.join("bin/eurydice");
+    fs::write(
+        &eurydice,
+        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\nprintf 'int x;\\n' > \"$out/x.c\"\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&eurydice, fs::Permissions::from_mode(0o755)).unwrap();
+    let glue = root.join("eurydice_glue.h");
+    fs::write(&glue, "\n").unwrap();
+
+    let path = format!(
+        "{}:{}",
+        root.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let out = root.join("out");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .env("PATH", &path)
+        .args(["validate", "pipeline", "--out"])
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--eurydice")
+        .arg(&eurydice)
+        .arg("--glue-header")
+        .arg(&glue)
+        .arg("--size")
+        .arg("8")
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("pipeline.json")).unwrap()).unwrap();
+    let failure = report["failures"].as_array().unwrap().first().unwrap();
+    assert_eq!(failure["stage"], "reference");
+    assert_eq!(failure["category"], "reference_disagreement");
+    assert!(failure["expected"].is_number());
+    assert_eq!(
+        report["observations"].as_array().unwrap().len(),
+        1,
+        "The C stage must not run after a reference disagreement"
+    );
+
+    let reduce_out = root.join("reduced");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .env("PATH", &path)
+        .args(["validate", "pipeline", "--out"])
+        .arg(&reduce_out)
+        .arg("--reduce")
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let combined = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(combined.contains("supported stage"));
+    let _ = fs::remove_dir_all(&root);
+}

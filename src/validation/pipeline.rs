@@ -470,6 +470,49 @@ fn run_case(
     });
     let rust = rust_observation(session, toolchain, case, work, &probe, expected, seed)?;
     report.rust_blake3 = rust.blake3.clone();
+    if !rust.observation.matched {
+        let detail = rust
+            .observation
+            .mismatch
+            .as_ref()
+            .map(|mismatch| {
+                format!(
+                    "Rust reference expected {} observed {} at input [{}, {}]",
+                    mismatch.expected,
+                    mismatch.observed.unwrap_or(0),
+                    mismatch.input[0],
+                    mismatch.input[1]
+                )
+            })
+            .unwrap_or_else(|| "Rust reference output length mismatch".to_owned());
+        report.failures.push(StageFailure {
+            stage: "reference".to_owned(),
+            category: "reference_disagreement".to_owned(),
+            diagnostic: detail,
+            seed,
+            source: relative(&work.join("charon/source.rs")),
+            input_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
+            input: rust
+                .observation
+                .mismatch
+                .as_ref()
+                .map(|mismatch| mismatch.input),
+            expected: rust
+                .observation
+                .mismatch
+                .as_ref()
+                .map(|mismatch| mismatch.expected),
+            observed: rust
+                .observation
+                .mismatch
+                .as_ref()
+                .and_then(|mismatch| mismatch.observed),
+            tool: toolchain.rustc.display().to_string(),
+            tool_blake3: toolchain.rustc_blake3.clone(),
+        });
+        report.observations.push(rust.observation);
+        return Ok(false);
+    }
     report.observations.push(rust.observation);
     let harness = work.join("compiler_lab_harness.c");
     fs::write(&harness, c_harness(case))?;
