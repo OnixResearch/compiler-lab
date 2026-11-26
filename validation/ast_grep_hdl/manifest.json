@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "issue": 113,
+  "grammar": {
+    "repository": "https://github.com/gmlarumbe/tree-sitter-systemverilog",
+    "revision": "ad3921ba232ba50cf95935bf07554b63b39a1e39",
+    "language": "systemverilog",
+    "extensions": ["sv", "v"],
+    "expando_char": "_",
+    "parser_sha256": "45695f016c19aaa8b3541756e3105e573a6297f9ed043898a69fc357f4d82d66"
+  },
+  "engine": {
+    "path": ".tools/bin/ast-grep",
+    "version": "ast-grep 0.51.3",
+    "sha256": "692f48460b123f3abb00e86f85dcbf72ce963d91bd66e8e0372a2f6bf7089c60"
+  },
+  "rule": "rules/shift-mask.yml",
+  "reference": "reference.sv",
+  "candidate": "candidate.sv",
+  "controls": {
+    "logical_shift": "controls/logical-shift.sv",
+    "wrong_mask": "controls/wrong-mask.sv"
+  },
+  "contract": "signed-scale",
+  "module": "signed_scale",
+  "command": "python3 validation/ast_grep_hdl/run.py",
+  "limits": [
+    "The pilot matches one full assignment statement.",
+    "The candidate changes one part select into an explicit mask.",
+    "Simulation and Yosys equivalence cover the supplied RTL only.",
+    "The grammar is a custom native parser loaded by ast-grep."
+  ]
+}

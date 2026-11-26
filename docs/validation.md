@@ -2460,6 +2460,17 @@ It is not a Lean or HOL kernel proof.
 It does not establish natural-language intent, the Rust reference implementation, or native-code correctness.
 The two contracts keep SRA and SRAW as separate obligations.
 
+### SystemVerilog proposal into RTL admission
+
+The optional [ast-grep HDL pilot](../validation/ast_grep_hdl/manifest.json) pins the `gmlarumbe/tree-sitter-systemverilog` grammar at `ad3921ba232ba50cf95935bf07554b63b39a1e39`, ast-grep 0.51.3, and one full-assignment rule.
+The runner builds the native parser, rewrites `y[5:0]` to `(y & 6'h3f)`, and sends the candidate through the existing simulation and Yosys equivalence lane.
+The [receipt](../validation/ast_grep_hdl/receipt.json) records the grammar, engine, rule, reference, candidate, and tool identities.
+The candidate passes 64 boundary simulations and all-input Yosys equivalence.
+A logical-shift control and a wrong-mask control fail simulation and the miter, and the witness replay reproduces each counterexample.
+An unchanged replacement is refused before the RTL lane.
+The pilot covers one module and one rule.
+It does not validate the grammar beyond the fixture or claim proof about ast-grep.
+
 ### Pinned Fursoy Zbb corpus
 
 The [Fursoy fixture](../extensions/fursoy_zbb/manifest.json) checks encoded instructions through the original two-channel decoder and two ALU instances.

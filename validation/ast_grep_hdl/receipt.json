@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "issue": 113,
+  "outcome": "pass",
+  "commit": "80f2a35d254ec76b1542575107bbd32af85762c5",
+  "manifest_sha256": "d56758948c97b2812bfd5efe57bee5c1a1337e2b6f00bb3190246b5864d9752d",
+  "grammar": {
+    "repository": "https://github.com/gmlarumbe/tree-sitter-systemverilog",
+    "revision": "ad3921ba232ba50cf95935bf07554b63b39a1e39",
+    "language": "systemverilog",
+    "parser_sha256": "45695f016c19aaa8b3541756e3105e573a6297f9ed043898a69fc357f4d82d66",
+    "library_sha256": "667d87159ed9db49cf84d35b16393be6e9b058d0118855f59fe056529f7096ab"
+  },
+  "engine": {
+    "path": ".tools/bin/ast-grep",
+    "version": "ast-grep 0.51.3",
+    "sha256": "692f48460b123f3abb00e86f85dcbf72ce963d91bd66e8e0372a2f6bf7089c60"
+  },
+  "rule": {
+    "path": "rules/shift-mask.yml",
+    "sha256": "856543be1c2ad8b318b90b4c26cf9758f85eb8f105fdc7a8e24b29a84ac97c5b"
+  },
+  "match": {
+    "start": 84,
+    "end": 130,
+    "text": "assign out = $unsigned($signed(x) >>> y[5:0]);",
+    "replacement": "assign out = $unsigned($signed(x) >>> (y & 6'h3f));"
+  },
+  "reference": {
+    "path": "reference.sv",
+    "sha256": "bcf48773c576da560fc93b075d73495bfa8b8ca5a1313a6f3274c46045da308d"
+  },
+  "candidate": {
+    "path": "candidate.sv",
+    "sha256": "9ead66ca7ef1fbb1f6b01b451c1cbbb0a798534bd2a3f888894a570fbd4fb673",
+    "generated_sha256": "9ead66ca7ef1fbb1f6b01b451c1cbbb0a798534bd2a3f888894a570fbd4fb673"
+  },
+  "rtl": {
+    "outcome": "pass",
+    "binding_sha256": "35e3f2303bbcc6d489b910d00e34309f391a5651e81bda44eb18b573b79a2202",
+    "observations": [
+      {
+        "candidate": 0,
+        "detail": "Icarus agreed on 64 boundary inputs.",
+        "outcome": "pass",
+        "stage": "simulation"
+      },
+      {
+        "candidate": 0,
+        "detail": "Yosys proved the reference and candidate equivalent on every input valuation.",
+        "outcome": "pass",
+        "stage": "equivalence"
+      }
+    ],
+    "tools": {
+      "iverilog": {
+        "outcome": "pass",
+        "path": "/nix/store/crpyaiqpckca5aav500c7qzj4piic8l0-iverilog-13.0/bin/iverilog",
+        "sha256": "b31f133f161c55f7134629bd079cd03ca70052396048f0992b37b5cf44e00e25",
+        "version": "Icarus Verilog version 13.0 (stable) (v13_0)\n\nCopyright (c) 2000-2026 Stephen Williams (steve@icarus.com)\n\n  This program is free software; you can redistribute it and/or modify\n  it under the terms of the GNU General Public License as published by\n  the Free Software Foundation; either version 2 of the License, or\n  (at your option) any later version.\n\n  This program is distributed in the hope that it will be useful,\n  but WITHOUT ANY WARRANTY; without even the implied warranty of\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n  GNU General Public License for more details.\n\n  You should have received a copy of the GNU General Public License along\n  with this program; if not, write to the Free Software Foundation, Inc.,\n  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.\n\nIcarus Verilog Preprocessor version 13.0 (stable) (v13_0)\n\nCopyright (c) 1999-2026 Stephen Williams (steve@icarus.com)\n\n  This program is free software; you can redistribute it and/or modify\n  it under the terms of the GNU General Public License as published by\n  the Free Software Foundation; either version 2 of the License, or\n  (at your option) any later version.\n\n  This program is distributed in the hope that it will be useful,\n  but WITHOUT ANY WARRANTY; without even the implied warranty of\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n  GNU General Public License for more details.\n\n  You should have received a copy of the GNU General Public License along\n  with this program; if not, write to the Free Software Foundation, Inc.,\n  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.\n\nIcarus Verilog Parser/Elaborator version 13.0 (stable) (v13_0)\n\nCopyright (c) 1998-2026 Stephen Williams (steve@icarus.com)\n\n  This program is free software; you can redistribute it and/or modify\n  it under the terms of the GNU General Public License as published by\n  the Free Software Foundation; either version 2 of the License, or\n  (at your option) any later version.\n\n  This program is distributed in the hope that it will be useful,\n  but WITHOUT ANY WARRANTY; without even the implied warranty of\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n  GNU General Public License for more details.\n\n  You should have received a copy of the GNU General Public License along\n  with this program; if not, write to the Free Software Foundation, Inc.,\n  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.\n\n FLAGS DLL vvp.tgt\nvvp.tgt: Icarus Verilog VVP Code Generator 13.0 (stable) (v13_0)\n\nCopyright (c) 2001-2026 Stephen Williams (steve@icarus.com)\n\n  This program is free software; you can redistribute it and/or modify\n  it under the terms of the GNU General Public License as published by\n  the Free Software Foundation; either version 2 of the License, or\n  (at your option) any later version.\n\n  This program is distributed in the hope that it will be useful,\n  but WITHOUT ANY WARRANTY; without even the implied warranty of\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n  GNU General Public License for more details.\n\n  You should have received a copy of the GNU General Public License along\n  with this program; if not, write to the Free Software Foundation, Inc.,\n  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA."
+      },
+      "vvp": {
+        "outcome": "pass",
+        "path": "/nix/store/crpyaiqpckca5aav500c7qzj4piic8l0-iverilog-13.0/bin/vvp",
+        "sha256": "c0c6a685a190474cc263e26aeca23adfc525482c96cd97acb227fff1e08a013a",
+        "version": ""
+      },
+      "yosys": {
+        "outcome": "pass",
+        "path": "/nix/store/1ff3813fx6fnzf5bv00sfn30aaqrrxwm-yosys-0.62/bin/yosys",
+        "sha256": "a25d0a6f5a5660aed6ce6d9facbf4acef63d043942b7358aab36ed5bc3b49780",
+        "version": "Yosys 0.62 (git sha1 v0.62, clang++ 21.1.8 -fPIC -O3)"
+      }
+    }
+  },
+  "controls": {
+    "logical_shift": {
+      "path": "controls/logical-shift.sv",
+      "outcome": "fail",
+      "observations": [
+        {
+          "candidate": 0,
+          "detail": "Simulation mismatch at input (18446744073709551615, 1): expected 18446744073709551615, observed 9223372036854775807.",
+          "outcome": "fail",
+          "stage": "simulation"
+        },
+        {
+          "candidate": 0,
+          "detail": "Yosys found a counterexample to all-input equivalence, and Icarus reproduced the same violation in /Users/brittonr/git/compiler-lab/validation/ast_grep_hdl/run/control-logical_shift/counterexample-0.json.",
+          "outcome": "fail",
+          "stage": "equivalence"
+        },
+        {
+          "candidate": 0,
+          "detail": "Icarus reproduced the exact formal counterexample.",
+          "outcome": "pass",
+          "stage": "witness-replay"
+        }
+      ]
+    },
+    "wrong_mask": {
+      "path": "controls/wrong-mask.sv",
+      "outcome": "fail",
+      "observations": [
+        {
+          "candidate": 0,
+          "detail": "Simulation mismatch at input (9223372036854775808, 63): expected 18446744073709551615, observed 18446744069414584320.",
+          "outcome": "fail",
+          "stage": "simulation"
+        },
+        {
+          "candidate": 0,
+          "detail": "Yosys found a counterexample to all-input equivalence, and Icarus reproduced the same violation in /Users/brittonr/git/compiler-lab/validation/ast_grep_hdl/run/control-wrong_mask/counterexample-0.json.",
+          "outcome": "fail",
+          "stage": "equivalence"
+        },
+        {
+          "candidate": 0,
+          "detail": "Icarus reproduced the exact formal counterexample.",
+          "outcome": "pass",
+          "stage": "witness-replay"
+        }
+      ]
+    }
+  },
+  "noop_control": {
+    "outcome": "rejected",
+    "text": "assign out = $unsigned($signed(x) >>> y[5:0]);",
+    "replacement": "assign out = $unsigned($signed(x) >>> y[5:0]);"
+  },
+  "limits": [
+    "The grammar is a custom native parser loaded by ast-grep.",
+    "The rule matches one full assignment statement.",
+    "The candidate changes one part select into an explicit mask.",
+    "Simulation and Yosys equivalence cover the supplied RTL only.",
+    "The pilot does not prove the SystemVerilog grammar or ast-grep."
+  ]
+}

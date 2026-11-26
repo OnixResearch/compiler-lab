@@ -1844,6 +1844,35 @@ mod tests {
     }
 
     #[test]
+    fn the_hdl_pilot_receipt_matches_its_fixtures() -> Result<()> {
+        use sha2::{Digest, Sha256};
+
+        fn sha256_hex(bytes: &[u8]) -> String {
+            let mut hasher = Sha256::new();
+            hasher.update(bytes);
+            format!("{:x}", hasher.finalize())
+        }
+
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/ast_grep_hdl");
+        let receipt: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(root.join("receipt.json"))?)?;
+        assert_eq!(receipt["outcome"], "pass");
+        assert_eq!(
+            receipt["reference"]["sha256"],
+            sha256_hex(&std::fs::read(root.join("reference.sv"))?)
+        );
+        assert_eq!(
+            receipt["candidate"]["sha256"],
+            sha256_hex(&std::fs::read(root.join("candidate.sv"))?)
+        );
+        assert_eq!(
+            receipt["rule"]["sha256"],
+            sha256_hex(&std::fs::read(root.join("rules/shift-mask.yml"))?)
+        );
+        Ok(())
+    }
+
+    #[test]
     fn the_signed_reference_uses_twos_complement_shift_masking() {
         assert_eq!(signed_scale(u64::MAX, 1), u64::MAX);
         assert_eq!(signed_scale(u64::MAX, 63), u64::MAX);
