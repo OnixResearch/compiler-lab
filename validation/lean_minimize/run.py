@@ -21,7 +21,13 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def run(command: list[str], cwd: Path, env: dict[str, str], timeout: int) -> dict:
+def run(
+    command: list[str],
+    cwd: Path,
+    env: dict[str, str],
+    timeout: int,
+    full: bool = False,
+) -> dict:
     try:
         result = subprocess.run(
             command,
@@ -31,20 +37,28 @@ def run(command: list[str], cwd: Path, env: dict[str, str], timeout: int) -> dic
             text=True,
             timeout=timeout,
         )
-        return {
+        output = {
             "command": command,
             "exit": result.returncode,
             "stdout": result.stdout[-4000:],
             "stderr": result.stderr[-4000:],
         }
+        if full:
+            output["stdout_full"] = result.stdout
+            output["stderr_full"] = result.stderr
+        return output
     except subprocess.TimeoutExpired as error:
-        return {
+        output = {
             "command": command,
             "exit": None,
             "timeout": True,
             "stdout": (error.stdout or "")[-4000:],
             "stderr": (error.stderr or "")[-4000:],
         }
+        if full:
+            output["stdout_full"] = error.stdout or ""
+            output["stderr_full"] = error.stderr or ""
+        return output
 
 
 def main() -> int:
@@ -125,7 +139,6 @@ def main() -> int:
             "--marker",
             args.marker,
             "--no-sorry",
-            "-q",
             "-o",
             str(reduced),
             str(original),
@@ -133,7 +146,12 @@ def main() -> int:
         project,
         env,
         timeout,
+        full=True,
     )
+    minimize_stdout = minimize.pop("stdout_full", "")
+    minimize_stderr = minimize.pop("stderr_full", "")
+    (out / "minimize.stdout").write_text(minimize_stdout)
+    (out / "minimize.stderr").write_text(minimize_stderr)
     reduced_exists = reduced.is_file()
     marker_present = reduced_exists and args.marker in reduced.read_text()
     reduced_guard = (
@@ -178,6 +196,8 @@ def main() -> int:
         "toolchain_probe": toolchain_probe,
         "original_guard": original_guard,
         "minimize": minimize,
+        "minimize_stdout": "minimize.stdout",
+        "minimize_stderr": "minimize.stderr",
         "reduced_guard": reduced_guard,
         "marker_present": marker_present,
         "detail": (

@@ -19,6 +19,7 @@
 - Test an erased Lean guard in the minimize profile.
 - Check the pinned Lean toolchain and test a substituted toolchain.
 - Test a changed Lean expected message.
+- Retain the Lean minimizer progress log.
 - Pin and build the Lean diagnostic minimizer.
 - Add localization and reproduction attribution to pipeline reports.
 - Test a stale Charon executable in the pipeline recheck.

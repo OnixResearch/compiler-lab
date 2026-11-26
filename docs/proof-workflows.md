@@ -113,6 +113,7 @@ The profile keeps `#guard_msgs` and replays the reduced source cold.
 An erased guard fails the original check and the profile outcome.
 A toolchain that does not match the project `lean-toolchain` pin fails the profile.
 A changed expected message fails the original guard.
+The profile retains the minimizer progress log.
 
 ## Provenance
 

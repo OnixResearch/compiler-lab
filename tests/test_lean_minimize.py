@@ -38,6 +38,9 @@ class LeanMinimizeTest(unittest.TestCase):
             self.assertEqual(report["reduced_guard"]["exit"], 0)
             self.assertLess(report["reduced_bytes"], report["original_bytes"])
             self.assertIn("#guard_msgs", (Path(out) / "reduced.lean").read_text())
+            self.assertGreater(
+                (Path(out) / "minimize.stderr").stat().st_size, 0
+            )
 
     def test_substituted_toolchain_is_not_accepted(self):
         root = Path(__file__).resolve().parents[1]
