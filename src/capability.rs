@@ -1068,9 +1068,9 @@ const PROFILES: &[ProfileFact] = &[
         prerequisites: &["The pinned WABT wasm2c build and runtime sources exist."],
         host_constraints: &[],
         unsupported_case_features: &[
-            "Linear memory, tables, imports, and non-scalar trap profiles are deferred.",
+            "Tables, imports, and non-scalar trap profiles are deferred.",
         ],
-        restrictions: &["The initial lane covers exact scalar modules."],
+        restrictions: &["The lance covers exact scalar and bounded-buffer modules."],
     },
     ProfileFact {
         id: "adapter-conformance",

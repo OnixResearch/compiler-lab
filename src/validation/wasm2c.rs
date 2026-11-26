@@ -425,8 +425,25 @@ fn host_source(case: &Case) -> String {
         .iter()
         .map(|[a, b]| format!("        {{{a}u, {b}u}},\n"))
         .collect::<String>();
+    let mut setup = String::new();
+    let mut output = String::new();
+    if let Some(buffers) = &case.buffers {
+        let words = buffers
+            .input
+            .iter()
+            .map(|word| format!("        0x{word:016x}ull,\n"))
+            .collect::<String>();
+        setup = format!(
+            "    wasm_rt_memory_t* memory = w2c_module_memory(&instance);\n    const uint64_t buffer_input[] = {{\n{words}    }};\n    memcpy(memory->data, buffer_input, sizeof(buffer_input));\n"
+        );
+        let offset = crate::wasm::BUFFER_OUTPUT_OFFSET / 8;
+        output = format!(
+            "    for (size_t index = 0; index < {}; ++index) {{\n        printf(\"%\" PRIu64 \"\\n\", ((const uint64_t*)memory->data)[{offset} + index]);\n    }}\n",
+            buffers.output_len
+        );
+    }
     format!(
-        "#include \"module.h\"\n#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n\nint main(void) {{\n    wasm_rt_init();\n    w2c_module instance;\n    wasm2c_module_instantiate(&instance);\n    const uint64_t inputs[][2] = {{\n{inputs}    }};\n    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {{\n        printf(\"%\" PRIu64 \"\\n\", (uint64_t)w2c_module_generated(&instance, inputs[index][0], inputs[index][1]));\n    }}\n    wasm2c_module_free(&instance);\n    wasm_rt_free();\n    return 0;\n}}\n"
+        "#include \"module.h\"\n#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <string.h>\n\nint main(void) {{\n    wasm_rt_init();\n    w2c_module instance;\n    wasm2c_module_instantiate(&instance);\n{setup}    const uint64_t inputs[][2] = {{\n{inputs}    }};\n    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {{\n        printf(\"%\" PRIu64 \"\\n\", (uint64_t)w2c_module_generated(&instance, inputs[index][0], inputs[index][1]));\n{output}    }}\n    wasm2c_module_free(&instance);\n    wasm_rt_free();\n    return 0;\n}}\n"
     )
 }
 
