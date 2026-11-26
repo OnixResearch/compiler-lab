@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": [146, 147, 148, 149, 150, 158],
+  "checks": {
+    "owi": false,
+    "solver": false,
+    "wasm_execution": false,
+    "symbolic": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Owi toolchain, solver, or runtime closure is available.",
+    "No retained Wasm vector ran through Owi.",
+    "No symbolic result or witness replay ran.",
+    "The default lanes stay unchanged."
+  ]
+}

@@ -982,6 +982,14 @@ No `.pyc` byte comparison or execution ran.
 The [receipt](../validation/serc/receipt.json) records the gate.
 This record tracks [#159](https://github.com/brittonr/compiler-lab/issues/159).
 
+### Owi integration gate
+
+No Owi toolchain, solver, or runtime closure is available.
+No retained Wasm vector ran through Owi.
+No symbolic result or witness replay ran.
+The [receipt](../validation/owi/receipt.json) records the shared gate.
+This record tracks [#146](https://github.com/brittonr/compiler-lab/issues/146), [#147](https://github.com/brittonr/compiler-lab/issues/147), [#148](https://github.com/brittonr/compiler-lab/issues/148), [#149](https://github.com/brittonr/compiler-lab/issues/149), [#150](https://github.com/brittonr/compiler-lab/issues/150), and [#158](https://github.com/brittonr/compiler-lab/issues/158).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
