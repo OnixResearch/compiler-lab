@@ -1077,6 +1077,15 @@ No memory-capacity or energy measurement exists.
 The [receipt](../validation/array_contracts/receipt.json) records the shared gate.
 This record tracks [#101](https://github.com/brittonr/compiler-lab/issues/101), [#102](https://github.com/brittonr/compiler-lab/issues/102), [#105](https://github.com/brittonr/compiler-lab/issues/105), [#106](https://github.com/brittonr/compiler-lab/issues/106), and [#107](https://github.com/brittonr/compiler-lab/issues/107).
 
+### Futhark gate
+
+No Futhark compiler or runtime is available.
+No I32 array backend or pass experiment ran.
+No autotuning or persistent-call measurement ran.
+No derivative or floating-point campaign ran.
+The [receipt](../validation/futhark/receipt.json) records the shared gate.
+This record tracks [#93](https://github.com/brittonr/compiler-lab/issues/93), [#94](https://github.com/brittonr/compiler-lab/issues/94), [#95](https://github.com/brittonr/compiler-lab/issues/95), [#96](https://github.com/brittonr/compiler-lab/issues/96), [#97](https://github.com/brittonr/compiler-lab/issues/97), and [#98](https://github.com/brittonr/compiler-lab/issues/98).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
