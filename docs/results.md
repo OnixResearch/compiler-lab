@@ -958,6 +958,14 @@ No whole-process outcome theorem is kernel-checked.
 The [receipt](../validation/aarch64_elf/receipt.json) records the gate.
 This record tracks [#162](https://github.com/brittonr/compiler-lab/issues/162).
 
+### IVM parallel error gate
+
+No Vine runtime is available.
+No parallel error-preservation reproducer ran.
+No worker or breadth-first scheduler control ran.
+The [receipt](../validation/ivm_parallel/receipt.json) records the gate.
+This record tracks [#169](https://github.com/brittonr/compiler-lab/issues/169).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

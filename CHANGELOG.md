@@ -71,6 +71,7 @@
 - Record the Lean project admission gate.
 - Record the counterexample corpus gate.
 - Record the AArch64 ELF process gate.
+- Record the IVM parallel error gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.
