@@ -25,6 +25,16 @@ def expected_message(text: str, marker: str) -> str:
     return before[start + 3 : end].strip()
 
 
+PASSES = [
+    "module-removal",
+    "delete",
+    "text-subst",
+    "extends",
+    "import-minimization",
+    "import-inlining",
+]
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -95,6 +105,7 @@ def main() -> int:
     )
     parser.add_argument("--marker", default="#guard_msgs")
     parser.add_argument("--allow-sorry", action="store_true")
+    parser.add_argument("--check-each-pass", action="store_true")
     parser.add_argument("--timeout-ms", type=int, default=300_000)
     args = parser.parse_args()
 
@@ -157,19 +168,68 @@ def main() -> int:
     original_guard = run(
         ["lake", "env", "lean", str(original)], project, env, timeout
     )
-    minimize_command = [str(minimizer), "--marker", args.marker]
-    if not args.allow_sorry:
-        minimize_command.append("--no-sorry")
-    minimize_command += ["-o", str(reduced), str(original)]
-    minimize = run(
-        minimize_command,
-        project,
-        env,
-        timeout,
-        full=True,
-    )
-    minimize_stdout = minimize.pop("stdout_full", "")
-    minimize_stderr = minimize.pop("stderr_full", "")
+    minimize_logs = []
+    pass_checks = []
+    if args.check_each_pass:
+        current = original
+        for index, pass_name in enumerate(PASSES):
+            target = out / f"pass-{index:02d}-{pass_name}.lean"
+            command = [
+                str(minimizer),
+                "--marker",
+                args.marker,
+                f"--only-{pass_name}",
+            ]
+            if not args.allow_sorry:
+                command.append("--no-sorry")
+            command += ["-o", str(target), str(current)]
+            result = run(command, project, env, timeout, full=True)
+            minimize_logs.append(result)
+            guard = (
+                run(["lake", "env", "lean", str(target)], project, env, timeout)
+                if target.is_file()
+                else None
+            )
+            pass_checks.append(
+                {
+                    "pass": pass_name,
+                    "input": str(current),
+                    "output": str(target),
+                    "output_sha256": sha256(target) if target.is_file() else None,
+                    "minimize_exit": result["exit"],
+                    "guard": guard,
+                    "guard_exit": guard["exit"] if guard else None,
+                }
+            )
+            if result["exit"] != 0 or guard is None or guard["exit"] != 0:
+                break
+            current = target
+        if current != original and current.is_file():
+            shutil.copyfile(current, reduced)
+        minimize = {
+            "exit": 0 if pass_checks and pass_checks[-1]["minimize_exit"] == 0 else 1,
+            "stdout": "",
+            "stderr": "",
+            "passes": pass_checks,
+        }
+    else:
+        minimize_command = [str(minimizer), "--marker", args.marker]
+        if not args.allow_sorry:
+            minimize_command.append("--no-sorry")
+        minimize_command += ["-o", str(reduced), str(original)]
+        minimize = run(
+            minimize_command,
+            project,
+            env,
+            timeout,
+            full=True,
+        )
+    minimize_stdout = "\n".join(
+        result.get("stdout_full", "") for result in minimize_logs
+    ) if minimize_logs else minimize.pop("stdout_full", "")
+    minimize_stderr = "\n".join(
+        result.get("stderr_full", "") for result in minimize_logs
+    ) if minimize_logs else minimize.pop("stderr_full", "")
     (out / "minimize.stdout").write_text(minimize_stdout)
     (out / "minimize.stderr").write_text(minimize_stderr)
     reduced_exists = reduced.is_file()
@@ -195,6 +255,13 @@ def main() -> int:
         and reduced_guard["exit"] == 0
         and reduced_bytes < original_bytes
         and (args.allow_sorry or not sorry_introduced)
+        and (
+            not args.check_each_pass
+            or (
+                pass_checks
+                and all(check["guard_exit"] == 0 for check in pass_checks)
+            )
+        )
     )
     report = {
         "schema": 1,
@@ -211,6 +278,8 @@ def main() -> int:
         "original_bytes": original_bytes,
         "reduced_bytes": reduced_bytes,
         "allow_sorry": args.allow_sorry,
+        "check_each_pass": args.check_each_pass,
+        "pass_checks": pass_checks,
         "proof_scope": proof_scope,
         "sorry_introduced": sorry_introduced,
         "minimizer": str(minimizer),

@@ -121,6 +121,7 @@ A new `sorry` fails the proof-preserving outcome; `--allow-sorry` is the diagnos
 A different reduced diagnostic fails the final guard.
 A missing import in the reduced source fails the final guard.
 The profile retains the expected message and the Lake configuration.
+`--check-each-pass` runs each minimizer pass and checks the guard after each pass.
 
 ## Provenance
 

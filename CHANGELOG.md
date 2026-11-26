@@ -26,6 +26,7 @@
 - Reject an unrelated Lean failure in the final guard.
 - Reject a missing Lean import in the reduced source.
 - Retain the Lean guard policy and Lake configuration.
+- Check the Lean guard after each minimizer pass.
 - Pin and build the Lean diagnostic minimizer.
 - Add localization and reproduction attribution to pipeline reports.
 - Test a stale Charon executable in the pipeline recheck.

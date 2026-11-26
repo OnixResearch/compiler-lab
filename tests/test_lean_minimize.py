@@ -77,6 +77,38 @@ class LeanMinimizeTest(unittest.TestCase):
             self.assertTrue(report["sorry_introduced"])
             self.assertIn("sorry", (Path(out) / "reduced.lean").read_text())
 
+    def test_each_pass_is_checked(self):
+        root = Path(__file__).resolve().parents[1]
+        minimizer = root / ".tools/lean-minimizer/.lake/build/bin/minimize"
+        toolchain = root / ".tools/lean4331/lean-4.33.1-darwin_aarch64"
+        if not minimizer.is_file() or not (toolchain / "bin/lean").is_file():
+            self.skipTest("The pinned Lean minimizer is not built")
+
+        with tempfile.TemporaryDirectory() as out:
+            process = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "validation/lean_minimize/run.py"),
+                    "--out",
+                    out,
+                    "--check-each-pass",
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            self.assertEqual(
+                process.returncode, 0, process.stdout + process.stderr
+            )
+            report = json.loads((Path(out) / "report.json").read_text())
+            self.assertEqual(report["outcome"], "pass")
+            self.assertTrue(report["check_each_pass"])
+            self.assertTrue(report["pass_checks"])
+            for check in report["pass_checks"]:
+                self.assertEqual(check["guard_exit"], 0, check)
+            self.assertLess(report["reduced_bytes"], report["original_bytes"])
+
     def test_failed_final_replay_is_not_accepted(self):
         import os
         import stat
