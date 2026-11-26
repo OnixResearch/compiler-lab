@@ -1361,6 +1361,21 @@ mod tests {
     }
 
     #[test]
+    fn absolute_cargo_paths_are_rejected() -> Result<()> {
+        let work = tempfile::tempdir()?;
+        fs::write(
+            work.path().join("Cargo.toml"),
+            "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nexclude = [\"/README.md\"]\n",
+        )?;
+        let error = validate_cargo_paths(work.path()).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("A Cargo source path is absolute: /README.md"),
+            "The absolute exclude path was not named"
+        );
+        Ok(())
+    }
+
+    #[test]
     fn manifest_rejects_unpinned_and_unsafe_projects() {
         let mut input = manifest();
         validate_manifest(&input).unwrap();
