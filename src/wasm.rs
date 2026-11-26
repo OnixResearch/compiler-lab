@@ -6,7 +6,7 @@ use wasm_encoder::{
     BlockType, CodeSection, ExportKind, ExportSection, Function, FunctionSection, Instruction,
     MemArg, MemorySection, MemoryType, Module, TypeSection, ValType,
 };
-use wasmtime::{Config, Engine, Instance, Store, Strategy};
+use wasmtime::{Config, Engine, Instance, Linker, Store, Strategy};
 
 #[cfg(feature = "spacewasm")]
 mod spacewasm;
@@ -319,7 +319,13 @@ pub fn run_encoded(case: &Case, bytes: &[u8], strategy: &str) -> Result<Vec<u64>
         .map_err(runtime_error)
         .with_context(|| format!("Wasmtime {strategy} compilation failed"))?;
     let mut store = Store::new(&engine, ());
-    let instance = Instance::new(&mut store, &module, &[])
+    let mut linker = Linker::new(&engine);
+    linker
+        .func_wrap("host", "sub", |x: i64, y: i64| x.wrapping_sub(y))
+        .map_err(runtime_error)
+        .context("cannot bind the host sub import")?;
+    let instance = linker
+        .instantiate(&mut store, &module)
         .map_err(runtime_error)
         .with_context(|| format!("Wasmtime {strategy} instance creation failed"))?;
     let generated = instance

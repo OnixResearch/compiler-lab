@@ -152,7 +152,7 @@ Tables and imports are deferred.
 A trap module traps on the wasm2c C route through a host trap handler and on the Wasm engines. Native faults, timeouts, and setup errors do not count as Wasm traps.
 Separate wasm2c instance lifetimes produce the same observations.
 A table and indirect call module matches the wasm2c C route and the Wasm engines.
-The wasm2c C route binds an imported host function. The Wasm engine import binding is deferred.
+The wasm2c C and Cranelift routes bind an imported host function. The spacewasm import binding is deferred.
 A deliberately wrong generated C route fails with the differing input.
 `--recheck` rebuilds the retained exact module and reruns the wasm2c and Wasm routes without regenerating the Case module.
 Translation, build, and unavailable-tool failures write a failed or unavailable report.

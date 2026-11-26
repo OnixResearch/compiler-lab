@@ -30,7 +30,7 @@
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.
-- Test an imported host function on the wasm2c C route.
+- Test an imported host function on the wasm2c C and Cranelift routes.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.
