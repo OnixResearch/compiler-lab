@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Name the coverage and guided test filters in the guide.
 - Name the adapter and wasm2c commands in the guide.
 - Find a working C compiler for the chicken control.
 - Pin the F* and Rocq OCaml closures for the lane tests.

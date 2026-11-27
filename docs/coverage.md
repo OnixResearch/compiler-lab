@@ -351,7 +351,9 @@ Run them with the LLVM tools of the selected toolchain:
 ```sh
 TOOLS="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/host: //p')/bin"
 LLVM_COV="$TOOLS/llvm-cov" LLVM_PROFDATA="$TOOLS/llvm-profdata" \
-  cargo test --locked --bin compiler-lab -- --ignored
+  cargo test --locked --bin compiler-lab coverage:: -- --ignored
+LLVM_COV="$TOOLS/llvm-cov" LLVM_PROFDATA="$TOOLS/llvm-profdata" \
+  cargo test --locked --bin compiler-lab guided:: -- --ignored
 ```
 
 ## Read campaign costs
