@@ -2954,7 +2954,15 @@ mod tests {
         let work = tempfile::tempdir().expect("The work area opens");
         let rocq_ocamlpath = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(".tools/lane-tools/zarith4/lib/ocaml/4.14.3/site-lib");
+        let tools = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".tools/lane-tools");
+        let lane_path = format!(
+            "{}:{}:{}",
+            tools.join("rocq-ocamlfind/bin").display(),
+            tools.join("rocq-ocaml/bin").display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
         let output = std::process::Command::new(&binary)
+            .env("PATH", lane_path)
             .env("OCAMLPATH", &rocq_ocamlpath)
             .args(["run", "--lane", "rocq", "--cases", "1", "--size", "3"])
             .args(["--timeout-ms", "300000", "--out"])

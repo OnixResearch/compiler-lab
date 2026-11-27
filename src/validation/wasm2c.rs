@@ -196,6 +196,7 @@ fn validate_tools(options: &Options) -> Result<(PathBuf, PathBuf)> {
     Ok((wasm2c, wabt))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn check_module(
     session: &mut Session,
     work: &Path,

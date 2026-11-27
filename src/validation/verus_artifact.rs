@@ -780,7 +780,6 @@ mod tests {
         assert_eq!(first_stderr_line("  \n"), "no output");
     }
 
-    use super::*;
     #[test]
     fn process_zero_or_a_hash_is_not_hol_acceptance() {
         assert!(!hol_passed(

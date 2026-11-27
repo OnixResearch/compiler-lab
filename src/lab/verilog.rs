@@ -216,6 +216,7 @@ mod tests {
 
     /// Build every Verilator mode, or only O0 when `skip_o3` is true.
     #[cfg(unix)]
+    #[allow(clippy::field_reassign_with_default)]
     fn fake_tools(directory: &Path, words: &str, skip_o3: bool) -> RunConfig {
         use std::os::unix::fs::PermissionsExt;
 
@@ -258,6 +259,7 @@ mod tests {
                 skip_o3 = if skip_o3 { 1 } else { 0 },
             ),
         );
+        #[allow(clippy::field_reassign_with_default)]
         let mut config = RunConfig::default();
         config.iverilog = iverilog;
         config.vvp = vvp;

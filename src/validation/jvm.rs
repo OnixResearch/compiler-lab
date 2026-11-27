@@ -5,7 +5,7 @@
 //! The backend stays default-off and outside the default lanes.
 
 use super::{CommonOptions, Outcome, Session, Toolchain, find_tool, hash_file, process_passed};
-use crate::process::{ProcessOutput, ProcessStatus};
+use crate::process::ProcessOutput;
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde::Serialize;
@@ -267,13 +267,16 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
             "The JVM backend matched the native reference on all {} default conformance fixtures.",
             cases.len()
         ))
-    } else if let Some(case) = cases.iter().find(|case| case.outcome != Outcome::Pass) {
-        Some(format!(
-            "The JVM backend did not match {} on the native reference.",
-            case.name
-        ))
     } else {
-        None
+        cases
+            .iter()
+            .find(|case| case.outcome != Outcome::Pass)
+            .map(|case| {
+                format!(
+                    "The JVM backend did not match {} on the native reference.",
+                    case.name
+                )
+            })
     };
     Ok(Report {
         schema: SCHEMA,

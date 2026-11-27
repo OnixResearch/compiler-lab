@@ -1,6 +1,6 @@
 use super::{Session, Toolchain, hash_file, process_passed};
 use crate::process::ProcessOutput;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};

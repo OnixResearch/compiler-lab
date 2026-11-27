@@ -234,7 +234,7 @@ struct ClaimEvidence {
 }
 
 #[derive(Debug, Clone, Serialize)]
-struct SemanticEvidence {
+pub(crate) struct SemanticEvidence {
     policy: PathBuf,
     policy_blake3: Option<String>,
     retained_policy: Option<PathBuf>,
@@ -1095,7 +1095,7 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
     });
     fs::write(&originals_manifest, serde_json::to_vec_pretty(&manifest)?)?;
     let artifact = match &submission.artifact {
-        Some(claim) => match verify_artifact(session, &base, claim, &candidate) {
+        Some(claim) => match verify_artifact(session, base, claim, &candidate) {
             Ok(evidence) => Some(evidence),
             Err(error) => {
                 return session.finish(

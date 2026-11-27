@@ -2202,8 +2202,6 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             .find(|path| path.extension() == Some("rs".as_ref()))
             .cloned()
             .context("The control corpus has no Rust source")?;
-        let optimization = 0;
-        let index = options.suite_filter.len();
         let label = format!("compiletest-control-{}", stem.to_string_lossy());
         let build = session.root.join("upstream").join(&label);
         fs::create_dir_all(&build)?;

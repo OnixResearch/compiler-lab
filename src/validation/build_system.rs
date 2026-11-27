@@ -910,8 +910,6 @@ mod tests {
         assert_eq!(first_stderr_line(""), "no output");
     }
 
-    use super::*;
-
     /// The first adapter that did not pass supplies the top-level cause.
     #[test]
     fn the_first_failing_adapter_reaches_the_top_level() {

@@ -1295,7 +1295,7 @@ mod tests {
     fn replay_reproduces_the_retained_result_and_refuses_changes() {
         let temp = TempDir::new().unwrap();
         let first = temp.path().join("first");
-        assert!(run(options("fifo", "fifo-duplicate", first.clone())).unwrap_or(false) == false);
+        assert!(!run(options("fifo", "fifo-duplicate", first.clone())).unwrap_or(false));
         let mut replay = options("fifo", "fifo", temp.path().join("replay"));
         replay.replay = Some(first.clone());
         replay.contract = None;
@@ -1573,8 +1573,6 @@ mod tests {
             };
             let depth = if contract == "late-buffer-large" {
                 16
-            } else if contract == "late-buffer" {
-                8
             } else {
                 8
             };

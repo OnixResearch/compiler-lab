@@ -349,9 +349,7 @@ pub fn run(options: Options) -> Result<bool> {
 
 /// Name the project count that passed, so a pass is not bare.
 fn passing_detail(reports: &[ProjectReport]) -> Option<String> {
-    let Some(first) = reports.first() else {
-        return None;
-    };
+    let first = reports.first()?;
     if reports.len() == 1 {
         return Some(format!("The corpus project {} passed.", first.project.name));
     }

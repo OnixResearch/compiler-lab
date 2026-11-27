@@ -5,9 +5,9 @@
 //! This checks build reproducibility, not compiler correctness.
 
 use super::{CommonOptions, Outcome, Session, find_tool, hash_file, process_passed};
-use crate::process::{ProcessOutput, ProcessStatus};
+use crate::process::ProcessOutput;
 use crate::rust_backend::UnavailableTool;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use clap::Args;
 use serde::Serialize;
 use std::{
@@ -384,13 +384,16 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
             "Both clang drivers produced identical normalized IR, object bytes, linked bytes, and run output for three C cases. This checks build reproducibility, not compiler correctness."
                 .to_owned(),
         )
-    } else if let Some(case) = cases.iter().find(|case| case.outcome != Outcome::Pass) {
-        Some(format!(
-            "The clang drivers differed for {}. The report keeps both artifacts.",
-            case.name
-        ))
     } else {
-        None
+        cases
+            .iter()
+            .find(|case| case.outcome != Outcome::Pass)
+            .map(|case| {
+                format!(
+                    "The clang drivers differed for {}. The report keeps both artifacts.",
+                    case.name
+                )
+            })
     };
     Ok(Report {
         schema: SCHEMA,
@@ -540,7 +543,7 @@ fn same_output(host: &ProcessOutput, hermetic: &ProcessOutput) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::process::{ProcessTermination, UnknownTermination};
+    use crate::process::{ProcessStatus, ProcessTermination, UnknownTermination};
 
     fn output(stdout: &str, stderr: &str) -> ProcessOutput {
         ProcessOutput {

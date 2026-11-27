@@ -216,10 +216,10 @@ pub fn probe(case: &Case) -> String {
     for (index, step) in case.steps.iter().enumerate() {
         if let Step::Save { slot } = *step {
             pending[slot] = Some(index);
-        } else if let Some(Operand::Saved(slot)) = emitted_operand(step) {
-            if let Some(save) = pending[slot] {
-                read_saves[save] = true;
-            }
+        } else if let Some(Operand::Saved(slot)) = emitted_operand(step)
+            && let Some(save) = pending[slot]
+        {
+            read_saves[save] = true;
         }
     }
     let mut source = String::from(

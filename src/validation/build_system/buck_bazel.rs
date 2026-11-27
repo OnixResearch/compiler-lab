@@ -860,9 +860,7 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
             let cargo_home = format!("--action_env=CARGO_HOME={}", setup.cargo_home.display());
             let repo_home = format!("--repo_env=HOME={}", request.state.join("home").display());
             let repo_cargo_home = format!("--repo_env=CARGO_HOME={}", setup.cargo_home.display());
-            let library_path = format!(
-                "--action_env=LIBRARY_PATH=/nix/store/0ky902fxkz0zkr9b0j6rbxwfb4jpgp8a-libiconv-115.100.1/lib"
-            );
+            let library_path = "--action_env=LIBRARY_PATH=/nix/store/0ky902fxkz0zkr9b0j6rbxwfb4jpgp8a-libiconv-115.100.1/lib".to_string();
             let mut vendor = bazel(setup, request, &work, false)?;
             vendor
                 .arg("vendor")

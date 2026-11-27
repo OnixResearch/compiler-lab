@@ -303,8 +303,7 @@ fn a_passing_candidate_names_its_comparison_count() {
 fn abi_detail(case: &Case, stdout: &str) -> String {
     let last = stdout
         .lines()
-        .filter(|line| !line.trim().is_empty())
-        .next_back()
+        .rfind(|line| !line.trim().is_empty())
         .unwrap_or_default();
     let fields: Vec<&str> = last.split_whitespace().collect();
     match (

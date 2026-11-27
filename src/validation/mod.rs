@@ -86,6 +86,7 @@ use std::process::Command;
 use std::time::Duration;
 
 #[derive(Debug, Subcommand)]
+#[allow(clippy::large_enum_variant)]
 pub enum Checks {
     /// Compare clean and retained compiler states across source edits.
     Revisions(revisions::Options),

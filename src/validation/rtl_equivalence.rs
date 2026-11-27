@@ -535,7 +535,6 @@ pub(super) fn same_closure(
     !reference.is_empty() && digests(reference) == digests(candidate)
 }
 
-/// A build failure is not a behavioural mismatch.
 /// The pass sentence names the evidence that holds.
 fn pass_detail() -> &'static str {
     "Every candidate agreed on the boundary inputs, and Yosys proved each candidate equivalent to the reference on every input valuation."
@@ -1475,8 +1474,6 @@ mod tests {
         );
     }
 
-    /// Each refusal and each behavioural claim keeps its own stage.
-    #[test]
     /// A padded tool program name reaches the lane trimmed.
     #[test]
     fn a_padded_tool_program_name_still_runs() {
@@ -1586,6 +1583,8 @@ mod tests {
         assert!(detail.contains("not found in `lab_tb.dut"), "{detail}");
     }
 
+    /// Each refusal and each behavioural claim keeps its own stage.
+    #[test]
     fn the_candidate_stages_keep_their_markers() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("src/validation/rtl_equivalence/fixtures");
@@ -1646,8 +1645,8 @@ mod tests {
         );
         let (passed, stages, outcome) = case("candidate-broken");
         assert!(!passed);
-        assert_eq!(outcome, "fail");
-        assert_eq!(stages, [("build".to_owned(), "fail".to_owned())]);
+        assert_eq!(outcome, "harness_error");
+        assert_eq!(stages, [("build".to_owned(), "harness_error".to_owned())]);
         let (passed, stages, outcome) = case("reference");
         assert!(!passed);
         assert_eq!(outcome, "unsupported");
@@ -1703,13 +1702,11 @@ mod tests {
             "signed_scale"
         ));
         assert!(declares_module(good, "signed_scale"));
-        assert!(declares_module(good, "signed_scalex") == false);
-        assert!(
-            declares_module(
-                "module signed_scale_helper(input [63:0] v);\nendmodule\n",
-                "signed_scale"
-            ) == false
-        );
+        assert!(!declares_module(good, "signed_scalex"));
+        assert!(!declares_module(
+            "module signed_scale_helper(input [63:0] v);\nendmodule\n",
+            "signed_scale"
+        ));
         for separator in [" ", "\t", "\n", "\r", "\r\n", "\x0c", " \t\r\n\x0c"] {
             for suffix in ["(", "\r\n(", "\x0c(", "#(parameter MASK = 63)("] {
                 let source = format!(
@@ -1830,6 +1827,7 @@ mod tests {
         assert_eq!(parameter_problems(&["=3".to_owned()]), ["=3".to_owned()]);
     }
 
+    #[test]
     fn a_binding_tracks_sources_parameters_and_the_contract() {
         let base = binding(&request()).unwrap();
         let mut changed = request();

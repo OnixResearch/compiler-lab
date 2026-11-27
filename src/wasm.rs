@@ -6,7 +6,7 @@ use wasm_encoder::{
     BlockType, CodeSection, ExportKind, ExportSection, Function, FunctionSection, Instruction,
     MemArg, MemorySection, MemoryType, Module, TypeSection, ValType,
 };
-use wasmtime::{Config, Engine, Instance, Linker, Store, Strategy};
+use wasmtime::{Config, Engine, Linker, Store, Strategy};
 
 #[cfg(feature = "spacewasm")]
 mod spacewasm;
@@ -732,6 +732,8 @@ fn emit_narrow(function: &mut Function, bits: u32, signed: bool, op: Op) {
 
 #[cfg(test)]
 mod tests {
+    use wasmtime::Instance;
+
     use super::*;
     use crate::case::{
         GenerationProfile, MAX_INPUTS, MAX_LOOP_LIMIT, MAX_STEPS, OBSERVED_SCHEMA, SCHEMA,

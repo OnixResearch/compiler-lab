@@ -2922,7 +2922,7 @@ mod tests {
     /// One failure kind stays, and two kinds become a fail.
     #[test]
     fn a_mixed_selection_reads_as_fail() {
-        let mut row = Row {
+        let row = Row {
             key: "compiler/zig-Debug/seed-1/size-3/cold".to_owned(),
             group: "compiler".to_owned(),
             backend: "zig-Debug".to_owned(),

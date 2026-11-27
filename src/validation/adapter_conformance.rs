@@ -7,7 +7,7 @@
 //! producer PASS string, a transport success, or a text-only reconstruction.
 
 use super::sentence;
-use super::{CommonOptions, Outcome, Session, hash_file};
+use super::{CommonOptions, Outcome, hash_file};
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -162,7 +162,7 @@ fn classify(record: &Value, request: &Value) -> (String, Vec<String>) {
 }
 
 /// Read the per-case verdict from one adapter record file.
-fn case_report(manifest: &Value, case: &Value, root: &std::path::Path) -> Result<CaseReport> {
+fn case_report(_manifest: &Value, case: &Value, root: &std::path::Path) -> Result<CaseReport> {
     let id = case["id"].as_str().unwrap_or_default().to_owned();
     let raw_path = root.join(case["raw"].as_str().unwrap_or_default());
     let raw: Value =
@@ -193,7 +193,7 @@ fn case_report(manifest: &Value, case: &Value, root: &std::path::Path) -> Result
 }
 
 pub fn run(options: Options) -> Result<bool> {
-    let mut session = options.common.session()?;
+    let session = options.common.session()?;
     let manifest_path = options.manifest.clone();
     let manifest: Value = serde_json::from_slice(&fs::read(&manifest_path).with_context(|| {
         format!(

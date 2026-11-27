@@ -697,7 +697,7 @@ fn real_profile_semantic_corpus() {
                 &project,
                 paths,
                 &module_name,
-                &[module.clone()],
+                std::slice::from_ref(&module),
                 &check_work,
                 600_000,
             )

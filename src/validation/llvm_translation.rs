@@ -764,7 +764,7 @@ mod tests {
             lanes_detail(&[rustc, other]).unwrap(),
             "The first blocked lane is rustc. The alive-tv binary is not on PATH."
         );
-        assert_eq!(lanes_detail(&[]).is_none(), true);
+        assert!(lanes_detail(&[]).is_none());
     }
 
     /// A refusal quotes the first stderr line, and silence says so.

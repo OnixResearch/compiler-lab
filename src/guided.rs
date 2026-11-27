@@ -639,6 +639,7 @@ fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -
     choose_parent_with(policy, trial, seed, corpus, None)
 }
 
+#[cfg(test)]
 fn choose_parent_with(
     policy: Policy,
     trial: u32,
@@ -1639,7 +1640,7 @@ fn the_external_policy_keeps_the_live_fallback_reason() {
     assert_eq!(choice.reason, "fallback:adapter-timeout");
 }
 
-#[cfg(unix)]
+#[cfg(all(test, unix))]
 fn adapter_script(directory: &Path, body: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let path = directory.join("adapter.sh");
@@ -1650,7 +1651,7 @@ fn adapter_script(directory: &Path, body: &str) -> PathBuf {
     path
 }
 
-#[cfg(unix)]
+#[cfg(all(test, unix))]
 fn adapter_budget(directory: &Path) -> StorageBudget {
     StorageBudget::new(
         directory,
@@ -1904,8 +1905,14 @@ fn a_decision_replay_rejects_a_changed_corpus() {
         observation_blake3: choice.observation_blake3.clone(),
         ..Default::default()
     };
-    let replay = replay_decision(&[decision.clone()], 1, Policy::NoveltyPerCost, 1, &corpus)
-        .expect("The decision replays");
+    let replay = replay_decision(
+        std::slice::from_ref(&decision),
+        1,
+        Policy::NoveltyPerCost,
+        1,
+        &corpus,
+    )
+    .expect("The decision replays");
     assert_eq!(replay.parent, Some(20));
     let mut changed = corpus.clone();
     changed[1].new_regions = 0;

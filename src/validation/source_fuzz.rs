@@ -1094,6 +1094,7 @@ fn admit_candidate(
     Ok(())
 }
 
+#[allow(clippy::type_complexity)]
 fn load_external(
     base: &Path,
     manifest: &ExternalManifest,

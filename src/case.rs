@@ -1759,7 +1759,7 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
             }
             1 => {
                 let buffers = result.buffers.as_ref().expect("The guard checks buffers");
-                let step = if !buffers.input.is_empty() && random.next() % 2 == 0 {
+                let step = if !buffers.input.is_empty() && random.next().is_multiple_of(2) {
                     Step::Load {
                         index: random.next() as usize % buffers.input.len(),
                     }

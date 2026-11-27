@@ -1408,13 +1408,13 @@ fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
             verify_bundle_artifact(root, label, path, hash, &mut checks)?;
         }
     }
-    if let Some(rust) = artifacts.get("rust") {
-        if let (Some(path), Some(hash)) = (
+    if let Some(rust) = artifacts.get("rust")
+        && let (Some(path), Some(hash)) = (
             rust.get("path").and_then(serde_json::Value::as_str),
             rust.get("sha256").and_then(serde_json::Value::as_str),
-        ) {
-            verify_bundle_artifact(root, "rust", path, hash, &mut checks)?;
-        }
+        )
+    {
+        verify_bundle_artifact(root, "rust", path, hash, &mut checks)?;
     }
     for category in [
         "c_binaries",
@@ -1489,11 +1489,11 @@ fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
         .and_then(serde_json::Value::as_array)
     {
         for header in headers {
-            if let Some(path) = header.get("path").and_then(serde_json::Value::as_str) {
-                if let Ok(text) = fs::read_to_string(root.join(path)) {
-                    entry_declared |= !entry.is_empty() && text.contains(entry);
-                    abi_declared |= !abi.is_empty() && text.contains("uint64_t");
-                }
+            if let Some(path) = header.get("path").and_then(serde_json::Value::as_str)
+                && let Ok(text) = fs::read_to_string(root.join(path))
+            {
+                entry_declared |= !entry.is_empty() && text.contains(entry);
+                abi_declared |= !abi.is_empty() && text.contains("uint64_t");
             }
         }
     }
