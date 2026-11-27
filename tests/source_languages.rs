@@ -780,11 +780,22 @@ fn chicken_preserves_integer_branch_and_loop_boundaries() {
     let source = directory.path().join(compiler_lab::chicken::PROGRAM_FILE);
     let csi = std::env::var("CSI").unwrap_or_else(|_| "csi".to_owned());
     let csc = std::env::var("CSC").unwrap_or_else(|_| "csc".to_owned());
+    let pinned =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".tools/lane-tools/chicken/bin");
+    let inherited = std::env::var("PATH").unwrap_or_default();
+    let cc_dir = compiler_lab::validation::find_tool("cc")
+        .ok()
+        .and_then(|tool| tool.parent().map(|dir| dir.to_owned()));
+    let path = match cc_dir {
+        Some(dir) => format!("{}:{}:{}", pinned.display(), dir.display(), inherited),
+        None => format!("{}:{}", pinned.display(), inherited),
+    };
     for case in boundary_cases() {
         fs::write(&source, compiler_lab::chicken::source(&case)).unwrap();
         let expected = case.expected();
         let mut interpreted = std::process::Command::new(&csi);
         interpreted
+            .env("PATH", &path)
             .current_dir(directory.path())
             .args(["-s", compiler_lab::chicken::PROGRAM_FILE]);
         let execution = run_command(&mut interpreted, Duration::from_secs(120)).unwrap();
@@ -804,6 +815,7 @@ fn chicken_preserves_integer_branch_and_loop_boundaries() {
                 .join(format!("program{}", optimization.trim_start_matches('-')));
             let mut build = std::process::Command::new(&csc);
             build
+                .env("PATH", &path)
                 .current_dir(directory.path())
                 .arg(optimization)
                 .arg(&source)
@@ -997,6 +1009,57 @@ fn bend_preserves_two_limb_integer_branch_and_loop_boundaries() {
     }
 }
 
+/// Select the OCaml closure that each extracted library needs.
+fn apply_ocaml_lane_environment(command: &mut std::process::Command, lane: &str) {
+    let tools = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".tools/lane-tools");
+    let inherited = std::env::var("PATH").unwrap_or_default();
+    let (path, ocamlpath) = match lane {
+        "rocq" => (
+            format!(
+                "{}:{}:{}",
+                tools.join("rocq-ocamlfind/bin").display(),
+                tools.join("rocq-ocaml/bin").display(),
+                inherited
+            ),
+            tools
+                .join("zarith4/lib/ocaml/4.14.3/site-lib")
+                .display()
+                .to_string(),
+        ),
+        "fstar" => {
+            let mut libraries: Vec<String> = fs::read_dir(&tools)
+                .map(|entries| {
+                    entries
+                        .filter_map(|entry| entry.ok())
+                        .map(|entry| entry.path().join("lib/ocaml/5.4.1/site-lib"))
+                        .filter(|path| path.is_dir())
+                        .map(|path| path.display().to_string())
+                        .collect()
+                })
+                .unwrap_or_default();
+            libraries.sort();
+            libraries.push(
+                tools
+                    .join("fstar/lib/ocaml/5.4.1/site-lib")
+                    .display()
+                    .to_string(),
+            );
+            (
+                format!(
+                    "{}:{}:{}:{}",
+                    tools.join("ocaml/bin").display(),
+                    tools.join("ocamlfind/bin").display(),
+                    tools.join("fstar/bin").display(),
+                    inherited
+                ),
+                libraries.join(":"),
+            )
+        }
+        other => panic!("The {other} lane holds no OCaml extraction closure"),
+    };
+    command.env("PATH", path).env("OCAMLPATH", ocamlpath);
+}
+
 fn check_ocaml_extraction(lane: &str) {
     let directory = tempfile::tempdir().unwrap();
     let bundle = directory.path().join("bundle");
@@ -1013,15 +1076,10 @@ fn check_ocaml_extraction(lane: &str) {
     for (index, case) in boundary_cases().into_iter().enumerate() {
         fs::write(bundle.join("case.json"), serde_json::to_vec(&case).unwrap()).unwrap();
         let output = directory.path().join(format!("case-{index}"));
-        let execution = run_command(
-            std::process::Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
-                .arg("replay")
-                .arg(&bundle)
-                .arg("--out")
-                .arg(&output),
-            Duration::from_secs(300),
-        )
-        .unwrap();
+        let mut replay = std::process::Command::new(env!("CARGO_BIN_EXE_compiler-lab"));
+        replay.arg("replay").arg(&bundle).arg("--out").arg(&output);
+        apply_ocaml_lane_environment(&mut replay, lane);
+        let execution = run_command(&mut replay, Duration::from_secs(300)).unwrap();
         assert_eq!(
             execution.status,
             ProcessStatus::Success,
