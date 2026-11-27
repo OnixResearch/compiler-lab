@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Avoid the `ps` time column that needs an entitlement in the runtime check.
 - Name the coverage and guided test filters in the guide.
 - Name the adapter and wasm2c commands in the guide.
 - Find a working C compiler for the chicken control.

@@ -1683,7 +1683,8 @@ find "$1/data" -type f | sort | grep -q '/value$'
 test "$(stat -c %s "$1/data/value")" -gt 0
 file -b --mime-type "$1/data/value" | grep -q '^text/'
 zip -q "$1/output.zip" "$1/data/value"
-ps -p $$ >/dev/null
+# The pinned ps cannot read the default TIME column without an entitlement.
+ps -p $$ -o pid= >/dev/null
 cat "$1/data/value"
 "#,
                 "runtime-regression",
