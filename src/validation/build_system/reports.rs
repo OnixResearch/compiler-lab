@@ -321,9 +321,11 @@ mod tests {
     #[cfg(unix)]
     #[ignore = "Needs the completed optional build-system setup with its declared Nix shell"]
     fn native_stderr_stream_exceeds_capture_limit_without_data_loss() -> Result<()> {
+        let path = std::env::var_os("COMPILER_LAB_NATIVE_SETUP")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from(".tools/build-system/setup.json"));
         let setup: super::super::model::Setup = serde_json::from_slice(
-            &std::fs::read(".tools/build-system/setup.json")
-                .context("Read the completed optional build-system setup")?,
+            &std::fs::read(path).context("Read the completed optional build-system setup")?,
         )?;
         ensure!(setup.schema == 1, "Unsupported build-system setup schema");
         let shell = setup
