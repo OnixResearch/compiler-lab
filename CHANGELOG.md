@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 0.1.1
 - Rewrite a schema-1 Case with egglog.
 - Reduce a schema-1 Case with egglog.
 - Check the Noble constant fold with egglog.

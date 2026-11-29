@@ -18,7 +18,7 @@ A successful build does not establish universal compiler correctness or acceptan
 
 ## Define the delivery
 
-The current package version is `0.1.0` in [Cargo.toml](../Cargo.toml).
+The current package version is `0.1.1` in [Cargo.toml](../Cargo.toml).
 Use that manifest as the version source.
 Keep the [changelog](../CHANGELOG.md), CLI version, and delivery notes consistent.
 This guide does not define a public registry publication or an automated release service.
