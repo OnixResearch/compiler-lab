@@ -221,7 +221,7 @@ def main():
     parser.add_argument("--egglog", default=".tools/egglog/bin/egglog")
     parser.add_argument("--alive-tv", default=".tools/llvm-translation/bin/alive-tv")
     parser.add_argument(
-        "--compiler-lab", default="target/release/compiler-lab"
+        "--compiler-lab", default="target/debug/compiler-lab"
     )
     parser.add_argument("--timeout", type=float, default=300)
     parser.add_argument("--out", default="validation/egglog_candidates/receipt.json")
@@ -238,6 +238,10 @@ def main():
     compiler_lab = Path(args.compiler_lab)
     if not compiler_lab.is_absolute():
         compiler_lab = ROOT / compiler_lab
+    if not compiler_lab.is_file():
+        raise SystemExit(
+            f"The compiler lab binary is absent at {compiler_lab}. Run cargo build --locked."
+        )
 
     egglog_version = run([str(egglog), "--version"], args.timeout)
     cases = []
