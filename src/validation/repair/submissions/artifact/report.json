@@ -2,7 +2,7 @@
   "claim": "verus-source-rustc-object-hol-lab-eval-v2",
   "detail": "The Verus postcondition and the HOL artifact proofs hold for this fixture.",
   "evidence": {
-    "bundle_sha256": "0600471eb5884e4584bc3956cd06c03af2b1852815ffa2fd2f4c7a58928abd5f",
+    "bundle_sha256": "55364a143f9ff69cf37abebf1ddfee1bc37d52a0ef9a2b499805fa56b8e361fb",
     "controls": [
       {
         "name": "verus-rejected-source",
@@ -76,7 +76,7 @@
           ],
           "detail": "The kernel proof did not close every goal.",
           "first_attempt_outcome": "unverified",
-          "identity": "b58a8c734614dca0375c4168d6cee0549a74c49a75f76789326c943555694058",
+          "identity": "45305a176ac8950382f0ead5616967d701c5e12a7b34a28490459afe50bfc667",
           "kernel_runs": 1,
           "machine_proof": "aarch64-symbolic-execution",
           "optimization": "external",
@@ -153,14 +153,14 @@
     ],
     "erased_source_sha256": "2834de6c604f158fb9c6d0d4e6989e55ef2b9c91997b188388db71951a67b170",
     "function_bytes_sha256": "f759c32ac47b9fcf7ba3d0edcaf683fa6d75106c57245da29c10e3fa612564c6",
-    "hol_identity": "04a0a6fdec916e42669fc03703c7fffed94bd35d9f103fccd5f2fef259df3fde",
+    "hol_identity": "bf8384ccdc22dd2e1b4dbad2f04c164f31001c4b974774fa2c06343063af665c",
     "object_sha256": "6e1737d935ce60ca118dc8052d6c5a5e0674e630752d788c9308fe2669a9aa1a",
     "source_sha256": "2178f1680aa17729526691b4e89fa7ce9bebbd38119dd8b1481280c193ddc708",
     "tools": {
       "compiler_binary": "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0/bin/rustc",
       "compiler_sha256": "dd6f58440b3418aa9157ae3f05d71eecff741ca41bc4eec120e7e8f2d933b9a0",
-      "rustc": "/Users/brittonr/.cargo/bin/rustc",
-      "rustc_driver_sha256": "ec1b9233e7f72990ecd8e62063fa7f6c3dfc2bec8e97f88bff165f9100ac696a",
+      "rustc": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc",
+      "rustc_driver_sha256": "fd92915a31b9602a92a2c05982c813696ee255055d3272a33539b7c4203b4302",
       "rustc_version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
       "verus": {
         "artifacts_sha256": {
