@@ -190,6 +190,10 @@ fn the_pinned_pilot_passes_and_a_fresh_replay_reconstructs_it() {
         std::env::var("COMPILER_LAB_PILOT_TOOLS")
             .expect("Set COMPILER_LAB_PILOT_TOOLS to the pinned tool directory"),
     );
+    if std::env::consts::OS != "linux" || std::env::consts::ARCH != "x86_64" {
+        eprintln!("Skipping the pilot: its frozen target is x86_64-unknown-linux-gnu");
+        return;
+    }
     let directory = tempfile::tempdir().unwrap();
     let out = directory.path().join("run");
     let output = pilot(

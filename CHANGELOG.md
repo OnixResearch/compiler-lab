@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Skip the optimization pilot on a host without its x86_64 target.
 - Check the egglog extracted terms with the LLVM pair lane.
 - Use the debug binary in the egglog candidate pilot.
 - Avoid the `ps` time column that needs an entitlement in the runtime check.

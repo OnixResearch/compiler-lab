@@ -4542,6 +4542,8 @@ The first producer is Noble's `ngraph-llvm-i64/0` lane from [Noble #107](https:/
 The experiment follows [#176](https://github.com/brittonr/compiler-lab/issues/176).
 
 Build the pinned Alive2 and LLVM 21 tools as the [LLVM translation setup](formal-verification.md#llvm-translation-validation) shows.
+The native stages need an x86_64 Linux host.
+The explicit test skips on another host.
 Then run the frozen contract against a producer bundle:
 
 ```sh
