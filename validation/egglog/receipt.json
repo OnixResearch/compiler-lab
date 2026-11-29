@@ -4,6 +4,10 @@
     "binary": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
     "version": "egglog 3.0.0_2026-11-24_d89bc58a"
   },
+  "checker": {
+    "path": "/Users/brittonr/git/compiler-lab/.tools/llvm-translation/bin/alive-tv",
+    "sha256": "d1822308f8d2877e973dd51f9194cbdb7efd233b898bfee5801d94abaeca572d"
+  },
   "rules": [
     "(rewrite (Add x (Num 0)) x)",
     "(rewrite (Sub x (Num 0)) x)",
@@ -191,6 +195,44 @@
       "total": 25
     }
   },
+  "pairs": {
+    "xor_add": {
+      "exit": 0,
+      "outcome": "pass",
+      "detail": "The pinned checker verifies the equivalence on the retained modules.",
+      "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-pair-xor_add-v2lxf9re"
+    },
+    "mul_xor": {
+      "exit": 0,
+      "outcome": "pass",
+      "detail": "The pinned checker verifies the equivalence on the retained modules.",
+      "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-pair-mul_xor-qsqyvgya"
+    },
+    "and_or": {
+      "exit": 0,
+      "outcome": "pass",
+      "detail": "The pinned checker verifies the equivalence on the retained modules.",
+      "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-pair-and_or-xf0suk99"
+    },
+    "shift_add": {
+      "exit": 0,
+      "outcome": "pass",
+      "detail": "The pinned checker verifies the equivalence on the retained modules.",
+      "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-pair-shift_add-vv6rrprz"
+    },
+    "self_sub_xor": {
+      "exit": 0,
+      "outcome": "pass",
+      "detail": "The pinned checker verifies the equivalence on the retained modules.",
+      "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-pair-self_sub_xor-64idyijl"
+    },
+    "mul_only": {
+      "exit": 0,
+      "outcome": "pass",
+      "detail": "The pinned checker verifies the equivalence on the retained modules.",
+      "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-pair-mul_only-wf3kd_0_"
+    }
+  },
   "mutant": {
     "rule": "(rewrite (And x (Num 1)) x)",
     "case": "and_one",
@@ -199,5 +241,12 @@
     "matches": 2,
     "total": 25
   },
-  "limit": "The pilot covers loop-free wrapping-u64 expressions. E-graph equality and extraction cost do not prove machine semantics. The all-input relation still needs #124."
+  "mutant_pair": {
+    "exit": 1,
+    "outcome": "fail",
+    "detail": "The checker refuted the relation, and the counterexample [2, 3] reproduced as a defined-output disagreement.",
+    "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-pair-mutant-guwm2fnd",
+    "rejected": true
+  },
+  "limit": "The pilot covers loop-free wrapping-u64 expressions. Alive2 checks every extracted term against its source on all input pairs. The expression-to-LLVM emission is trusted."
 }
