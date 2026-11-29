@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Record the Bazel prefetch home-config requirement.
 - Summarize the blocked validation gates.
 - Accept the dated Buck2 release version.
 - Build the Reindeer bootstrap with the declared C and C++ drivers.

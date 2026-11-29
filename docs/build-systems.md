@@ -90,6 +90,8 @@ Buck2 setup gets Clang, LLD, LLVM utilities, and binary utilities from pinned Ni
 It preserves the `clang++` invocation name because that name can select C++ behavior.
 Native commands use the fixed PATH from the receipt.
 Bazel uses declared Bash and utility runtimes for actions and tests.
+Bazel vendor refuses a `.cargo/config.toml` in a parent directory.
+Move `$HOME/.cargo/config.toml` aside for the prefetch, then restore it.
 Neither adapter falls back to the host PATH.
 Buck2, Bazel, and Mantle workspace test runtimes include pinned Nixpkgs Git.
 
