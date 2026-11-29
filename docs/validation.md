@@ -67,6 +67,8 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [Soteria laws](#soteria-law-checks) | Pinned iddqd laws under the Soteria symbolic executor |
 | [egglog pilot](#egglog-expression-pilot) | Pinned e-graph rewriting over a small wrapping-u64 corpus |
 | [egglog over Noble](#egglog-over-a-noble-graph) | Constant folding over three retained Noble graphs with Alive2 |
+| [egglog over a Case](#egglog-over-a-case) | Schema-1 scalar rewriting with clif replay |
+| [egglog reduction](#egglog-reduction) | A model-predicate reduction experiment |
 
 ## Reports
 
@@ -4812,6 +4814,35 @@ The rule covers non-overflowing i64 constants only.
 
 ```sh
 python3 validation/egglog_noble/run.py
+```
+
+## egglog over a Case
+
+`validation/egglog_case/run.py` rewrites a schema-1 mixed scalar case.
+The bridge cancels one xor pair and emits the shorter case JSON.
+The existing `clif` lane replays the original and the rewritten case.
+The model expected words and the lane observations must match.
+The identity control keeps the original two steps.
+A wrong rule changes the expected words.
+Schema 2 stays out of scope, because its checksum changes with the step count.
+The bridge accepts mixed scalar steps only.
+
+```sh
+python3 validation/egglog_case/run.py
+```
+
+## egglog reduction
+
+`validation/egglog_reduce/run.py` reduces a four-step schema-1 case to no steps.
+The predicate is the final model output on every input.
+The `clif` replay keeps the same expected words and observations.
+The odd control removes two steps.
+A wrong rule changes the predicate.
+This experiment does not reduce a compiler failure.
+A compiler-failure reduction needs a retained failure bundle.
+
+```sh
+python3 validation/egglog_reduce/run.py
 ```
 
 ## Snapshots

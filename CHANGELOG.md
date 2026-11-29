@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Rewrite a schema-1 Case with egglog.
+- Reduce a schema-1 Case with egglog.
 - Check the Noble constant fold with egglog.
 - Run the package library tests with their declared check tools.
 - Record the Bazel prefetch home-config requirement.
