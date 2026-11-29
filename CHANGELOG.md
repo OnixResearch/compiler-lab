@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Summarize the blocked validation gates.
 - Accept the dated Buck2 release version.
 - Build the Reindeer bootstrap with the declared C and C++ drivers.
 - Skip the optimization pilot on a host without its x86_64 target.

@@ -1162,6 +1162,24 @@ A later tool install does not turn a no-run entry into a result.
 The issue text keeps the exact pins, contracts, and acceptance criteria.
 The default lanes stay unchanged.
 
+### Blocked gate inventory
+
+The validation receipts record 56 blocked gates.
+No blocked gate has its primary tool on the local host.
+The `limitations` field of each receipt keeps the exact missing input.
+
+| Primary blocker | Count |
+| --- | --- |
+| External artifact or source | 22 |
+| Tool or service | 24 |
+| Device or runner | 7 |
+| Platform or toolchain | 2 |
+| Open upstream dependency | 1 |
+
+Some gates name more than one blocker.
+The table counts the first missing input.
+A gate needs its own artifact, device, or upstream fix before it can run.
+
 ### Kamot artifact replay
 
 The [Zenodo v1 record](https://doi.org/10.5281/zenodo.24193629) and the [receipt](../validation/kamot/receipt.json) pin the artifact and the toolchains.
