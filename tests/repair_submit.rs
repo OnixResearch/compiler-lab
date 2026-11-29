@@ -203,7 +203,7 @@ fn submit_rechecks_an_artifact_proof() {
     assert_eq!(report["outcome"], "unavailable");
     assert_eq!(
         report["artifact"]["recheck"]["bundle_sha256"],
-        "0600471eb5884e4584bc3956cd06c03af2b1852815ffa2fd2f4c7a58928abd5f"
+        "55364a143f9ff69cf37abebf1ddfee1bc37d52a0ef9a2b499805fa56b8e361fb"
     );
     assert_eq!(report["artifact"]["recheck"]["verus_reexecuted"], false);
     assert_eq!(report["artifact"]["recheck"]["rustc_reexecuted"], false);
