@@ -66,7 +66,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [x4c cohort](#x4c-shift-cohort) | Pinned P4-to-Rust shifts with an independent model and a mutant control |
 | [Soteria laws](#soteria-law-checks) | Pinned iddqd laws under the Soteria symbolic executor |
 | [egglog pilot](#egglog-expression-pilot) | Pinned e-graph rewriting over a small wrapping-u64 corpus |
-| [egglog over Noble](#egglog-over-a-noble-graph) | Constant folding over the retained Noble graph with Alive2 |
+| [egglog over Noble](#egglog-over-a-noble-graph) | Constant folding over three retained Noble graphs with Alive2 |
 
 ## Reports
 
@@ -4798,14 +4798,15 @@ The expression-to-LLVM emission remains trusted.
 
 ## egglog over a Noble graph
 
-`validation/egglog_noble/run.py` runs the pinned egglog over the retained Noble `foldable` graph.
+`validation/egglog_noble/run.py` runs the pinned egglog over the retained Noble `foldable`, `subtractive`, and `wrapping` graphs.
 The frozen rule folds constant additions.
-The extracted graph must match the producer's certified `foldable-rewritten` graph.
-`validate llvm-pair` checks the original and extracted two-i64 modules with the pinned Alive2 checker under the all-u64-pairs relation.
+The `foldable` graph changes, and the other two graphs stay unchanged.
+The extracted `foldable` graph must match the producer's certified `foldable-rewritten` graph.
+`validate llvm-pair` checks each original and extracted pair with the pinned Alive2 checker under the all-u64-pairs relation.
 The identity control keeps the original graph.
 A wrong subtraction fold fails the pair check.
 A changed source constant does not match the certified graph.
-The run records the source, certified graph, rules, extracted term, pair result, and controls.
+The run records each source, the certified graph, the rules, the extracted terms, the pair results, and the controls.
 The producer's graph-to-LLVM lowering stays trusted.
 The rule covers non-overflowing i64 constants only.
 

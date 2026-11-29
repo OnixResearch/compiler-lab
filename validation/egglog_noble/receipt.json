@@ -32,7 +32,58 @@
     "exit": 0,
     "outcome": "pass",
     "detail": "The pinned checker verifies the equivalence on the retained modules.",
-    "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-pair-9c42npsx"
+    "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-pair-wafyzsh4"
+  },
+  "graphs": {
+    "foldable": {
+      "path": "tests/fixtures/optimization-pilot/noble/artifacts/foldable.graph",
+      "sha256": "2bb9b6a5de5d6561329d968870e9e6db8d1e851330e15798addb2eb08834e67f",
+      "graph": "ngraph-ir/0 ngraph-i64/0\nsubject authored 3e9521c9ef5e3dc4000000000000000000000000000000000000000000000000 closure -\nslot input i64\nslot input i64\n%0 = input 0\n%1 = input 1\n%2 = const i64 3\n%3 = const i64 5\n%4 = i64.add %2 %3\n%5 = i64.mul %0 %4\n%6 = i64.add %5 %1\n%7 = i64.add %6 %2\n%8 = i64.add %7 %3\nout %8\n",
+      "changed": true,
+      "extracted": "(add (add (add (mul input0 8) input1) 3) 5)",
+      "certified": {
+        "path": "tests/fixtures/optimization-pilot/noble/artifacts/foldable-rewritten.graph",
+        "sha256": "de6e0b08bd74879a20f332ac5164e40e46583cbb6b662c12cb2dd4c395dff550",
+        "graph": "ngraph-ir/0 ngraph-i64/0\nsubject authored 3e9521c9ef5e3dc4000000000000000000000000000000000000000000000000 closure -\nslot input i64\nslot input i64\n%0 = input 0\n%1 = input 1\n%2 = const i64 3\n%3 = const i64 5\n%4 = const i64 8\n%5 = i64.mul %0 %4\n%6 = i64.add %5 %1\n%7 = i64.add %6 %2\n%8 = i64.add %7 %3\nout %8\n"
+      },
+      "certified_matches": true,
+      "pair": {
+        "exit": 0,
+        "outcome": "pass",
+        "detail": "The pinned checker verifies the equivalence on the retained modules.",
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-pair-wafyzsh4"
+      }
+    },
+    "subtractive": {
+      "path": "tests/fixtures/optimization-pilot/noble/artifacts/subtractive.graph",
+      "sha256": "52aa5b2b3c76c268200aa23cfe79a35839fd4ce9b21dbcf93cf4c7a5b3454e59",
+      "graph": "ngraph-ir/0 ngraph-i64/0\nsubject authored 9e06f64ca84ace71000000000000000000000000000000000000000000000000 closure -\nslot input i64\nslot input i64\n%0 = input 0\n%1 = input 1\n%2 = i64.sub %0 %1\n%3 = i64.sub %1 %0\n%4 = i64.mul %2 %3\nout %4\n",
+      "changed": false,
+      "extracted": "(mul (sub input0 input1) (sub input1 input0))",
+      "certified": null,
+      "certified_matches": null,
+      "pair": {
+        "exit": 0,
+        "outcome": "pass",
+        "detail": "The pinned checker verifies the equivalence on the retained modules.",
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-subtractive-5zzes2s8"
+      }
+    },
+    "wrapping": {
+      "path": "tests/fixtures/optimization-pilot/noble/artifacts/wrapping.graph",
+      "sha256": "2ebbf58faaf8ff5441d679ec46eb89b0bed4c37fdc73a2932424dd1e6bd27dee",
+      "graph": "ngraph-ir/0 ngraph-i64/0\nsubject authored 1ff9b23b5d5f3dc4000000000000000000000000000000000000000000000000 closure -\nslot input i64\nslot input i64\n%0 = input 0\n%1 = input 1\n%2 = const i64 9223372036854775807\n%3 = const i64 -9223372036854775808\n%4 = i64.add %0 %2\n%5 = i64.mul %3 %4\n%6 = i64.mul %5 %1\nout %6\n",
+      "changed": false,
+      "extracted": "(mul (mul -9223372036854775808 (add input0 9223372036854775807)) input1)",
+      "certified": null,
+      "certified_matches": null,
+      "pair": {
+        "exit": 0,
+        "outcome": "pass",
+        "detail": "The pinned checker verifies the equivalence on the retained modules.",
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-wrapping-nwku18vw"
+      }
+    }
   },
   "controls": {
     "identity": {
@@ -45,7 +96,7 @@
         "exit": 1,
         "outcome": "fail",
         "detail": "The checker refuted the relation, and the counterexample [8, 3] reproduced as a defined-output disagreement.",
-        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-wrong-asxir2ua"
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-wrong-h1l95dxv"
       }
     },
     "stale-source": {
@@ -53,7 +104,8 @@
     }
   },
   "limits": [
-    "The rule folds non-overflowing i64 constants in one retained graph.",
+    "The rule folds non-overflowing i64 constants in the foldable graph.",
+    "The subtractive and wrapping graphs stay unchanged.",
     "The producer's graph-to-LLVM lowering stays trusted.",
     "The pair check covers the emitted two-i64-to-i64 modules only."
   ],

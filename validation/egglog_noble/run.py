@@ -314,6 +314,36 @@ def main():
         "wrong-fold": {"extracted": render_term(wrong), "pair": wrong_pair},
         "stale-source": {"matches": extracted == stale},
     }
+    graphs = {
+        "foldable": {
+            "path": str(SOURCE.relative_to(ROOT)),
+            "sha256": digest(SOURCE),
+            "graph": source_text,
+            "changed": extracted != source,
+            "extracted": render_term(extracted),
+            "certified": {"path": str(CERTIFIED.relative_to(ROOT)),
+                          "sha256": digest(CERTIFIED), "graph": certified_text},
+            "certified_matches": extracted == certified,
+            "pair": pair,
+        }
+    }
+    for name in ["subtractive", "wrapping"]:
+        path = SOURCE.parent / f"{name}.graph"
+        text = path.read_text()
+        tree = parse_graph(text)
+        rewritten = run_egglog(egglog, tree, RULES, args.timeout)
+        work = Path(tempfile.mkdtemp(prefix=f"egglog-noble-{name}-"))
+        checked = check_pair(compiler_lab, alive_tv, args.timeout, tree, rewritten, work)
+        graphs[name] = {
+            "path": str(path.relative_to(ROOT)),
+            "sha256": digest(path),
+            "graph": text,
+            "changed": rewritten != tree,
+            "extracted": render_term(rewritten),
+            "certified": None,
+            "certified_matches": None,
+            "pair": checked,
+        }
     receipt = {
         "schema": 1,
         "egglog": {"path": str(egglog), "version": version, "sha256": digest(egglog)},
@@ -330,9 +360,11 @@ def main():
         ),
         "certified_matches": extracted == certified,
         "pair": pair,
+        "graphs": graphs,
         "controls": controls,
         "limits": [
-            "The rule folds non-overflowing i64 constants in one retained graph.",
+            "The rule folds non-overflowing i64 constants in the foldable graph.",
+            "The subtractive and wrapping graphs stay unchanged.",
             "The producer's graph-to-LLVM lowering stays trusted.",
             "The pair check covers the emitted two-i64-to-i64 modules only.",
         ],
@@ -340,7 +372,7 @@ def main():
     receipt["outcome"] = (
         "pass"
         if receipt["certified_matches"]
-        and pair["outcome"] == "pass"
+        and all(entry["pair"]["outcome"] == "pass" for entry in graphs.values())
         and controls["identity"]["matches"]
         and not controls["stale-source"]["matches"]
         and wrong_pair["outcome"] != "pass"
@@ -350,7 +382,7 @@ def main():
     print(json.dumps({
         "outcome": receipt["outcome"],
         "certified_matches": receipt["certified_matches"],
-        "pair": pair["outcome"],
+        "pairs": {name: entry["pair"]["outcome"] for name, entry in graphs.items()},
         "wrong_pair": wrong_pair["outcome"],
     }))
     return 0 if receipt["outcome"] == "pass" else 1
