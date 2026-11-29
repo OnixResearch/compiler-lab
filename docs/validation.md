@@ -4774,14 +4774,24 @@ A same-case Miri or ASan comparison is unavailable because the laws use symbolic
 `validation/egglog/run.py` runs the pinned egglog over a small corpus of loop-free wrapping-u64 expressions.
 It applies eleven conservative identities, saturates for five iterations, and extracts the cheapest term.
 The extracted terms are compared with the original expressions on 25 inputs, including boundary values.
+Each extracted term also becomes a two-i64 LLVM function.
+`validate llvm-pair` checks that function against the source with the pinned Alive2 checker.
+The request uses the all-u64-pairs equivalence relation in both directions.
 The lane also records identity and deterministic greedy-rewriting baselines on the same cases.
 Greedy rewriting reaches the same or smaller node counts, and both baselines match the model on every input.
-A wrong rule `(And x (Num 1)) -> x` extracts a wrong term, and the input comparison rejects it.
-Each extracted term also becomes a two-i64 LLVM function, and `lli` returns the modeled value on every input.
+A wrong rule `(And x (Num 1)) -> x` extracts a wrong term.
+The input comparison and the Alive2 pair both reject that control.
+`lli` returns the modeled value on every input for each sound module.
 Shift counts wrap to zero above the word width, and the emitted module guards that case with a select.
-The run records the rules, the iterations, the cases, the extracted terms, and the comparisons.
+The run records the rules, the iterations, the cases, the extracted terms, the comparisons, and the pair results.
+Build the debug crate first, and point `--alive-tv` at the pinned checker:
+
+```sh
+python3 validation/egglog/run.py
+```
+
 E-graph equality and extraction cost do not prove machine semantics.
-The all-input relation still needs #124.
+The expression-to-LLVM emission remains trusted.
 
 ## Snapshots
 

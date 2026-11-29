@@ -4,6 +4,8 @@
 The lane is opt-in. It reports unavailable when the pinned tool is absent.
 """
 
+import argparse
+import hashlib
 import json
 import random
 import subprocess
@@ -16,6 +18,8 @@ LANE = Path(__file__).resolve().parent
 EGGLOG = ROOT / ".tools/egglog/bin/egglog"
 PIN = "d89bc58a"
 MASK = (1 << 64) - 1
+TRIPLE = "arm64-apple-macosx14.0.0"
+DATA_LAYOUT = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
 
 RULES = [
     "(rewrite (Add x (Num 0)) x)",
@@ -43,11 +47,19 @@ MUTANT_RULE = "(rewrite (And x (Num 1)) x)"
 MUTANT_CASE = ("and_one", "(And (Var \"a\") (Num 1))")
 
 
-def unavailable(reason):
+def unavailable(reason, out):
     receipt = {"outcome": "unavailable", "detail": reason}
-    (LANE / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    out.write_text(json.dumps(receipt, indent=2) + "\n")
     print(json.dumps(receipt))
     return 1
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        for block in iter(lambda: file.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def program(rules, cases, iterations):
@@ -229,36 +241,166 @@ def emit_module(name, node, inputs):
     return "\n".join(lines) + "\n"
 
 
-def run_egglog(text):
+def emit_pair_module(node):
+    """Emit the two-i64-to-i64 probe without a harness."""
+    lines = [
+        f'target datalayout = "{DATA_LAYOUT}"',
+        f'target triple = "{TRIPLE}"',
+        "",
+        "define i64 @probe(i64 %a, i64 %b) {",
+    ]
+    body = []
+    counter = 0
+
+    def fresh(prefix):
+        nonlocal counter
+        counter += 1
+        return f"%{prefix}{counter}"
+
+    def render(node):
+        head = node[0]
+        if head == "num":
+            return str(node[1])
+        if head == "var":
+            return "%a" if node[1] == "a" else "%b"
+        left = render(node[1])
+        right = render(node[2])
+        target = fresh("t")
+        if head == "Shl":
+            body.append(f"  %cmp{counter} = icmp ult i64 {right}, 64")
+            body.append(f"  {target} = shl i64 {left}, {right}")
+            body.append(f"  %sel{counter} = select i1 %cmp{counter}, i64 {target}, i64 0")
+            return f"%sel{counter}"
+        if head == "Shr":
+            body.append(f"  %cmp{counter} = icmp ult i64 {right}, 64")
+            body.append(f"  {target} = lshr i64 {left}, {right}")
+            body.append(f"  %sel{counter} = select i1 %cmp{counter}, i64 {target}, i64 0")
+            return f"%sel{counter}"
+        instruction = {"Add": "add", "Sub": "sub", "Mul": "mul",
+                       "Xor": "xor", "And": "and", "Or": "or"}[head]
+        body.append(f"  {target} = {instruction} i64 {left}, {right}")
+        return target
+
+    result = render(node)
+    lines.extend(body)
+    lines.append(f"  ret i64 {result}")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def run_egglog(egglog, text):
     with tempfile.TemporaryDirectory(prefix="egglog-") as scratch:
         path = Path(scratch) / "pilot.egg"
         path.write_text(text)
         run = subprocess.run(
-            [str(EGGLOG), str(path)], capture_output=True, text=True, timeout=600
+            [str(egglog), str(path)], capture_output=True, text=True, timeout=600
         )
     terms = [line for line in run.stdout.splitlines() if line.startswith("(")]
     return run.returncode, terms, run.stderr
 
 
+def check_pair(compiler_lab, alive_tv, timeout, source, target, work):
+    """Check one extracted term against its source under all input pairs."""
+    (work / "source").mkdir()
+    (work / "target").mkdir()
+    (work / "source/probe.ll").write_text(emit_pair_module(parse_term(source)))
+    (work / "target/probe.ll").write_text(emit_pair_module(parse_term(target)))
+    request = {
+        "schema": 1,
+        "kind": "compiler-lab-llvm-pair-request",
+        "source_module": {"path": "source/probe.ll", "entry": "probe",
+                          "triple": TRIPLE, "data_layout": DATA_LAYOUT},
+        "target_module": {"path": "target/probe.ll", "entry": "probe",
+                          "triple": TRIPLE, "data_layout": DATA_LAYOUT},
+        "relation": "equivalence",
+        "direction": "both",
+        "triples": {"source": TRIPLE, "target": TRIPLE},
+        "data_layouts": {"source": DATA_LAYOUT, "target": DATA_LAYOUT},
+        "arguments": ["i64", "i64"],
+        "result": "i64",
+        "calling_convention": "ccc",
+        "attributes": [],
+        "input_domain": "all-u64-pairs",
+        "poison_policy": "exclude",
+        "permitted_externals": [],
+    }
+    request_path = work / "request.json"
+    request_path.write_text(json.dumps(request, indent=2) + "\n")
+    checked = subprocess.run(
+        [
+            str(compiler_lab),
+            "validate",
+            "llvm-pair",
+            "--request",
+            str(request_path),
+            "--alive-tv",
+            str(alive_tv),
+            "--timeout-ms",
+            "900000",
+            "--max-storage-mib",
+            "4096",
+            "--out",
+            str(work / "pair-out"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    report_path = work / "pair-out/report.json"
+    report = json.loads(report_path.read_text()) if report_path.is_file() else {}
+    return {
+        "exit": checked.returncode,
+        "outcome": report.get("outcome"),
+        "detail": report.get("detail"),
+        "work": str(work),
+    }
+
+
 def main():
-    if not EGGLOG.is_file():
-        return unavailable("The pinned egglog binary is absent")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--egglog", default=str(EGGLOG))
+    parser.add_argument(
+        "--alive-tv", default=str(ROOT / ".tools/llvm-translation/bin/alive-tv")
+    )
+    parser.add_argument("--compiler-lab", default="target/debug/compiler-lab")
+    parser.add_argument("--timeout", type=float, default=300)
+    parser.add_argument("--out", default=str(LANE / "receipt.json"))
+    args = parser.parse_args()
+    out = Path(args.out)
+    if not out.is_absolute():
+        out = ROOT / out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    egglog = Path(args.egglog)
+    if not egglog.is_absolute():
+        egglog = ROOT / egglog
+    alive_tv = Path(args.alive_tv)
+    if not alive_tv.is_absolute():
+        alive_tv = ROOT / alive_tv
+    compiler_lab = Path(args.compiler_lab)
+    if not compiler_lab.is_absolute():
+        compiler_lab = ROOT / compiler_lab
+    if not egglog.is_file():
+        return unavailable("The pinned egglog binary is absent", out)
+    if not alive_tv.is_file():
+        return unavailable(f"The pinned Alive2 checker is absent at {alive_tv}", out)
+    if not compiler_lab.is_file():
+        return unavailable(f"The compiler lab binary is absent at {compiler_lab}", out)
     version = subprocess.run(
-        [str(EGGLOG), "--version"], capture_output=True, text=True, check=False
+        [str(egglog), "--version"], capture_output=True, text=True, check=False
     ).stdout.strip()
     if PIN not in version:
-        return unavailable(f"The egglog build changed: {version}")
+        return unavailable(f"The egglog build changed: {version}", out)
     cases = dict(CASES)
     cases.update({MUTANT_CASE[0]: MUTANT_CASE[1]})
-    code, terms, stderr = run_egglog(program(RULES, cases, 5))
+    code, terms, stderr = run_egglog(egglog, program(RULES, cases, 5))
     if code != 0 or len(terms) != len(cases):
-        return unavailable(f"The egglog run failed: {stderr.strip()[:200]}")
+        return unavailable(f"The egglog run failed: {stderr.strip()[:200]}", out)
     extracted = dict(zip(cases, terms))
     mutant_code, mutant_terms, mutant_stderr = run_egglog(
-        program(RULES + [MUTANT_RULE], cases, 5)
+        egglog, program(RULES + [MUTANT_RULE], cases, 5)
     )
     if mutant_code != 0 or len(mutant_terms) != len(cases):
-        return unavailable(f"The mutant run failed: {mutant_stderr.strip()[:200]}")
+        return unavailable(f"The mutant run failed: {mutant_stderr.strip()[:200]}", out)
     mutant_extracted = dict(zip(cases, mutant_terms))
     inputs = [(0, 0), (1, 0), (MASK, 1), (1 << 63, (1 << 63) - 1),
               (123456789, 987654321)]
@@ -319,10 +461,30 @@ def main():
         entry["matches"] == entry["total"]
         for group in baselines.values() for entry in group.values()
     )
+    pairs = {}
+    pair_ok = True
+    for name in CASES:
+        work = Path(tempfile.mkdtemp(prefix=f"egglog-pair-{name}-"))
+        pairs[name] = check_pair(
+            compiler_lab, alive_tv, args.timeout, CASES[name], extracted[name], work
+        )
+        pair_ok = pair_ok and pairs[name]["outcome"] == "pass"
+    mutant_work = Path(tempfile.mkdtemp(prefix="egglog-pair-mutant-"))
+    mutant_pair = check_pair(
+        compiler_lab,
+        alive_tv,
+        args.timeout,
+        MUTANT_CASE[1],
+        mutant_extracted[MUTANT_CASE[0]],
+        mutant_work,
+    )
+    mutant_pair_rejected = mutant_pair["outcome"] != "pass"
     receipt = {
         "outcome": "pass" if (accepted and mutant_rejected and baseline_ok
+                              and pair_ok and mutant_pair_rejected
                               and (not module_runs or module_ok)) else "failed",
-        "pin": {"binary": str(EGGLOG), "version": version},
+        "pin": {"binary": str(egglog), "version": version},
+        "checker": {"path": str(alive_tv), "sha256": sha256(alive_tv)},
         "rules": RULES,
         "iterations": 5,
         "cases": cases,
@@ -332,6 +494,7 @@ def main():
         "baselines": baselines,
         "modules": modules,
         "module_runs": module_runs,
+        "pairs": pairs,
         "mutant": {
             "rule": MUTANT_RULE,
             "case": MUTANT_CASE[0],
@@ -340,11 +503,14 @@ def main():
             "matches": mutant_matches,
             "total": len(inputs),
         },
-        "limit": "The pilot covers loop-free wrapping-u64 expressions. E-graph equality and extraction cost do not prove machine semantics. The all-input relation still needs #124.",
+        "mutant_pair": {**mutant_pair, "rejected": mutant_pair_rejected},
+        "limit": "The pilot covers loop-free wrapping-u64 expressions. Alive2 checks every extracted term against its source on all input pairs. The expression-to-LLVM emission is trusted.",
     }
-    (LANE / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    out.write_text(json.dumps(receipt, indent=2) + "\n")
     print(json.dumps({"outcome": receipt["outcome"],
-                      "mutant_rejected": mutant_rejected}))
+                      "mutant_rejected": mutant_rejected,
+                      "pairs": pair_ok,
+                      "mutant_pair_rejected": mutant_pair_rejected}))
     return 0 if receipt["outcome"] == "pass" else 1
 
 

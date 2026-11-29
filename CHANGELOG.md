@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Check the egglog extracted terms with the LLVM pair lane.
 - Use the debug binary in the egglog candidate pilot.
 - Avoid the `ps` time column that needs an entitlement in the runtime check.
 - Name the coverage and guided test filters in the guide.
