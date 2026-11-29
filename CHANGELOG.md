@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Run the package library tests with their declared check tools.
 - Record the Bazel prefetch home-config requirement.
 - Summarize the blocked validation gates.
 - Accept the dated Buck2 release version.
