@@ -137,6 +137,9 @@ def buck2_runtime_identity(version, revision, executable_blake3, build_id=None):
     text = version.removesuffix("\n")
     if text == f"buck2 {revision}":
         return "source-revision", revision
+    dated = re.fullmatch(r"buck2 [0-9]{4}-[0-9]{2}-[0-9]{2}-([0-9a-f]{40})", text)
+    if dated and dated.group(1) == revision:
+        return "source-revision", revision
     match = re.fullmatch(r"buck2 ([0-9a-f]+) <(exe-hash|build-id)>", text)
     if not match:
         raise RuntimeError("The Buck2 executable has an unsupported version form")
@@ -311,6 +314,14 @@ def setup(args, root):
         bootstrap = root / "bootstrap" / "reindeer"
         bootstrap.mkdir(parents=True, exist_ok=True)
         environment = dict(os.environ, RUSTC=str(rustc), CARGO_TARGET_DIR=str(bootstrap / "target"), CARGO_HOME=str(bootstrap / "cargo-home"))
+        native_cc = args.declared_tools.get("native-cc")
+        if native_cc:
+            # The dev shell target variables name gcc, which lacks the macOS SDK paths.
+            for key in list(environment):
+                if key.startswith(("CC_", "CXX_")):
+                    del environment[key]
+            environment["CC"] = str(Path(native_cc) / "bin/cc")
+            environment["CXX"] = str(Path(native_cc) / "bin/c++")
         subprocess.run([str(cargo), "install", "--locked", "--git", reindeer["repository"], "--rev", reindeer["revision"], "--root", str(bootstrap), "reindeer"], env=environment, check=True)
         result["tools"].update({"buck2": str(binary / "buck2"), "reindeer": str(bootstrap / "bin/reindeer")})
         result["sources"]["buck2-prelude"] = str(prelude)

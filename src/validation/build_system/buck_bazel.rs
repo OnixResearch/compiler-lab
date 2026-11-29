@@ -1852,10 +1852,12 @@ native_id = bytes(range(16))
 build_id = native_id.hex()
 verify = module.buck2_runtime_identity
 assert verify(f"buck2 {revision}\n", revision, digest) == ("source-revision", revision)
+assert verify(f"buck2 2026-10-14-{revision}\n", revision, digest) == ("source-revision", revision)
 assert verify(f"buck2 {digest} <exe-hash>\n", revision, digest) == ("exe-hash", digest)
 assert verify(f"buck2 {build_id} <build-id>\n", revision, digest, build_id) == ("build-id", build_id)
 for version in [
     f"buck2 {'3' * 40}\n",
+    f"buck2 2026-10-14-{'3' * 40}\n",
     f"buck2 {'3' * 64} <exe-hash>\n",
     f"buck2 {'3' * 32} <build-id>\n",
     f"buck2 {digest} <unknown>\n",
