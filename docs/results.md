@@ -474,8 +474,8 @@ See [compiler validation](validation.md), [formal verification](formal-verificat
 ## Current delivery gates
 
 The local `main` branch holds the current delivery.
-Code HEAD is `b734a1d4 Run both pinned Lattice branches and retain the traces`.
-The branch is 76 commits ahead of `origin/main`.
+Code HEAD is `8bff4a75 Record the split release measurements in the handoff`.
+The snapshot is 83 commits ahead of `origin/main`.
 Fourteen Cairns have an open task.
 The open task count is 23.
 

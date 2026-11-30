@@ -1,9 +1,9 @@
 # Delivery handoff
 
 Snapshot: 2026-11-30 15:45 EST.
-Code HEAD: `b734a1d4 Run both pinned Lattice branches and retain the traces`.
+Code HEAD: `8bff4a75 Record the split release measurements in the handoff`.
+The snapshot holds 83 commits ahead of `origin/main`.
 This record adds one documentation commit.
-The local `main` branch is 76 commits ahead of `origin/main`.
 All source and Cairn changes from this session are in HEAD.
 The worktree holds this record and `docs/results.md`.
 No source change is uncommitted.
