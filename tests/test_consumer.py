@@ -133,6 +133,22 @@ class EvidenceContractTests(unittest.TestCase):
             report["failed_cases"] = 1
             self.assertEqual(consume.campaign(report), "non_success")
 
+    def test_failure_and_unverified_counts_need_different_evidence(self):
+        report = campaign()
+        result = report["results"][0]
+        obs = result["observations"]
+        missing = {**obs[0], "backend": "missing", "outcome": "unavailable", "values": None}
+        obs.append(missing)
+        report.update(passed_cases=0, failed_cases=0, unverified_cases=1)
+        self.assertEqual(consume.campaign(report), "non_success")
+        obs.append({**missing, "backend": "broken", "outcome": "compiler_failure"})
+        with self.assertRaises(consume.EvidenceError):
+            consume.campaign(report)
+        report.update(failed_cases=1, unverified_cases=0)
+        self.assertEqual(consume.campaign(report), "non_success")
+        obs.reverse()
+        self.assertEqual(consume.campaign(report), "non_success")
+
     def test_feedback_agreement_is_not_scored_agreement(self):
         passed = {"outcome": "pass", "agreement": True,
                   "results": [{"outcome": "pass", "agreement": True}]}
