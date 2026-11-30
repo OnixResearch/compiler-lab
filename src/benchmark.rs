@@ -1,5 +1,7 @@
 //! Repeatable component and compiler measurements with explicit cache boundaries.
 
+mod drivers;
+
 use crate::lab;
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, ValueEnum};
@@ -147,6 +149,9 @@ pub struct Options {
     /// Compare this run with a complete report from a compatible host.
     #[arg(long)]
     baseline: Option<PathBuf>,
+    /// Compare different known external drivers. All other workload checks still apply.
+    #[arg(long, requires = "baseline")]
+    allow_cross_compiler: bool,
     /// Exact generated-function calls per Wasm sample. Inputs cycle in case order.
     #[arg(long, value_parser = clap::value_parser!(u32).range(1..=1000000))]
     wasm_invocations: Option<u32>,
@@ -393,6 +398,7 @@ struct Report {
     dependency_lock_blake3: String,
     host: Host,
     configuration: serde_json::Value,
+    #[serde(default)]
     identities: BTreeMap<String, serde_json::Value>,
     campaign_setup_ns: u64,
     rows: Vec<Row>,
@@ -407,6 +413,10 @@ struct Comparison {
     baseline_blake3: String,
     baseline_commit: String,
     compatible: bool,
+    #[serde(default)]
+    allow_cross_compiler: bool,
+    #[serde(default)]
+    drivers: BTreeMap<String, drivers::DriverPair>,
     reasons: Vec<String>,
     rows: Vec<Change>,
 }
@@ -766,7 +776,9 @@ fn capture_identity(
     command.args(arguments);
     match session.run(label, &mut command) {
         Ok(process) => {
-            let path = compiler_lab::validation::find_tool(program).ok();
+            let path = compiler_lab::validation::find_tool(program)
+                .ok()
+                .and_then(|path| std::path::absolute(path).ok());
             let hash = path
                 .as_ref()
                 .and_then(|path| compiler_lab::validation::hash_file(path).ok());
@@ -981,13 +993,28 @@ fn metadata(
         let name = configuration["toolchain"]
             .as_str()
             .context("The toolchain setting is absent")?;
-        let identity = match Toolchain::resolve(session, name) {
+        use compiler_lab::rust_backend::driver_executable;
+        let identity = match Toolchain::resolve_with(session, name, driver_executable) {
             Ok(toolchain) => serde_json::json!({"outcome": Outcome::Pass, "toolchain": toolchain}),
             Err(error) => {
                 serde_json::json!({"outcome": Outcome::from_error(&error), "detail": format!("{error:#}")})
             }
         };
         identities.insert("rust".to_owned(), identity);
+        let plugins = options.rust_backend.iter().filter_map(|candidate| {
+            let (plugin, _) = candidate.backend().daemon_tools()?;
+            Some((plugin, plugin))
+        });
+        for (role, program) in std::iter::once(("cargo-launcher", "cargo")).chain(plugins) {
+            let path = driver_executable(program).ok();
+            let hash = path
+                .as_ref()
+                .and_then(|p| compiler_lab::validation::hash_file(p).ok());
+            identities.insert(
+                role.to_owned(),
+                serde_json::json!({"path": path, "blake3": hash}),
+            );
+        }
     }
     Ok(Report {
         schema: SCHEMA,
@@ -1237,7 +1264,7 @@ pub fn run(options: Options) -> Result<bool> {
         report.detail = selection_detail(&report.rows);
     }
     if let Some(path) = &options.baseline {
-        match compare(&report, path) {
+        match compare(&report, path, options.allow_cross_compiler) {
             Ok(comparison) => {
                 if !comparison.compatible && report.outcome == Outcome::Pass {
                     report.outcome = Outcome::Unverified;
@@ -2390,10 +2417,20 @@ fn compatible_compilation(before: &Row, after: &Row) -> Result<()> {
         }
     }
     if let (Some(before), Some(after)) = (&before.target, &after.target) {
-        ensure!(
-            digest(before)? == digest(after)?,
-            "The compiler target differs"
-        );
+        // The row name already binds the C-family language, matrix entry and optimization.
+        // Compare the program by its recorded executable below, not its lookup name.
+        let same = match (before, after) {
+            (Target::C { compiler: a, .. }, Target::C { compiler: b, .. })
+            | (Target::Cpp { compiler: a, .. }, Target::Cpp { compiler: b, .. }) => {
+                a.arguments == b.arguments
+            }
+            _ => digest(before)? == digest(after)?,
+        };
+        ensure!(same, "The compiler target differs");
+    } else if let Some(target) = before.target.as_ref().or(after.target.as_ref())
+        && !matches!(target, Target::Wasm { .. } | Target::Clif { .. })
+    {
+        bail!("One report has no external compiler target");
     }
     if !before.backend.starts_with("clif-") {
         return Ok(());
@@ -2533,7 +2570,7 @@ fn read_baseline(path: &Path) -> Result<(Report, String)> {
     Ok((baseline, baseline_blake3))
 }
 
-fn compare(current: &Report, path: &Path) -> Result<Comparison> {
+fn compare(current: &Report, path: &Path, allow_cross_compiler: bool) -> Result<Comparison> {
     let (baseline, baseline_blake3) = read_baseline(path)?;
     let mut reasons = vec![];
     if baseline.host != current.host {
@@ -2571,17 +2608,6 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         "samples",
         "toolchain",
         "codegen",
-        "c_compiler",
-        "swift_compiler",
-        "kotlin_compiler",
-        "java",
-        "cpp_compiler",
-        "zig_compiler",
-        "go_compiler",
-        "javac",
-        "node",
-        "ocaml_compiler",
-        "haskell_compiler",
         "rust_backends",
         "frontend_jobs",
         "wasm_invocations",
@@ -2627,7 +2653,8 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         }
     }
     let keys: BTreeSet<_> = previous.keys().chain(present.keys()).copied().collect();
-    let compatible = reasons.is_empty();
+    let run_compatible = reasons.is_empty();
+    let mut drivers = BTreeMap::new();
     let mut rows = vec![];
     for key in keys {
         let before = previous.get(key);
@@ -2648,8 +2675,23 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
             {
                 "non_success"
             }
-            _ if !compatible => "incompatible_run",
-            _ => "compared",
+            (Some(_), Some(after)) => {
+                let identity = after
+                    .target
+                    .as_ref()
+                    .map_or(drivers::DriverMatch::Same, |target| {
+                        drivers::compare(target, &baseline, current, &mut drivers)
+                    });
+                match identity {
+                    drivers::DriverMatch::Missing => "missing_compiler_identity",
+                    drivers::DriverMatch::Different if !allow_cross_compiler => {
+                        "different_compiler"
+                    }
+                    _ if !run_compatible => "incompatible_run",
+                    drivers::DriverMatch::Different => "compared_cross_compiler",
+                    drivers::DriverMatch::Same => "compared",
+                }
+            }
         };
         let before_ns = before
             .and_then(|row| row.distributions.get("total"))
@@ -2657,7 +2699,7 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         let after_ns = after
             .and_then(|row| row.distributions.get("total"))
             .map(|value| value.p50_ns);
-        let percent_change = if status == "compared" {
+        let percent_change = if matches!(status, "compared" | "compared_cross_compiler") {
             before_ns.zip(after_ns).and_then(|(before, after)| {
                 (before > 0.0).then_some(100.0 * (after / before - 1.0))
             })
@@ -2672,11 +2714,18 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
             percent_change,
         });
     }
+    reasons.extend(
+        drivers
+            .iter()
+            .filter_map(|(role, pair)| pair.reason(role, allow_cross_compiler)),
+    );
     Ok(Comparison {
         baseline: path.to_owned(),
         baseline_blake3,
         baseline_commit: baseline.commit,
-        compatible,
+        compatible: reasons.is_empty(),
+        allow_cross_compiler,
+        drivers,
         reasons,
         rows,
     })

@@ -272,11 +272,25 @@ Each comparison row under `comparison.rows` keeps `key`, `baseline_p50_ns`, `cur
 The top-level `rows` list keeps the workload outcomes, and its `outcome` names the result, such as `pass`, `fail`, or `timeout`. A row failure kind that every failing row shares stays at the top level.
 A top-level row carries no percentage change. A row with no cause keeps no `detail` field.
 A positive change means greater latency.
-Incompatible host, profile, or measurement settings, such as the cache mode, a compiler path, or the backend selection, prevent numeric comparison.
+
+Different hosts, executable profiles, cache modes, or other measurement settings prevent numeric comparison.
 Such a comparison stops with exit `1` and names the differing setting.
 The report detail and `comparison.reasons` both name it.
-The `outcome` field uses `compared`, `new_workload`, `missing_current_workload`, `different_workload`, `non_success`, or `incompatible_run`.
-New, missing, failed, and changed workloads remain explicit.
+An unmatched row has outcome `new_workload` or `missing_current_workload`.
+A `different_workload`, `different_compilation`, `non_success`, or `incompatible_run` row has no percentage.
+
+Each external compiler row checks the resolved path and BLAKE3 digest of the drivers it uses.
+A Java or Kotlin row checks the compiler and the Java runtime. A Rust row checks rustc, Cargo, its launcher, and any selected Cargo plugin.
+Version text, probe time, and unrelated tools do not identify the measured driver.
+A wrapper digest identifies the wrapper file, not its tools or libraries.
+
+If a driver differs, the row reports `different_compiler` instead of a percentage.
+If either report lacks a valid path or digest, the row reports `missing_compiler_identity`.
+The command exits with code `1` for either condition. Other rows with matching drivers can still report `compared` and a percentage.
+
+Use `--allow-cross-compiler` with `--baseline` to compare different known drivers.
+The comparison records the option in `comparison.allow_cross_compiler` and both identities in `comparison.drivers`.
+An accepted cross-compiler row reports `compared_cross_compiler`. Both identities must exist, and all other measurement checks still apply.
 
 ## Compare nightly frontend jobs
 
