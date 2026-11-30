@@ -1,0 +1,1743 @@
+{
+  "acceptance": "Valid independent reference, exact output agreement, ABI checks, and fresh proof when requested",
+  "accepted_artifacts": 0,
+  "accepted_artifacts_per_hour": 0.0,
+  "agreement": true,
+  "artifact_size": 12,
+  "assembly_sha256": "a52db8571f6e523d64ff3cac5e40607455585b8f399df0990d51e69844807e88",
+  "assumptions": "Sequential little-endian AArch64. X0 and X1 contain scalar arguments. Buffered calls also use X2 for input words and X3 for output words. Result in X0. Complete single text section. No relocations.",
+  "attempt": 1,
+  "attempt_budget": 1,
+  "buffer_lengths": null,
+  "bytes_sha256": "cb2556aecf7cb6f1c8a8f91f420ca1b7047d332e3ee9ab617ec6834a2564e1ed",
+  "comparisons": [
+    {
+      "abi_status": 0,
+      "actual": 384950532643250275,
+      "actual_output": [],
+      "equal": true,
+      "expected": 384950532643250275,
+      "expected_output": [],
+      "input": [
+        11366910112163992190,
+        8723134328990517132
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 4252481560216983714,
+      "actual_output": [],
+      "equal": true,
+      "expected": 4252481560216983714,
+      "expected_output": [],
+      "input": [
+        15747601073776719872,
+        5787530986340639954
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8023307981428416288,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8023307981428416288,
+      "expected_output": [],
+      "input": [
+        67479169907244373,
+        17382407865699241547
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 9618378564109215572,
+      "actual_output": [],
+      "equal": true,
+      "expected": 9618378564109215572,
+      "expected_output": [],
+      "input": [
+        13295672416253795878,
+        4375562582659219481
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 4154909977608561171,
+      "actual_output": [],
+      "equal": true,
+      "expected": 4154909977608561171,
+      "expected_output": [],
+      "input": [
+        15189144188204418553,
+        6049871080957068932
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 10258521063930298390,
+      "actual_output": [],
+      "equal": true,
+      "expected": 10258521063930298390,
+      "expected_output": [],
+      "input": [
+        749486585440824836,
+        13189145678473669817
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 346995383171877377,
+      "actual_output": [],
+      "equal": true,
+      "expected": 346995383171877377,
+      "expected_output": [],
+      "input": [
+        16676661753229548105,
+        586719057562711071
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 9013978917047703608,
+      "actual_output": [],
+      "equal": true,
+      "expected": 9013978917047703608,
+      "expected_output": [],
+      "input": [
+        14080918160838749874,
+        8882610537254601135
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16061644270969801900,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16061644270969801900,
+      "expected_output": [],
+      "input": [
+        12160773558214394953,
+        7238053241041301057
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 10922734192230861821,
+      "actual_output": [],
+      "equal": true,
+      "expected": 10922734192230861821,
+      "expected_output": [],
+      "input": [
+        11132520736186326284,
+        12355773968678914160
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8393547280124119163,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8393547280124119163,
+      "expected_output": [],
+      "input": [
+        13049608607827501423,
+        6091787760062048551
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16496281667909050545,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16496281667909050545,
+      "expected_output": [],
+      "input": [
+        4604253486751622991,
+        7205598349036109719
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 3725387856638948829,
+      "actual_output": [],
+      "equal": true,
+      "expected": 3725387856638948829,
+      "expected_output": [],
+      "input": [
+        16804810478565110773,
+        221922415260620947
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 1260781573147248911,
+      "actual_output": [],
+      "equal": true,
+      "expected": 1260781573147248911,
+      "expected_output": [],
+      "input": [
+        12097126875674966215,
+        11017030984547892945
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 1256155942977060727,
+      "actual_output": [],
+      "equal": true,
+      "expected": 1256155942977060727,
+      "expected_output": [],
+      "input": [
+        6130269638793942620,
+        3789113052607463172
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 963499049524059701,
+      "actual_output": [],
+      "equal": true,
+      "expected": 963499049524059701,
+      "expected_output": [],
+      "input": [
+        12458362758363994229,
+        9448640932566408633
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8275364217465677337,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8275364217465677337,
+      "expected_output": [],
+      "input": [
+        5412134352443948062,
+        10161137696441300364
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 9611566692100387007,
+      "actual_output": [],
+      "equal": true,
+      "expected": 9611566692100387007,
+      "expected_output": [],
+      "input": [
+        15430699026684967666,
+        11900385587212618765
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 5695999116171597304,
+      "actual_output": [],
+      "equal": true,
+      "expected": 5695999116171597304,
+      "expected_output": [],
+      "input": [
+        6387369428472231140,
+        1192903956994562191
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 7378741941545457131,
+      "actual_output": [],
+      "equal": true,
+      "expected": 7378741941545457131,
+      "expected_output": [],
+      "input": [
+        12874433797791871781,
+        10621575236017988958
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 17527449876992783509,
+      "actual_output": [],
+      "equal": true,
+      "expected": 17527449876992783509,
+      "expected_output": [],
+      "input": [
+        267359085461795167,
+        208705199478654585
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 11739102903729962843,
+      "actual_output": [],
+      "equal": true,
+      "expected": 11739102903729962843,
+      "expected_output": [],
+      "input": [
+        5573951683157616305,
+        3239627283105936812
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 14793029549171089028,
+      "actual_output": [],
+      "equal": true,
+      "expected": 14793029549171089028,
+      "expected_output": [],
+      "input": [
+        8524464342817154401,
+        6769716748081699861
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2395946024375779436,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2395946024375779436,
+      "expected_output": [],
+      "input": [
+        11653850171288113016,
+        12072532658536953686
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 3488569883042424203,
+      "actual_output": [],
+      "equal": true,
+      "expected": 3488569883042424203,
+      "expected_output": [],
+      "input": [
+        11511440705426723099,
+        1893860213984055192
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 373037918361109977,
+      "actual_output": [],
+      "equal": true,
+      "expected": 373037918361109977,
+      "expected_output": [],
+      "input": [
+        1389179415579371855,
+        8523919042185653415
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8947278662621715938,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8947278662621715938,
+      "expected_output": [],
+      "input": [
+        2132829082843600094,
+        332757131661209406
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 13579831809101084870,
+      "actual_output": [],
+      "equal": true,
+      "expected": 13579831809101084870,
+      "expected_output": [],
+      "input": [
+        17871963808006090799,
+        321059836407581417
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 11221708108588353936,
+      "actual_output": [],
+      "equal": true,
+      "expected": 11221708108588353936,
+      "expected_output": [],
+      "input": [
+        9060683937748152002,
+        12946005059502374155
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 12055456687062282751,
+      "actual_output": [],
+      "equal": true,
+      "expected": 12055456687062282751,
+      "expected_output": [],
+      "input": [
+        26125531075700837,
+        14757543400269538576
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16820385641836268742,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16820385641836268742,
+      "expected_output": [],
+      "input": [
+        1290695485567102148,
+        1153339609968929387
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 12679483823594797811,
+      "actual_output": [],
+      "equal": true,
+      "expected": 12679483823594797811,
+      "expected_output": [],
+      "input": [
+        15529784363650024805,
+        13820206097998378165
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2239277003053926012,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2239277003053926012,
+      "expected_output": [],
+      "input": [
+        980206045300746724,
+        4020598759079723062
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 15771904852432694184,
+      "actual_output": [],
+      "equal": true,
+      "expected": 15771904852432694184,
+      "expected_output": [],
+      "input": [
+        12535838663012500293,
+        13003787186609286010
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 6190344269658440600,
+      "actual_output": [],
+      "equal": true,
+      "expected": 6190344269658440600,
+      "expected_output": [],
+      "input": [
+        3650944235016764804,
+        9155311859670206553
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2149740570045091839,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2149740570045091839,
+      "expected_output": [],
+      "input": [
+        10348685099904834130,
+        781032742958017150
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 14478297885766019931,
+      "actual_output": [],
+      "equal": true,
+      "expected": 14478297885766019931,
+      "expected_output": [],
+      "input": [
+        12323943715480366927,
+        146984866839932961
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 4945517828064123085,
+      "actual_output": [],
+      "equal": true,
+      "expected": 4945517828064123085,
+      "expected_output": [],
+      "input": [
+        17708847960661947522,
+        3902325853548382300
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 18406379616703706444,
+      "actual_output": [],
+      "equal": true,
+      "expected": 18406379616703706444,
+      "expected_output": [],
+      "input": [
+        16040542317117516683,
+        3414732328553848698
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16688446136107876461,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16688446136107876461,
+      "expected_output": [],
+      "input": [
+        14698474277615935650,
+        8099607592559893816
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 3100021651013425625,
+      "actual_output": [],
+      "equal": true,
+      "expected": 3100021651013425625,
+      "expected_output": [],
+      "input": [
+        15866193493103328270,
+        12892675000273176402
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 14067065989454975940,
+      "actual_output": [],
+      "equal": true,
+      "expected": 14067065989454975940,
+      "expected_output": [],
+      "input": [
+        2416587839396851804,
+        3588367628430039387
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 7927773896597803735,
+      "actual_output": [],
+      "equal": true,
+      "expected": 7927773896597803735,
+      "expected_output": [],
+      "input": [
+        2540761515437060010,
+        4521234298203540068
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2771027392209803800,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2771027392209803800,
+      "expected_output": [],
+      "input": [
+        12852832650925643075,
+        16694221586932487742
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 13035237646875942691,
+      "actual_output": [],
+      "equal": true,
+      "expected": 13035237646875942691,
+      "expected_output": [],
+      "input": [
+        12276326401410116534,
+        4200327228197773069
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8845331412541270063,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8845331412541270063,
+      "expected_output": [],
+      "input": [
+        15710326068316297778,
+        11028981662476022102
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 11555133679400724182,
+      "actual_output": [],
+      "equal": true,
+      "expected": 11555133679400724182,
+      "expected_output": [],
+      "input": [
+        1233008766555437266,
+        14916582361248716247
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 15512869040951594582,
+      "actual_output": [],
+      "equal": true,
+      "expected": 15512869040951594582,
+      "expected_output": [],
+      "input": [
+        8924598950917628328,
+        17870096718526337195
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 5491178413101726773,
+      "actual_output": [],
+      "equal": true,
+      "expected": 5491178413101726773,
+      "expected_output": [],
+      "input": [
+        15261680521521024150,
+        8669939440952517629
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 10622024055996237264,
+      "actual_output": [],
+      "equal": true,
+      "expected": 10622024055996237264,
+      "expected_output": [],
+      "input": [
+        13191233224691877455,
+        2436326713434688300
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 4080744115194080187,
+      "actual_output": [],
+      "equal": true,
+      "expected": 4080744115194080187,
+      "expected_output": [],
+      "input": [
+        1487309680506618265,
+        3823861752797358712
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8401209052930985952,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8401209052930985952,
+      "expected_output": [],
+      "input": [
+        930908967909734449,
+        13540279254900324065
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 705172052786366137,
+      "actual_output": [],
+      "equal": true,
+      "expected": 705172052786366137,
+      "expected_output": [],
+      "input": [
+        1144427305952064261,
+        8853517303138375341
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16377976715649005737,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16377976715649005737,
+      "expected_output": [],
+      "input": [
+        11389248262824354144,
+        17069978092782476224
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 7931017672911494828,
+      "actual_output": [],
+      "equal": true,
+      "expected": 7931017672911494828,
+      "expected_output": [],
+      "input": [
+        12405095334470006897,
+        6011990061644212582
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2963184181436199114,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2963184181436199114,
+      "expected_output": [],
+      "input": [
+        10236225556648324538,
+        17201590622945568033
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 5058447617092671923,
+      "actual_output": [],
+      "equal": true,
+      "expected": 5058447617092671923,
+      "expected_output": [],
+      "input": [
+        2754376072418252184,
+        14273508131062394612
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 13763304537810648713,
+      "actual_output": [],
+      "equal": true,
+      "expected": 13763304537810648713,
+      "expected_output": [],
+      "input": [
+        2834659481395573530,
+        9712518560074752063
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16279959065528815760,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16279959065528815760,
+      "expected_output": [],
+      "input": [
+        5707611851508262426,
+        13494287987455786789
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 4445377376351970682,
+      "actual_output": [],
+      "equal": true,
+      "expected": 4445377376351970682,
+      "expected_output": [],
+      "input": [
+        4386617010105966579,
+        11332324024129888132
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 12075599976682307666,
+      "actual_output": [],
+      "equal": true,
+      "expected": 12075599976682307666,
+      "expected_output": [],
+      "input": [
+        3842332643424684060,
+        299288593175595509
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 576824679510242707,
+      "actual_output": [],
+      "equal": true,
+      "expected": 576824679510242707,
+      "expected_output": [],
+      "input": [
+        12772589039345806094,
+        17243962603143243729
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16428750814369328411,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16428750814369328411,
+      "expected_output": [],
+      "input": [
+        16297255014879352453,
+        9065465583958636313
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8210750015165486782,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8210750015165486782,
+      "expected_output": [],
+      "input": [
+        6154126308905336371,
+        8378545006858970148
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 12233737587964404166,
+      "actual_output": [],
+      "equal": true,
+      "expected": 12233737587964404166,
+      "expected_output": [],
+      "input": [
+        8953205870916288026,
+        3453815351826229903
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 13452382376131406473,
+      "actual_output": [],
+      "equal": true,
+      "expected": 13452382376131406473,
+      "expected_output": [],
+      "input": [
+        13363073138679110255,
+        17902655012511916352
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 1820095820892446711,
+      "actual_output": [],
+      "equal": true,
+      "expected": 1820095820892446711,
+      "expected_output": [],
+      "input": [
+        1842827054910339537,
+        12903657806832866703
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2338904305806976924,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2338904305806976924,
+      "expected_output": [],
+      "input": [
+        12830429365564164457,
+        8609414905013649080
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 15029240397505437348,
+      "actual_output": [],
+      "equal": true,
+      "expected": 15029240397505437348,
+      "expected_output": [],
+      "input": [
+        10692972750230901903,
+        7283906624765931929
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16812214181634946000,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16812214181634946000,
+      "expected_output": [],
+      "input": [
+        13588548325953120140,
+        5345256959522509508
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 10560819728694066735,
+      "actual_output": [],
+      "equal": true,
+      "expected": 10560819728694066735,
+      "expected_output": [],
+      "input": [
+        4377623263965346330,
+        7069199131647829070
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16004417819919344100,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16004417819919344100,
+      "expected_output": [],
+      "input": [
+        11674481951297444910,
+        4532096836397608313
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2462255816456002667,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2462255816456002667,
+      "expected_output": [],
+      "input": [
+        675191880812982119,
+        1839181389555520373
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16819278926692330379,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16819278926692330379,
+      "expected_output": [],
+      "input": [
+        14159816769140507170,
+        8418519586393232708
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 4293642870079745975,
+      "actual_output": [],
+      "equal": true,
+      "expected": 4293642870079745975,
+      "expected_output": [],
+      "input": [
+        12903661071397946650,
+        17678533177368959205
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 9502305995460495265,
+      "actual_output": [],
+      "equal": true,
+      "expected": 9502305995460495265,
+      "expected_output": [],
+      "input": [
+        10393120758676400048,
+        17296226043947607916
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 13102563605238380460,
+      "actual_output": [],
+      "equal": true,
+      "expected": 13102563605238380460,
+      "expected_output": [],
+      "input": [
+        17787200679358875098,
+        1818083737178841210
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 6672518349207816980,
+      "actual_output": [],
+      "equal": true,
+      "expected": 6672518349207816980,
+      "expected_output": [],
+      "input": [
+        6448560154244131029,
+        12817388516324321757
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 6515104272058707215,
+      "actual_output": [],
+      "equal": true,
+      "expected": 6515104272058707215,
+      "expected_output": [],
+      "input": [
+        2312525020270041731,
+        4307197434297640683
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2601238438491879758,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2601238438491879758,
+      "expected_output": [],
+      "input": [
+        12329185334895192286,
+        2938677379223475970
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 14595680074175950827,
+      "actual_output": [],
+      "equal": true,
+      "expected": 14595680074175950827,
+      "expected_output": [],
+      "input": [
+        15875480043832054042,
+        6879401742462053364
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 12366251539056683492,
+      "actual_output": [],
+      "equal": true,
+      "expected": 12366251539056683492,
+      "expected_output": [],
+      "input": [
+        6989933176921152761,
+        15748777072240681281
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8746377843553046626,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8746377843553046626,
+      "expected_output": [],
+      "input": [
+        8315228261350019112,
+        9233792118753945134
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 1470647090414423672,
+      "actual_output": [],
+      "equal": true,
+      "expected": 1470647090414423672,
+      "expected_output": [],
+      "input": [
+        1565285066203038095,
+        5186881133624879278
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 17259950195555918453,
+      "actual_output": [],
+      "equal": true,
+      "expected": 17259950195555918453,
+      "expected_output": [],
+      "input": [
+        13744544536031688,
+        711278314344098000
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 1182070610361362516,
+      "actual_output": [],
+      "equal": true,
+      "expected": 1182070610361362516,
+      "expected_output": [],
+      "input": [
+        13826157194182988773,
+        15985764114016363772
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 12659820481756170018,
+      "actual_output": [],
+      "equal": true,
+      "expected": 12659820481756170018,
+      "expected_output": [],
+      "input": [
+        14086129140970100285,
+        14451970276952021571
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 13766566439193641296,
+      "actual_output": [],
+      "equal": true,
+      "expected": 13766566439193641296,
+      "expected_output": [],
+      "input": [
+        7968357663507014803,
+        12889839575410125877
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 7392599562192286054,
+      "actual_output": [],
+      "equal": true,
+      "expected": 7392599562192286054,
+      "expected_output": [],
+      "input": [
+        7299759808722176786,
+        9023526921337458641
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8691790189301009906,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8691790189301009906,
+      "expected_output": [],
+      "input": [
+        2216744180894374181,
+        5362576791499905486
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2722931784248224547,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2722931784248224547,
+      "expected_output": [],
+      "input": [
+        13831555832823005096,
+        16881124303265619180
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 9920808724898799003,
+      "actual_output": [],
+      "equal": true,
+      "expected": 9920808724898799003,
+      "expected_output": [],
+      "input": [
+        7497657031662184311,
+        13652223360800667631
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 15019551928598318424,
+      "actual_output": [],
+      "equal": true,
+      "expected": 15019551928598318424,
+      "expected_output": [],
+      "input": [
+        17429183431685307400,
+        11000060542769239949
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16141304781891110228,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16141304781891110228,
+      "expected_output": [],
+      "input": [
+        7246651096824716279,
+        14938935053809711424
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 13933374448414552230,
+      "actual_output": [],
+      "equal": true,
+      "expected": 13933374448414552230,
+      "expected_output": [],
+      "input": [
+        10664610118405964820,
+        11121967683764853743
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 4684931517038688075,
+      "actual_output": [],
+      "equal": true,
+      "expected": 4684931517038688075,
+      "expected_output": [],
+      "input": [
+        17167962714849303922,
+        10744699903690327248
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 16562312941272812849,
+      "actual_output": [],
+      "equal": true,
+      "expected": 16562312941272812849,
+      "expected_output": [],
+      "input": [
+        13137816135620776034,
+        14891620310225439164
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 18155555609832191255,
+      "actual_output": [],
+      "equal": true,
+      "expected": 18155555609832191255,
+      "expected_output": [],
+      "input": [
+        14697266353020068264,
+        747483193902445941
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8521836312813352405,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8521836312813352405,
+      "expected_output": [],
+      "input": [
+        8146941410270831416,
+        12355207377572251439
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8926794535794803508,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8926794535794803508,
+      "expected_output": [],
+      "input": [
+        14384578999188230091,
+        468337119737892205
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 15519035863356961522,
+      "actual_output": [],
+      "equal": true,
+      "expected": 15519035863356961522,
+      "expected_output": [],
+      "input": [
+        16362730282612829968,
+        3382513542762440877
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 5288974938436167568,
+      "actual_output": [],
+      "equal": true,
+      "expected": 5288974938436167568,
+      "expected_output": [],
+      "input": [
+        2425803737927991085,
+        12420563172724129974
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 17002943828822397266,
+      "actual_output": [],
+      "equal": true,
+      "expected": 17002943828822397266,
+      "expected_output": [],
+      "input": [
+        5705504406412347271,
+        12351916290534440481
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 4634721517848564580,
+      "actual_output": [],
+      "equal": true,
+      "expected": 4634721517848564580,
+      "expected_output": [],
+      "input": [
+        10764820094403550075,
+        292710451207120616
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 4223678887015857230,
+      "actual_output": [],
+      "equal": true,
+      "expected": 4223678887015857230,
+      "expected_output": [],
+      "input": [
+        17467227669134220622,
+        10412432816939362877
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 5121958058737461983,
+      "actual_output": [],
+      "equal": true,
+      "expected": 5121958058737461983,
+      "expected_output": [],
+      "input": [
+        12499152550073946163,
+        15958071181208806646
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 15312859074135864552,
+      "actual_output": [],
+      "equal": true,
+      "expected": 15312859074135864552,
+      "expected_output": [],
+      "input": [
+        8266425980230975769,
+        4249378370020306019
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 3437006881222768106,
+      "actual_output": [],
+      "equal": true,
+      "expected": 3437006881222768106,
+      "expected_output": [],
+      "input": [
+        8487311997358209235,
+        12005661184828353748
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 1376245000982538609,
+      "actual_output": [],
+      "equal": true,
+      "expected": 1376245000982538609,
+      "expected_output": [],
+      "input": [
+        817054041829076319,
+        2456445486935935358
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 2480796662981879888,
+      "actual_output": [],
+      "equal": true,
+      "expected": 2480796662981879888,
+      "expected_output": [],
+      "input": [
+        6203514570321671273,
+        17157793453147734524
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 10055339097758695471,
+      "actual_output": [],
+      "equal": true,
+      "expected": 10055339097758695471,
+      "expected_output": [],
+      "input": [
+        1599100419249136978,
+        8268273415765153218
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 15111455567811981686,
+      "actual_output": [],
+      "equal": true,
+      "expected": 15111455567811981686,
+      "expected_output": [],
+      "input": [
+        1328618475661891166,
+        10634232249053634216
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 15910583259943303442,
+      "actual_output": [],
+      "equal": true,
+      "expected": 15910583259943303442,
+      "expected_output": [],
+      "input": [
+        18401976223168334566,
+        4177671217951992968
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 15961027383268592398,
+      "actual_output": [],
+      "equal": true,
+      "expected": 15961027383268592398,
+      "expected_output": [],
+      "input": [
+        16264900777257808179,
+        9015817348185191606
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 6862817238499432159,
+      "actual_output": [],
+      "equal": true,
+      "expected": 6862817238499432159,
+      "expected_output": [],
+      "input": [
+        3960667581188556996,
+        17225623046491105412
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 13919988334714100256,
+      "actual_output": [],
+      "equal": true,
+      "expected": 13919988334714100256,
+      "expected_output": [],
+      "input": [
+        13054697487716691518,
+        6489469372905075423
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 17373889629021104725,
+      "actual_output": [],
+      "equal": true,
+      "expected": 17373889629021104725,
+      "expected_output": [],
+      "input": [
+        17835485605862580114,
+        13466751673571226454
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 7842169422068785939,
+      "actual_output": [],
+      "equal": true,
+      "expected": 7842169422068785939,
+      "expected_output": [],
+      "input": [
+        879201811807009302,
+        17042377951036098618
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 5994807794905114683,
+      "actual_output": [],
+      "equal": true,
+      "expected": 5994807794905114683,
+      "expected_output": [],
+      "input": [
+        3760194475624987754,
+        5343718387196149510
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 195533642620105768,
+      "actual_output": [],
+      "equal": true,
+      "expected": 195533642620105768,
+      "expected_output": [],
+      "input": [
+        16412238802387409536,
+        13210307553977301910
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 6200342101406828303,
+      "actual_output": [],
+      "equal": true,
+      "expected": 6200342101406828303,
+      "expected_output": [],
+      "input": [
+        17366617841183375632,
+        4832313503212645113
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 12299642463601340705,
+      "actual_output": [],
+      "equal": true,
+      "expected": 12299642463601340705,
+      "expected_output": [],
+      "input": [
+        4316561112721207178,
+        14940067976935169571
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 13333296406367338971,
+      "actual_output": [],
+      "equal": true,
+      "expected": 13333296406367338971,
+      "expected_output": [],
+      "input": [
+        11670789996367821086,
+        11268723698178019221
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 8508348917622701569,
+      "actual_output": [],
+      "equal": true,
+      "expected": 8508348917622701569,
+      "expected_output": [],
+      "input": [
+        14157411539938236241,
+        1488537762092408185
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 5240855511214100120,
+      "actual_output": [],
+      "equal": true,
+      "expected": 5240855511214100120,
+      "expected_output": [],
+      "input": [
+        3129708765959378618,
+        17010432152336976447
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 11807627792022469578,
+      "actual_output": [],
+      "equal": true,
+      "expected": 11807627792022469578,
+      "expected_output": [],
+      "input": [
+        1251526653860695209,
+        15830673041183687909
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 17851166668824228485,
+      "actual_output": [],
+      "equal": true,
+      "expected": 17851166668824228485,
+      "expected_output": [],
+      "input": [
+        17464245988204623988,
+        14229266992956281530
+      ]
+    },
+    {
+      "abi_status": 0,
+      "actual": 604687523054102339,
+      "actual_output": [],
+      "equal": true,
+      "expected": 604687523054102339,
+      "expected_output": [],
+      "input": [
+        14382219507726900782,
+        13598311185017735680
+      ]
+    }
+  ],
+  "detail": "The candidate agreed with the reference on all 128 comparisons.",
+  "execution": {
+    "elapsed_ms": 127,
+    "exit_code": 0,
+    "status": "success",
+    "stderr": "",
+    "stderr_utf8": true,
+    "stdout": "ADDRESS 481036337152\n0 384950532643250275 0\n1 4252481560216983714 0\n2 8023307981428416288 0\n3 9618378564109215572 0\n4 4154909977608561171 0\n5 10258521063930298390 0\n6 346995383171877377 0\n7 9013978917047703608 0\n8 16061644270969801900 0\n9 10922734192230861821 0\n10 8393547280124119163 0\n11 16496281667909050545 0\n12 3725387856638948829 0\n13 1260781573147248911 0\n14 1256155942977060727 0\n15 963499049524059701 0\n16 8275364217465677337 0\n17 9611566692100387007 0\n18 5695999116171597304 0\n19 7378741941545457131 0\n20 17527449876992783509 0\n21 11739102903729962843 0\n22 14793029549171089028 0\n23 2395946024375779436 0\n24 3488569883042424203 0\n25 373037918361109977 0\n26 8947278662621715938 0\n27 13579831809101084870 0\n28 11221708108588353936 0\n29 12055456687062282751 0\n30 16820385641836268742 0\n31 12679483823594797811 0\n32 2239277003053926012 0\n33 15771904852432694184 0\n34 6190344269658440600 0\n35 2149740570045091839 0\n36 14478297885766019931 0\n37 4945517828064123085 0\n38 18406379616703706444 0\n39 16688446136107876461 0\n40 3100021651013425625 0\n41 14067065989454975940 0\n42 7927773896597803735 0\n43 2771027392209803800 0\n44 13035237646875942691 0\n45 8845331412541270063 0\n46 11555133679400724182 0\n47 15512869040951594582 0\n48 5491178413101726773 0\n49 10622024055996237264 0\n50 4080744115194080187 0\n51 8401209052930985952 0\n52 705172052786366137 0\n53 16377976715649005737 0\n54 7931017672911494828 0\n55 2963184181436199114 0\n56 5058447617092671923 0\n57 13763304537810648713 0\n58 16279959065528815760 0\n59 4445377376351970682 0\n60 12075599976682307666 0\n61 576824679510242707 0\n62 16428750814369328411 0\n63 8210750015165486782 0\n64 12233737587964404166 0\n65 13452382376131406473 0\n66 1820095820892446711 0\n67 2338904305806976924 0\n68 15029240397505437348 0\n69 16812214181634946000 0\n70 10560819728694066735 0\n71 16004417819919344100 0\n72 2462255816456002667 0\n73 16819278926692330379 0\n74 4293642870079745975 0\n75 9502305995460495265 0\n76 13102563605238380460 0\n77 6672518349207816980 0\n78 6515104272058707215 0\n79 2601238438491879758 0\n80 14595680074175950827 0\n81 12366251539056683492 0\n82 8746377843553046626 0\n83 1470647090414423672 0\n84 17259950195555918453 0\n85 1182070610361362516 0\n86 12659820481756170018 0\n87 13766566439193641296 0\n88 7392599562192286054 0\n89 8691790189301009906 0\n90 2722931784248224547 0\n91 9920808724898799003 0\n92 15019551928598318424 0\n93 16141304781891110228 0\n94 13933374448414552230 0\n95 4684931517038688075 0\n96 16562312941272812849 0\n97 18155555609832191255 0\n98 8521836312813352405 0\n99 8926794535794803508 0\n100 15519035863356961522 0\n101 5288974938436167568 0\n102 17002943828822397266 0\n103 4634721517848564580 0\n104 4223678887015857230 0\n105 5121958058737461983 0\n106 15312859074135864552 0\n107 3437006881222768106 0\n108 1376245000982538609 0\n109 2480796662981879888 0\n110 10055339097758695471 0\n111 15111455567811981686 0\n112 15910583259943303442 0\n113 15961027383268592398 0\n114 6862817238499432159 0\n115 13919988334714100256 0\n116 17373889629021104725 0\n117 7842169422068785939 0\n118 5994807794905114683 0\n119 195533642620105768 0\n120 6200342101406828303 0\n121 12299642463601340705 0\n122 13333296406367338971 0\n123 8508348917622701569 0\n124 5240855511214100120 0\n125 11807627792022469578 0\n126 17851166668824228485 0\n127 604687523054102339 0\n",
+    "stdout_utf8": true,
+    "termination": {
+      "schema": 1,
+      "state": {
+        "code": 0,
+        "kind": "exit"
+      }
+    }
+  },
+  "execution_cost": {
+    "boundary": "Owned isolated runner process. Includes launch, memory setup, ABI checks, and output.",
+    "inputs": 128,
+    "wall_ms": 127,
+    "wall_ms_per_input": 0.9921875
+  },
+  "generation_metadata_trusted": false,
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "kind": "native_candidate",
+  "native_checks": "SP, X19-X29, low 64 bits of D8-D15, FPCR, and Darwin X18",
+  "observations": [
+    384950532643250275,
+    4252481560216983714,
+    8023307981428416288,
+    9618378564109215572,
+    4154909977608561171,
+    10258521063930298390,
+    346995383171877377,
+    9013978917047703608,
+    16061644270969801900,
+    10922734192230861821,
+    8393547280124119163,
+    16496281667909050545,
+    3725387856638948829,
+    1260781573147248911,
+    1256155942977060727,
+    963499049524059701,
+    8275364217465677337,
+    9611566692100387007,
+    5695999116171597304,
+    7378741941545457131,
+    17527449876992783509,
+    11739102903729962843,
+    14793029549171089028,
+    2395946024375779436,
+    3488569883042424203,
+    373037918361109977,
+    8947278662621715938,
+    13579831809101084870,
+    11221708108588353936,
+    12055456687062282751,
+    16820385641836268742,
+    12679483823594797811,
+    2239277003053926012,
+    15771904852432694184,
+    6190344269658440600,
+    2149740570045091839,
+    14478297885766019931,
+    4945517828064123085,
+    18406379616703706444,
+    16688446136107876461,
+    3100021651013425625,
+    14067065989454975940,
+    7927773896597803735,
+    2771027392209803800,
+    13035237646875942691,
+    8845331412541270063,
+    11555133679400724182,
+    15512869040951594582,
+    5491178413101726773,
+    10622024055996237264,
+    4080744115194080187,
+    8401209052930985952,
+    705172052786366137,
+    16377976715649005737,
+    7931017672911494828,
+    2963184181436199114,
+    5058447617092671923,
+    13763304537810648713,
+    16279959065528815760,
+    4445377376351970682,
+    12075599976682307666,
+    576824679510242707,
+    16428750814369328411,
+    8210750015165486782,
+    12233737587964404166,
+    13452382376131406473,
+    1820095820892446711,
+    2338904305806976924,
+    15029240397505437348,
+    16812214181634946000,
+    10560819728694066735,
+    16004417819919344100,
+    2462255816456002667,
+    16819278926692330379,
+    4293642870079745975,
+    9502305995460495265,
+    13102563605238380460,
+    6672518349207816980,
+    6515104272058707215,
+    2601238438491879758,
+    14595680074175950827,
+    12366251539056683492,
+    8746377843553046626,
+    1470647090414423672,
+    17259950195555918453,
+    1182070610361362516,
+    12659820481756170018,
+    13766566439193641296,
+    7392599562192286054,
+    8691790189301009906,
+    2722931784248224547,
+    9920808724898799003,
+    15019551928598318424,
+    16141304781891110228,
+    13933374448414552230,
+    4684931517038688075,
+    16562312941272812849,
+    18155555609832191255,
+    8521836312813352405,
+    8926794535794803508,
+    15519035863356961522,
+    5288974938436167568,
+    17002943828822397266,
+    4634721517848564580,
+    4223678887015857230,
+    5121958058737461983,
+    15312859074135864552,
+    3437006881222768106,
+    1376245000982538609,
+    2480796662981879888,
+    10055339097758695471,
+    15111455567811981686,
+    15910583259943303442,
+    15961027383268592398,
+    6862817238499432159,
+    13919988334714100256,
+    17373889629021104725,
+    7842169422068785939,
+    5994807794905114683,
+    195533642620105768,
+    6200342101406828303,
+    12299642463601340705,
+    13333296406367338971,
+    8508348917622701569,
+    5240855511214100120,
+    11807627792022469578,
+    17851166668824228485,
+    604687523054102339
+  ],
+  "outcome": "pass",
+  "output_stride": 1,
+  "passed": true,
+  "profile": "scalar-u64-aarch64-v1",
+  "proof": {
+    "detail": "No fresh proof result exists.",
+    "outcome": "unproved"
+  },
+  "reference": "valid",
+  "replay": null,
+  "schema": 1,
+  "security": "Execution needs an explicit operating-system security boundary. Process limits alone cannot authorize execution.",
+  "selection": "first attempt, no replacement",
+  "semantic_identity": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1",
+  "timings_ms": {
+    "assembly": 63.548125,
+    "evaluation_total": 633.2491249999999,
+    "evidence_overhead": 46.490749999999935,
+    "execution": 127,
+    "generation_supplied": 0,
+    "isolation_setup": 396.21025000000003,
+    "proof": 0
+  },
+  "tools": {
+    "assembler": "/nix/store/2yfrcmkvspsrjhj283gdawqp37aghxva-clang-wrapper-21.1.8/bin/clang",
+    "compiler_lab_executable_sha256": "39e5825c1a517bf4937e32740b8df22bddc7e089165ffdc5e9baa8c8ac6bb32d",
+    "executable_sha256": "1c8231c18c99f722987b6868ce0cb8877f96ea74a02e556e6be4225283daa06e",
+    "inspection": {
+      "path": "/nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/llvm-objdump",
+      "sha256": "6d299f1228969a590f7c6016ddb24d0ee986051880ec892af167f70393179440",
+      "version": "LLVM (http://llvm.org/):\n  LLVM version 21.1.8\n  Optimized build.\n\n\n  Registered Targets:\n    aarch64     - AArch64 (little endian)\n    aarch64_32  - AArch64 (little endian ILP32)\n    aarch64_be  - AArch64 (big endian)\n    amdgcn      - AMD GCN GPUs\n    arm         - ARM\n    arm64       - ARM64 (little endian)\n    arm64_32    - ARM64 (little endian ILP32)\n    armeb       - ARM (big endian)\n    avr         - Atmel AVR Microcontroller\n    bpf         - BPF (host endian)\n    bpfeb       - BPF (big endian)\n    bpfel       - BPF (little endian)\n    hexagon     - Hexagon\n    lanai       - Lanai\n    loongarch32 - 32-bit LoongArch\n    loongarch64 - 64-bit LoongArch\n    mips        - MIPS (32-bit big endian)\n    mips64      - MIPS (64-bit big endian)\n    mips64el    - MIPS (64-bit little endian)\n    mipsel      - MIPS (32-bit little endian)\n    msp430      - MSP430 [experimental]\n    nvptx       - NVIDIA PTX 32-bit\n    nvptx64     - NVIDIA PTX 64-bit\n    ppc32       - PowerPC 32\n    ppc32le     - PowerPC 32 LE\n    ppc64       - PowerPC 64\n    ppc64le     - PowerPC 64 LE\n    r600        - AMD GPUs HD2XXX-HD6XXX\n    riscv32     - 32-bit RISC-V\n    riscv64     - 64-bit RISC-V\n    sparc       - Sparc\n    sparcel     - Sparc LE\n    sparcv9     - Sparc V9\n    spirv       - SPIR-V Logical\n    spirv32     - SPIR-V 32-bit\n    spirv64     - SPIR-V 64-bit\n    systemz     - SystemZ\n    thumb       - Thumb\n    thumbeb     - Thumb (big endian)\n    ve          - VE\n    wasm32      - WebAssembly 32-bit\n    wasm64      - WebAssembly 64-bit\n    x86         - 32-bit X86: Pentium-Pro and above\n    x86-64      - 64-bit X86: EM64T and AMD64\n    xcore       - XCore\n"
+    },
+    "version": "clang version 21.1.8\nTarget: arm64-apple-darwin\nThread model: posix\nInstalledDir: /nix/store/1g31prgnyak0bdszc40z72lmafkhjz64-clang-21.1.8/bin\n"
+  }
+}

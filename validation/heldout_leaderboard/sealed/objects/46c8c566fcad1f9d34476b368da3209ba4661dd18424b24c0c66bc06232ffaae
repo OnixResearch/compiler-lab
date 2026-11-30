@@ -1,0 +1,16 @@
+{
+  "attempt_budget": 1,
+  "buffer_call": "X2 contains read-only input words. X3 contains distinct output words. Reset outputs before every call. Observe return then all output words.",
+  "max_steps": 4096,
+  "profiles": [
+    "scalar-u64-aarch64-v1",
+    "bounded-buffers-u64-aarch64-v1"
+  ],
+  "reference": "independent case evaluator",
+  "require_abi": true,
+  "require_exact_outputs": true,
+  "require_proof": false,
+  "schema": 1,
+  "security_boundary": "darwin",
+  "selection": "first attempt"
+}

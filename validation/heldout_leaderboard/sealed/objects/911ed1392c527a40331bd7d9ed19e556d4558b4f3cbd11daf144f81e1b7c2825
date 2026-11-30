@@ -1,0 +1,25 @@
+typedef __UINT64_TYPE__ u64;
+
+static inline u64 rotl(u64 x, u64 r, unsigned bits) {
+    u64 s = r & (bits - 1);
+    return s ? (x << s) | (x >> (bits - s)) : x;
+}
+static inline u64 sx(u64 x, u64 sign) { return (x ^ sign) - sign; }
+static inline u64 ashr(u64 x, u64 s) {
+    return (x >> s) | ((0ULL - (x >> 63)) & ~(~0ULL >> s));
+}
+static inline int slt(u64 x, u64 r) {
+    return (x ^ (1ULL << 63)) < (r ^ (1ULL << 63));
+}
+static inline u64 mag(u64 x) { return x >> 63 ? 0ULL - x : x; }
+static inline u64 sdivrem(u64 x, u64 r, u64 min, int rem) {
+    if (!r || (x == min && r == ~0ULL)) return x;
+    u64 v = rem ? mag(x) % mag(r) : mag(x) / mag(r);
+    return (rem ? x : x ^ r) >> 63 ? 0ULL - v : v;
+}
+static inline u64 clz(u64 x) { return x ? __builtin_clzll(x) : 64; }
+static inline u64 ctz(u64 x) { return x ? __builtin_ctzll(x) : 64; }
+
+u64 candidate(u64 x, u64 y) {
+    return x ^ rotl(y, 17, 64);
+}

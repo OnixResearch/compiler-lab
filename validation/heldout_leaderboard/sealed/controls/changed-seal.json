@@ -1,0 +1,15 @@
+{
+  "action": "Replace the sealed source digest and keep the comparison snapshot.",
+  "changed_assembly_sha256": "8852f8e859868d83bb38ee9239d5ee22b88d9dedb47e9d7995b3fe8fe8d99c69",
+  "kind": "heldout-leaderboard-control",
+  "mutation": "candidate.s eor changed to add",
+  "passing_entrant_passes": 0,
+  "receipts_sha256": "86f032e6953999b129a4837a555491b8b0b6f39abcd70045285cc99966323c44",
+  "report_sha256": "ff6aa3b64218d1e04776be189f284f48a515084121bedb0872d4947b0344d83c",
+  "schema": 1,
+  "seal_sha256": "c8ddc1de894ebd3f89ef1355f77ad7170954c521c20e294ffb5dfb03a570dcff",
+  "size_ranks": {
+    "final": [],
+    "first": []
+  }
+}

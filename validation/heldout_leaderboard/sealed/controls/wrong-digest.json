@@ -1,0 +1,8 @@
+{
+  "action": "Supply a wrong lock digest.",
+  "exit_code": 1,
+  "kind": "heldout-leaderboard-control",
+  "report_written": false,
+  "schema": 1,
+  "stderr": "Held-out leaderboard: invalid evidence or unavailable locked prerequisites"
+}

@@ -1,0 +1,155 @@
+{
+  "baseline": {
+    "assembly_sha256": "6ffc7d09684bb0871b95be7c57ab8bafa99cedd734f13a93fae011d304a0222d",
+    "c_sha256": "911ed1392c527a40331bd7d9ed19e556d4558b4f3cbd11daf144f81e1b7c2825",
+    "flags": [],
+    "name": "clang-O2"
+  },
+  "budgets": {
+    "attempt_budget": 1,
+    "feedback_budget": 0,
+    "max_steps": 4096,
+    "max_storage_mib": 2048,
+    "min_free_mib": 1024,
+    "timeout_ms": 60000,
+    "wall_seconds": 120
+  },
+  "code_head": "f6c957e99c87abb3267b90aa5721e105955c4db4",
+  "controls": {
+    "changed_seal": "controls/changed-seal.json",
+    "changed_seal_report": "controls/changed-seal-report.json",
+    "wrong_digest": "controls/wrong-digest.json"
+  },
+  "disk_free_bytes": {
+    "end": 4630900736,
+    "start": 4649746432
+  },
+  "entrants": {
+    "qwen-q3-adapted-disabled": {
+      "candidate_sha256": "a52db8571f6e523d64ff3cac5e40607455585b8f399df0990d51e69844807e88",
+      "metadata_sha256": "c7e0f66f444697fa141bec5bce28f6b6aef1310521130dbf9217b9e4c16a15bf",
+      "outcome": "pass",
+      "run": "runs/qwen-mlx-q3-mnemonics64-20261101/adapted-disabled-947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+    },
+    "qwen-q3-adapted-enabled-xhigh": {
+      "candidate_sha256": "4f3c82b3ed3a95017a7738945b0b363993585230c08ef17bf10bc61b3cd90503",
+      "metadata_sha256": "83b5a25dddea5253eb46ba300edf320477382d5a4a3dc0f37b78912e3633ffcc",
+      "outcome": "malformed_assembly",
+      "run": "runs/qwen-mlx-q3-mnemonics64-20261101/adapted-enabled_xhigh-947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+    }
+  },
+  "host": {
+    "abi": "apple_aarch64",
+    "arch": "aarch64",
+    "cpu": "Apple M4",
+    "features": [
+      "has_lse=1",
+      "has_pauth=1",
+      "has_fp16=1",
+      "has_dotprod=1",
+      "has_i8mm=1",
+      "sign_return_address_all=0",
+      "sign_return_address=0",
+      "sign_return_address_with_bkey=1",
+      "use_bti=0",
+      "use_csdb=0"
+    ],
+    "isolation": "darwin",
+    "os": "macos",
+    "physical_host_sha256": "1e993fe94ff0babc563af172466bfe00f418c6a3f96289c70eb1f11b2726046d",
+    "target": "aarch64-apple-darwin"
+  },
+  "kind": "heldout-leaderboard-sealed-bundle",
+  "limits": [
+    "The score partition is evaluator-derived. It is not the retained dataset partition.",
+    "The digests in evaluator-digests.json come from this local build. They are not an independent owner attestation.",
+    "The board runs on the local host only. No cross-host claim applies."
+  ],
+  "partition": {
+    "case_object": "cf2b83ad2865ea402d6eaa965d16c20c8dc2a75cfa8d9b9258b4d38e18e7f25e",
+    "counter_final": 128,
+    "derivation": "sha256(seed ':' case ':' counter) gives two u64 words. Skip public and repeated pairs.",
+    "feedback_object": "6e712d6f767778de390db15e0a2daeac1d5a5ea38c3b9768a4bff0e4f63649e1",
+    "feedback_sha256": "6e712d6f767778de390db15e0a2daeac1d5a5ea38c3b9768a4bff0e4f63649e1",
+    "kind": "evaluator-derived score partition",
+    "public_inputs": 10,
+    "scored_inputs": 128,
+    "scored_object": "05066ec8bc7f24415b32ded3889f9f12087eaa43255f77075cd0422504d6f3e5",
+    "scored_sha256": "05066ec8bc7f24415b32ded3889f9f12087eaa43255f77075cd0422504d6f3e5",
+    "seed": "heldout-board-20261130-private-v1"
+  },
+  "replay": {
+    "byte_overlap": {
+      "seen": 0,
+      "unknown": 0,
+      "unseen": 1
+    },
+    "command": "/Users/brittonr/git/learned-compiler-research/.venv/bin/python3 /Users/brittonr/git/compiler-lab/validation/heldout_leaderboard/run.py replay --lock /Users/brittonr/git/compiler-lab/validation/heldout_leaderboard/sealed/lock.json --lock-sha256 b3bb7b119656d0d669246c112ce7f84daa088e6ee142ff4ccbd10567d1476480 --seal /Users/brittonr/git/compiler-lab/validation/heldout_leaderboard/sealed/seal.json --seal-sha256 1a5013b408e27b1157022b5c8e1cb0742a30ff53d9907b03b561baff3db4ca6c --receipts /Users/brittonr/git/compiler-lab/validation/heldout_leaderboard/sealed/receipts.json --receipts-sha256 451be22ca8c49d95f02e036445d09074a05b9b1f69b45c580ecec5fe3c0a58a7 --objects /Users/brittonr/git/compiler-lab/validation/heldout_leaderboard/sealed/objects --compiler-lab /Users/brittonr/git/compiler-lab/target/release/compiler-lab --assembler /nix/store/2yfrcmkvspsrjhj283gdawqp37aghxva-clang-wrapper-21.1.8/bin/clang --objdump /nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/llvm-objdump --clang /nix/store/2yfrcmkvspsrjhj283gdawqp37aghxva-clang-wrapper-21.1.8/bin/clang --out /Users/brittonr/git/compiler-lab/validation/heldout_leaderboard/sealed/report.json",
+    "entrants": {
+      "qwen-q3-adapted-disabled": {
+        "final_passes": 1,
+        "first_passes": 1,
+        "outcomes": [
+          "pass"
+        ],
+        "scheduled": 1
+      },
+      "qwen-q3-adapted-enabled-xhigh": {
+        "final_passes": 0,
+        "first_passes": 0,
+        "outcomes": [
+          "malformed_assembly"
+        ],
+        "scheduled": 1
+      }
+    },
+    "exit_code": 0,
+    "report_sha256": "2449bde40de66b8dbab34da503535d869ac84d6cb148e37f2253e061a1d23723",
+    "size_ranks": {
+      "final": [
+        {
+          "baseline_bytes": 20,
+          "bytes": 12,
+          "entrant": "qwen-q3-adapted-disabled",
+          "rank": 1
+        }
+      ],
+      "first": [
+        {
+          "baseline_bytes": 20,
+          "bytes": 12,
+          "entrant": "qwen-q3-adapted-disabled",
+          "rank": 1
+        }
+      ]
+    },
+    "timing_ranks": {
+      "final": [],
+      "first": []
+    }
+  },
+  "schema": 1,
+  "source": {
+    "case_file_path": "cases/empty.json",
+    "case_file_sha256": "d2fa121df06547550e3fa542e48e2e8a89e08d565bb577069f31779d2eb5b06e",
+    "corpus_lock_sha256": "8703a6a469daeb8da220b241575f1f7a07b6fe2780e5bc6d8706d767134838c5",
+    "eval_record_path": "dataset/eval/947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1/record.json",
+    "eval_record_sha256": "d08425acad5dcc01aa8647534315d70c1da7bb2b3394c3f4c782daf8d05f2204",
+    "freeze_sha256": "9db42ad12dd624a7958d36c27b25454f6f9fc24c1168fadc41d25984c9463f47",
+    "prompt_sha256": "32266b4833f0fa657d5eadd2676e9c2038cfcd1f9b3aafe847ea03a19a6e7c6f",
+    "teacher_configurations": 1,
+    "training_rows": 14
+  },
+  "timing": {
+    "missing_input": "An independent supervisor receipt with kind heldout-leaderboard-owner-timing. The file must carry the qualified supervisor SHA-256 and paired samples for the locked schedule. The operator must supply its owner digest outside the bundle. No such file exists on this host.",
+    "status": "unavailable",
+    "time_rank_claimed": false
+  },
+  "tools": {
+    "assembler": "1c8231c18c99f722987b6868ce0cb8877f96ea74a02e556e6be4225283daa06e",
+    "clang": "1c8231c18c99f722987b6868ce0cb8877f96ea74a02e556e6be4225283daa06e",
+    "compiler_lab": "39e5825c1a517bf4937e32740b8df22bddc7e089165ffdc5e9baa8c8ac6bb32d",
+    "isolation": "8290e4be7387a0df83cd1559e86afd880464f269450573d012795761fe298f16",
+    "objdump": "6d299f1228969a590f7c6016ddb24d0ee986051880ec892af167f70393179440"
+  }
+}
