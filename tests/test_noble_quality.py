@@ -116,6 +116,16 @@ class NobleQuality(unittest.TestCase):
         self.assertEqual(row['decision'], 'ineligible')
         self.assertIn('graph-rewrite', row['strategies']['inferred']['missing'])
 
+    # r[verify noble_quality.checked_code]
+    def test_inferred_xor_rule_is_outside_the_certificate_profile(self):
+        greedy = self.proposal('greedy', b'x', [5] * 15)
+        inferred = self.proposal('inferred', b'y', [1] * 15,
+                                 rule='xor-cancel-shared')
+        row = self.replay(greedy, inferred)['graphs'][0]
+        self.assertEqual(row['decision'], 'ineligible')
+        self.assertIn('unsupported-certificate-profile',
+                      row['strategies']['inferred']['missing'])
+
     def test_retained_fold_and_wrong_fold(self):
         original = (FIXTURE / 'artifacts/foldable.graph').read_bytes()
         candidate = (FIXTURE / 'artifacts/foldable-rewritten.graph').read_bytes()

@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-noble-producer-gap/v1",
+  "status": "producer-cannot-certify-rule",
+  "checked_at": "2026-11-30",
+  "question": "Can the Noble producer certify the inferred scalar XOR rule?",
+  "answer": "no",
+  "rule": {
+    "source": "validation/rewrite_discovery/ruler_training.json",
+    "source_sha256": "2057da60b0913748f70027dc1abe9018dc397ac34c12a7ead4a25c654e0c33a1",
+    "experiment": "validation/rewrite_discovery/experiment.json",
+    "experiment_sha256": "921939780eb20464e064f64d34c52ff19df1af0f12b9441aff8dbc620e5ef5fb",
+    "engine": "ruler",
+    "revision": "7ed456de94df26fdddc0c15417a987d101dc57b5",
+    "lhs": ["xor", "?a", ["xor", "?b", "?a"]],
+    "rhs": "?b",
+    "lhs_cost": 7,
+    "rhs_cost": 1,
+    "ruler_name": "(xor ?b (xor ?a ?b)) ==> ?a",
+    "z3": "valid",
+    "z3_version": "4.16.0.0",
+    "training_only": true,
+    "holdout_used": false
+  },
+  "requested_export": {
+    "training": {
+      "nested-xor": ["xor", "a", ["xor", "b", "a"]]
+    },
+    "holdout": {
+      "add-context": ["add", ["xor", "a", ["xor", ["mul", "a", "b"], "a"]], "b"],
+      "multiply-context": ["mul", "b", ["xor", "b", ["xor", "a", "b"]]],
+      "no-pattern": ["xor", ["add", "a", "b"], ["mul", "a", "b"]],
+      "fixed-tie": ["add", ["mul", "a", "b"], 0]
+    },
+    "strategies": ["greedy", "inferred"],
+    "budget": {"rounds": 4, "variants": 32, "seconds": 5, "smt_ms": 1000},
+    "target": "x86_64-unknown-linux-gnu",
+    "measurement": {
+      "protocol": "optimization-pilot-kernel-batch-v1",
+      "clock": "CLOCK_MONOTONIC_RAW",
+      "warmups": 3,
+      "samples": 15,
+      "repetitions": 4096
+    },
+    "tools": ["ruler 7ed456d", "z3 4.16.0.0", "alive-tv 913e155", "llvm 21.1.8", "compiler-lab"]
+  },
+  "producer": {
+    "repository": "https://github.com/OnixResearch/noble-lang",
+    "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+    "quality_commit": "49042340b26f8dfcf75dab7772f0109a9137650c",
+    "sources": [
+      {
+        "path": "crates/noble-ngraph/src/ir.rs",
+        "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+        "blob": "147332c4f71c7676898e9a7cb830fc8ea884f43b",
+        "sha256": "d3f03e3991252252a46e48eddda3f9fda00071fac27caa9aeaec20ebfa5029d3",
+        "lines": "279-293",
+        "finding": "The I64 operation set is add, sub, mul, and eq. It has no xor operation."
+      },
+      {
+        "path": "crates/noble-ngraph/src/format/graph.rs",
+        "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+        "blob": "57154e82d64f759b25e8871caaada5d29a9839cf",
+        "sha256": "10151bade82c90baf0280885a51fdf9787816d14e557c5dfff957298a9e19223",
+        "lines": "455-461",
+        "finding": "The graph text parser admits i64.add, i64.sub, i64.mul, i64.eq, and the f32 operations. It has no i64.xor case."
+      },
+      {
+        "path": "crates/noble-ngraph/src/cert.rs",
+        "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+        "blob": "489f022f4d82e2903ec1a4535462a33238b7cd83",
+        "sha256": "a7fbbabb25a84b2349b7a1f9d693d3a78c0f747134f1a5139214a205a103c271",
+        "lines": "76-83",
+        "finding": "The legacy ngraph-cert/0 rule set is fold-add-constants, neutral-add-left, and neutral-mul-right. It has no XOR rule."
+      },
+      {
+        "path": "crates/noble-ngraph/src/cert/algebra.rs",
+        "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+        "blob": "18600b1e4db274ca7155d908eef8262f136ba028",
+        "sha256": "394a897829971265faa332add7f1e659ff702bc9a77ca849ff2707ed49932cf2",
+        "lines": "37-70",
+        "finding": "The ngraph-cert/3 algebraic rule set has 16 rules. It has no XOR rule."
+      },
+      {
+        "path": "crates/noble-ngraph/src/cert/algebra.rs",
+        "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+        "blob": "18600b1e4db274ca7155d908eef8262f136ba028",
+        "sha256": "394a897829971265faa332add7f1e659ff702bc9a77ca849ff2707ed49932cf2",
+        "lines": "146-163",
+        "finding": "The ngraph-cert/3 step has an aux node field and eight wire tokens. It can name a surviving node."
+      },
+      {
+        "path": "crates/noble-ngraph/src/cert/algebra.rs",
+        "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+        "blob": "18600b1e4db274ca7155d908eef8262f136ba028",
+        "sha256": "394a897829971265faa332add7f1e659ff702bc9a77ca849ff2707ed49932cf2",
+        "lines": "496-552",
+        "finding": "The ngraph-cert/3 replay rewires uses of a node to another node. The ShareDuplicate rule already uses the aux node."
+      },
+      {
+        "path": "crates/noble-ngraph/src/cert/algebra.rs",
+        "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+        "blob": "18600b1e4db274ca7155d908eef8262f136ba028",
+        "sha256": "394a897829971265faa332add7f1e659ff702bc9a77ca849ff2707ed49932cf2",
+        "lines": "199-216",
+        "finding": "The total I64 fragment admits add, sub, mul, and eq nodes. It has no XOR node."
+      },
+      {
+        "path": "crates/noble-ngraph/src/llvm.rs",
+        "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+        "blob": "272dbea5c31672a16354284efa250307d2911588",
+        "sha256": "47853fc86eebef0b88021849ed50c112581ab91535521f9886a889dc6199c0e2",
+        "lines": "196-198",
+        "finding": "The lowering maps I64 add, sub, and mul. It has no xor lowering."
+      },
+      {
+        "path": "verification/ngraph/rewrite-quality-v2.txt",
+        "commit": "49042340b26f8dfcf75dab7772f0109a9137650c",
+        "blob": "a36f48fb12e1d8a1b6999d95f744e76538ef82e1",
+        "sha256": "a12868237708aa177636ce63f9ee6dd98edd2ba2e8fd321106d696a239e02ea3",
+        "lines": "9-20",
+        "finding": "The quality corpus names fold-add-constants. Its node specifications are const, add, and mul."
+      }
+    ]
+  },
+  "lab_side": {
+    "graph_nodes": ["input", "const", "add", "sub", "mul"],
+    "source": "src/validation/optimization_pilot/graph.rs",
+    "admitted_rule": "fold-add-constants",
+    "admitted_revision": "ngraph-cert/0",
+    "refusal": "unsupported-certificate-profile",
+    "refusal_source": "validation/noble_quality/run.py",
+    "test": "tests/test_noble_quality.py::test_inferred_xor_rule_is_outside_the_certificate_profile"
+  },
+  "gap": [
+    "ngraph-ir/0 has no bitwise XOR node. The I64 operations are add, sub, mul, and eq.",
+    "The ngraph-cert/3 algebraic rule set has no XOR cancellation rule. The 16 rules stop at share-duplicate.",
+    "The graph text parser has no i64.xor case.",
+    "The LLVM lowering has no xor case.",
+    "The quality corpus declares only fold-add-constants. It has no XOR fixture.",
+    "The lab validator admits only ngraph-cert/0 and fold-add-constants. It cannot consume ngraph-cert/3."
+  ],
+  "smallest_producer_change": {
+    "summary": "Add one I64 XOR node and one ngraph-cert/3 rule. The existing aux field names the surviving node.",
+    "steps": [
+      "Add I64Xor to Op in crates/noble-ngraph/src/ir.rs. Add its name, argument, evaluation, semantic, and LLVM lowering cases. Add it to is_total_i64_graph and remap_op in cert/algebra.rs.",
+      "Add i64.xor to the graph text parser and printer in crates/noble-ngraph/src/format/graph.rs.",
+      "Add cancel-shared-xor to the ngraph-cert/3 Rule set as token 16. The premise is node = xor(a, inner) and inner = xor(aux, a). The result is aux.",
+      "Add the validate_step check for the new rule. Require aux < node and the exact operand order.",
+      "Add the replay action that calls rewire_references(node, aux). The existing prune removes the dead nodes.",
+      "Add the matching theorem to proofs/foundation/NobleFoundation/GraphRewriteAlgebra.lean.",
+      "Regenerate the export from the training split only."
+    ],
+    "smallest_wire_change": "No new token is needed. The ngraph-cert/3 step already has eight tokens and an aux node."
+  },
+  "lab_changes_after_producer": [
+    "Add Node::Xor to src/validation/optimization_pilot/graph.rs and i64.xor to its parser.",
+    "Admit ngraph-cert/3 and cancel-shared-xor in validation/noble_quality/run.py.",
+    "Add a node-preserving replay for cancel-shared-xor to the certificate replay.",
+    "Pin ngraph-cert/3 in the held-out contract."
+  ],
+  "not_claimed": [
+    "No held-out Noble producer export exists.",
+    "No greedy or inferred machine code exists for the Ruler rule.",
+    "No timing comparison exists.",
+    "The local Ruler pair is not a Noble producer result."
+  ],
+  "next_action": "Ask the Noble producer to add i64.xor and the cancel-shared-xor rule to ngraph-cert/3. Regenerate the export with the greedy and inferred rule sets. Then rerun the held-out comparison."
+}
