@@ -262,6 +262,9 @@ def discover(spec, train, pin, directory):
     result["native_input_sha256"] = sha(train_bytes)
     if babble:
         (directory / "harness/data_gen").mkdir(parents=True)
+        # Babble writes its raw extraction to target/rec_expr and panics if
+        # that working-directory path is absent.
+        (directory / "target").mkdir()
         dsr = equation_file()
         (directory / "equations.txt").write_bytes(dsr)
         result["equations_sha256"] = sha(dsr)
