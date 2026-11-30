@@ -6,6 +6,10 @@ use serde_json::{Value, json};
 pub(super) const TARGET: &str = "aarch64-unknown-linux-gnu";
 const HOST_REQUIREMENT: &str = "Linux isolation requires a non-root Linux AArch64 host with unprivileged user namespaces and the Debian 13 ARM64 toolchain";
 
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+#[doc(hidden)]
+pub use supported::{namespace_inodes, pid_exited, system_file};
+
 pub(super) fn prepare(
     session: &mut Session,
     options: &Options,
@@ -110,7 +114,7 @@ mod supported {
         gate: PathBuf,
         bwrap_sha256: String,
         gate_sha256: String,
-        host_namespaces: Vec<u64>,
+        host_namespaces: [u64; 6],
         tools: [Vec<Binding>; 3],
         sdk: Vec<Binding>,
     }
@@ -135,7 +139,7 @@ mod supported {
     }
 
     /// Toolchain and bootstrap dependencies are trusted system packages, not candidate inputs.
-    fn system_file(path: &str, directory: bool) -> Result<PathBuf> {
+    pub fn system_file(path: &str, directory: bool) -> Result<PathBuf> {
         let path = fs::canonicalize(path).with_context(|| format!("Locate Linux prerequisite {path}"))?;
         ensure!(path.starts_with("/usr"), "The Linux prerequisite is outside /usr: {}", path.display());
         for ancestor in path.ancestors() {
@@ -166,7 +170,7 @@ mod supported {
         command
     }
 
-    fn pid_exited(pid: libc::pid_t) -> Result<()> {
+    pub fn pid_exited(pid: libc::pid_t) -> Result<()> {
         ensure!(pid > 1, "Invalid owned process ID");
         let descriptor = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0_u32) };
         if descriptor < 0 {
@@ -182,6 +186,14 @@ mod supported {
         ensure!(unsafe { libc::poll(&mut poll, 1, 1000) } == 1 && poll.revents & libc::POLLIN != 0,
             "Could not verify that the owned PID namespace init exited");
         Ok(())
+    }
+
+    pub fn namespace_inodes() -> Result<[u64; 6]> {
+        let mut inodes = [0; 6];
+        for (inode, name) in inodes.iter_mut().zip(NAMESPACES) {
+            *inode = fs::metadata(format!("/proc/self/ns/{name}"))?.ino();
+        }
+        Ok(inodes)
     }
 
     fn tool_bindings(session: &mut Session, label: &str, program: &str, guest: &str) -> Result<Vec<Binding>> {
@@ -240,9 +252,7 @@ mod supported {
                 .args(["-static", "-O2", "-Wall", "-Wextra", "-Werror", "-o"])
                 .arg(&gate).arg(&source), None)?;
             ensure!(compiled.status == ProcessStatus::Success, "Cannot build the trusted Linux policy gate: {}", compiled.stderr.trim());
-            let host_namespaces = NAMESPACES.iter().map(|name| {
-                Ok(fs::metadata(format!("/proc/self/ns/{name}"))?.ino())
-            }).collect::<Result<Vec<_>>>()?;
+            let host_namespaces = namespace_inodes()?;
             let mut boundary = Self {
                 root, bwrap_sha256: file_digest(&bwrap)?, gate_sha256: file_digest(&gate)?, bwrap, gate, host_namespaces,
                 tools: Default::default(), sdk: Vec::new(),

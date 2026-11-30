@@ -2,7 +2,8 @@
 mod comparison;
 mod inspect;
 mod isolation;
-mod linux;
+#[doc(hidden)]
+pub mod linux;
 mod runner;
 
 use crate::case::Case;
@@ -54,7 +55,7 @@ pub struct Options {
     /// Export directory with a frozen comparison policy.
     #[arg(long, conflicts_with = "replay")]
     pub comparison: Option<PathBuf>,
-    /// Return evaluator feedback without scored inputs.
+    /// Check public inputs only. Share only public-handoff/reply.json, not the evidence directory.
     #[arg(long, requires = "comparison")]
     pub feedback: bool,
     /// OS security boundary. Select linux on a supported Linux AArch64 host.
@@ -371,7 +372,10 @@ fn isolated(
     )
     .map_err(|error| stop("isolation_unavailable", format!("{error:#}")))?;
     let result = session.run(stage, &mut command);
+    // Cleanup must still run when the public deadline canceled execution.
+    let deadline = session.deadline.take();
     let cleanup = isolation::cleanup(session, owned);
+    session.deadline = deadline;
     let output = result.map_err(|error| stop("isolation_unavailable", format!("{error:#}")))?;
     cleanup?;
     Ok(output)
@@ -422,8 +426,18 @@ pub fn run(options: Options) -> Result<bool> {
 }
 
 fn run_single(options: Options, case_bytes: Option<Vec<u8>>) -> Result<bool> {
+    run_single_bound(options, case_bytes, None, None)
+}
+
+fn run_single_bound(
+    options: Options,
+    case_bytes: Option<Vec<u8>>,
+    identity: Option<(&str, &str)>,
+    deadline: Option<Instant>,
+) -> Result<bool> {
     let started = Instant::now();
     let mut session = options.common.session()?;
+    session.deadline = deadline;
     session.write("candidate-options.json", &options)?;
     session.write("acceptance-profile.json", &json!({"schema": 1, "profiles": [PROFILE, BUFFER_PROFILE],
         "attempt_budget": 1, "selection": "first attempt", "reference": "independent case evaluator",
@@ -441,7 +455,7 @@ fn run_single(options: Options, case_bytes: Option<Vec<u8>>) -> Result<bool> {
         "assumptions": "Sequential little-endian AArch64. X0 and X1 contain scalar arguments. Buffered calls also use X2 for input words and X3 for output words. Result in X0. Complete single text section. No relocations.",
         "native_checks": "SP, X19-X29, low 64 bits of D8-D15, FPCR, and Darwin X18",
         "security": "Execution needs an explicit operating-system security boundary. Process limits alone cannot authorize execution."});
-    let work = evaluate(&mut session, &options, case_bytes, &mut report);
+    let work = evaluate(&mut session, &options, case_bytes, &mut report, identity);
     if let Err(error) = work {
         report["outcome"] = json!(
             error
@@ -478,6 +492,7 @@ fn evaluate(
     options: &Options,
     case_bytes: Option<Vec<u8>>,
     report: &mut Value,
+    identity: Option<(&str, &str)>,
 ) -> Result<()> {
     let (case_path, assembly_path) = if let Some(root) = &options.replay {
         (root.join("case.json"), root.join("candidate.s"))
@@ -491,6 +506,9 @@ fn evaluate(
         )
     };
     let assembly = read_limited(&assembly_path, 1024 * 1024)?;
+    if let Some((source, _)) = identity {
+        ensure!(digest(&assembly) == source, stop("replay_identity_mismatch", "The source digest differs"));
+    }
     fs::write(session.root.join("candidate.s"), &assembly)?;
     let case_bytes = match case_bytes {
         Some(bytes) => bytes,
@@ -676,6 +694,9 @@ fn evaluate(
         "The final code size is invalid"
     );
     fs::write(session.root.join("final.bin"), &bytes)?;
+    if let Some((_, artifact)) = identity {
+        ensure!(digest(&bytes) == artifact, stop("replay_identity_mismatch", "The artifact digest differs"));
+    }
     let mut retained = retained;
     retained["bytes_sha256"] = json!(digest(&bytes));
     if linux.is_some() {

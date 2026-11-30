@@ -334,6 +334,7 @@ impl CommonOptions {
             root,
             budget,
             timeout: Duration::from_millis(self.timeout_ms),
+            deadline: None,
             limits,
             sequence: 0,
             lifecycle_checker: None,
@@ -351,6 +352,7 @@ pub struct Session {
     pub root: PathBuf,
     pub budget: StorageBudget,
     pub timeout: Duration,
+    pub(crate) deadline: Option<std::time::Instant>,
     limits: StorageLimits,
     sequence: u64,
     lifecycle_checker: Option<lifecycle::RuntimeIdentity>,
@@ -433,16 +435,23 @@ impl Session {
         archive: &Path,
         stdout: Option<&Path>,
     ) -> Result<ProcessOutput> {
+        let timeout = if let Some(deadline) = self.deadline {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            ensure!(!remaining.is_zero(), "The session deadline expired");
+            self.timeout.min(remaining)
+        } else {
+            self.timeout
+        };
         let (result, trace) = if self.lifecycle_checker.is_some() {
             let (result, trace) =
-                run_command_traced(command, self.timeout, stdout, Some(&self.budget));
+                run_command_traced(command, timeout, stdout, Some(&self.budget));
             (result, Some(trace))
         } else {
             let result = match stdout {
                 Some(path) => {
-                    run_command_to_file_with_budget(command, self.timeout, path, &self.budget)
+                    run_command_to_file_with_budget(command, timeout, path, &self.budget)
                 }
-                None => run_command_with_budget(command, self.timeout, &self.budget),
+                None => run_command_with_budget(command, timeout, &self.budget),
             };
             (result, None)
         };
@@ -1239,6 +1248,7 @@ mod tests {
             root: root.to_owned(),
             budget: StorageBudget::new(root, limits).unwrap(),
             timeout: Duration::from_secs(1),
+            deadline: None,
             limits,
             sequence: 0,
             lifecycle_checker: None,
