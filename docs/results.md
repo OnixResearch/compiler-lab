@@ -17,6 +17,7 @@ Keep the complete output directory when a result needs reproduction.
 - [Exit codes](#exit-codes).
 - [Triage a failure](#triage-a-failure).
 - [Validation and proof reports](#validation-and-proof-reports).
+- [Current delivery gates](#current-delivery-gates).
 - [Native feedback and score reports](#native-feedback-and-score-reports).
 - [Unavailable external targets](#unavailable-external-targets).
 - [Unavailable model evaluations](#unavailable-model-evaluations).
@@ -24,9 +25,15 @@ Keep the complete output directory when a result needs reproduction.
 
 ## Campaign reports
 
-`run` writes `campaign.json` after each completed case.
-A report can describe partial progress if the command stops before completion.
-Compare requested and completed counts before you treat the campaign as complete.
+`run` appends one case report per line to `campaign-cases.jsonl`.
+It flushes the case record before it replaces `campaign-progress.json` with a rename.
+This checkpoint has schema 1, status `partial`, and the requested, completed, passed, failed, and unverified case counts.
+Read only the first `completed_cases` lines. Ignore later bytes and temporary files.
+
+At completion, `run` copies the committed records in order into a temporary report and renames it to `campaign.json`.
+A checkpoint does not establish a pass, even if all requested cases passed.
+Older versions also wrote partial reports to `campaign.json`. Compare the requested and completed counts when you read those reports.
+A rename prevents a partial read. It does not guarantee recovery after a power loss.
 
 | Field | Interpretation |
 | --- | --- |
@@ -43,10 +50,19 @@ Compare requested and completed counts before you treat the campaign as complete
 | `failure_subgroups` | Bundle names grouped under a 16-character digest of the versioned failure signature |
 | `failure_signatures` | Each digest and its inspectable backend, phase, outcome, process status, normalized diagnostic, and value witness |
 | `results` | Ordered per-case reports |
-| `detail` | Campaign summary with its requested-case count, or the first outcome that is not `pass` |
+| `detail` | Summary of the requested cases and the campaign outcome |
 
 The campaign advances the seed for each case with unsigned wrap semantics.
-A passing case needs a nonempty observation list in which every observation has outcome `pass`.
+Each completed case increments one counter. A failure takes precedence over `unavailable` and `unverified`, regardless of backend order.
+The case outcome names the first failure, and the detail identifies its backend. All observations stay in their original order.
+
+With no failure, a case with an unresolved observation counts as unverified and retains the first unresolved outcome.
+A pass needs at least one value vector and a `pass` outcome for every observation.
+Checked CLIF observations also need successful IR verification, allocation checks, and compilation.
+Without a failure or enough evidence for a pass, the case outcome is `unverified`.
+
+The campaign also gives failures precedence across cases. It reports `pass` only after all requested cases pass.
+A failed case count does not establish a compiler defect.
 Failure groups are diagnostic categories, not unique-bug counts.
 Subgroups and signatures are diagnostic clusters, not confirmed unique bugs.
 
@@ -454,6 +470,42 @@ Proof admission needs the exact checker gates, artifact identities, assumptions,
 A zero process exit, cached success marker, fingerprint, or matching output cannot replace those gates.
 `unknown`, `unsupported`, `unavailable`, incomplete evidence, and resource stops do not establish a proof.
 See [compiler validation](validation.md), [formal verification](formal-verification.md), and [proof workflows](proof-workflows.md).
+
+## Current delivery gates
+
+The local `main` branch holds the current delivery.
+HEAD is `0e986af2 Close the dependency and campaign journal checks`.
+The branch is 60 commits ahead of `origin/main`.
+Seventeen Cairns have an open task.
+The open task count is 25.
+
+All other Cairns have a closed task list and a merged implementation.
+The open tasks need an external host, a private input, or a paired release measurement.
+
+The local controls pass:
+- 18 explicit SIMD tests.
+- 6 operation-mask CLI tests and 5 core tests.
+- 8 Linux target tests.
+- 6 packet example tests and 6 contract tests.
+- 12 dependency controls and 4 downstream tests.
+- 8 bisect tests.
+- 7 inventory tests.
+
+The default and core binaries both build.
+The core binary passes six lanes and cross-profile replay.
+The core binary reduces a masked C failure and keeps its mask.
+
+The delivery handoff in `.cairn/handoff.md` records each open Cairn, its local evidence, and its unmet gate.
+
+External inputs remain absent:
+- a hosted runner.
+- an eligible Linux AArch64 host.
+- private model artifacts and a qualified supervisor.
+- an LLDB entitlement.
+- the QEMU user programs and guest closures.
+- the OSS-Fuzz image, the Noble held-out export, the Octet facts, and the OCI registry.
+
+The pinned Lattice and scalar producer attempts continue.
 
 ## Unavailable external targets
 

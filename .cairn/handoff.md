@@ -1,0 +1,126 @@
+# Delivery handoff
+
+Snapshot: 2026-11-30 15:45 EST.
+HEAD: `0e986af2 Close the dependency and campaign journal checks`.
+The local `main` branch is 60 commits ahead of `origin/main`.
+All source and Cairn changes from this session are in HEAD.
+The worktree holds this record and `docs/results.md`.
+No source change is uncommitted.
+
+## Summary
+
+- Seventeen Cairns have an open task.
+- The open task count is 25.
+- All other Cairns have a closed task list and a merged implementation.
+- The open tasks need an external host, a private input, or a paired release measurement.
+
+The parent merged a Cairn when its change directory and implementation are in HEAD.
+The parent merged every open Cairn below.
+The task file is the retained record for each Cairn.
+
+## Open Cairns
+
+| Cairn | Open | Local evidence | Unmet gate |
+| --- | ---: | --- | --- |
+| [isolate-linux-native-candidates](changes/isolate-linux-native-candidates/tasks.md) | 2 | Darwin refusal and six refusal rows pass. | Eligible Linux AArch64 host. |
+| [isolate-linux-campaign-workers](changes/isolate-linux-campaign-workers/tasks.md) | 2 | Three worker tests pass. | Native and JIT worker controls on Linux. |
+| [admit-linux-model-targets](changes/admit-linux-model-targets/tasks.md) | 1 | Eight Linux target tests pass. | Live AAPCS64 and SysV AMD64 calls on Linux. |
+| [publish-verified-cli-deliveries](changes/publish-verified-cli-deliveries/tasks.md) | 3 | Local delivery and OCI pin checks pass. | Hosted archives, image, and registry. |
+| [separate-core-and-validation-profiles](changes/separate-core-and-validation-profiles/tasks.md) | 2 | Core lanes, cross-replay, reduce, and refusal pass. | Paired release measurements. |
+| [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. | Package job on both hosted runners. |
+| [execute-target-cases-with-qemu](changes/execute-target-cases-with-qemu/tasks.md) | 3 | Six local target checks pass. | Three pinned QEMU user programs and guests. |
+| [exercise-case-semantics-with-libfuzzer](changes/exercise-case-semantics-with-libfuzzer/tasks.md) | 1 | One bounded local run retains its witness. | OSS-Fuzz image and service enrollment. |
+| [benchmark-held-out-model-candidates](changes/benchmark-held-out-model-candidates/tasks.md) | 2 | Twenty-seven lock, admission, timing, and replay controls pass. | Supervisor, sealed bundle, and private artifacts. |
+| [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit and product controls pass. | Pinned x86-64 Linux tools and a candidate. |
+| [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations and replay identities match. | LLDB entitlement or a capable host. |
+| [check-protocol-branches-through-lattice](changes/check-protocol-branches-through-lattice/tasks.md) | 2 | Eleven projection controls pass. | Linked Lattice driver and both traces. |
+| [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
+| [evaluate-inferred-rewrites-on-held-out-cases](changes/evaluate-inferred-rewrites-on-held-out-cases/tasks.md) | 1 | Five controls pass and Alive2 checks two wins. | Pinned Ruler adapter and grammar. |
+| [measure-reusable-scalar-abstractions](changes/measure-reusable-scalar-abstractions/tasks.md) | 1 | Seven controls pass. No-library holdout is 241 bytes. | Pinned Stitch and Babble producers. |
+| [qualify-octet-compiler-facts-across-rustc-revisions](changes/qualify-octet-compiler-facts-across-rustc-revisions/tasks.md) | 1 | Eleven controls pass. | Octet collector, rustc-dev, and both revisions. |
+| [replay-inference-lab-learned-compiler-baselines](changes/replay-inference-lab-learned-compiler-baselines/tasks.md) | 1 | Eleven synthetic controls pass. | Private checkout and exact model artifacts. |
+
+## Merged work
+
+The session closed the unsafe audit and the leaked package selector.
+It merged the dependency policy and the downstream Action.
+It merged the campaign journal, the packet exporter, and the mask integration.
+It merged the public witness reply, the core profile, and explicit SIMD.
+It also merged the finished research and validation records.
+
+The full list is:
+
+```sh
+git log --format='%h %s' origin/main..HEAD
+```
+
+Recent commits:
+
+```text
+0e986af2 Close the dependency and campaign journal checks
+94405c65 Check explicit i32x4 cases on CLIF, Wasm, and native code
+a1b09850 Add dependency, delivery, and campaign policy gates
+f67c92ff Add Linux target profiles and refusal evidence
+28959f60 Expose the core profile and its command inventory
+eae7a32b Run campaign workers inside the Linux boundary
+d412164e Close the public witness reply checks
+5241c382 Wire operation masks through campaigns and replay
+d3b5ea98 Verify standalone upstream packets before sharing
+f5f81004 Keep exact bisect bounds and missing-tool evidence
+d97491fd Close the unsafe boundary inventory
+```
+
+## Local verification
+
+| Suite | Result |
+| --- | --- |
+| Explicit SIMD, release driver, native Clang | 18 passed |
+| Operation mask CLI | 6 passed |
+| Operation mask core | 5 passed |
+| Operation mask configuration | 2 passed |
+| Guided mask refusal | 1 passed |
+| Public witness library controls | 6 passed |
+| Public witness native fixture | 1 passed |
+| Linux target controls | 8 passed, 1 ignored |
+| Bisect controls | 8 passed |
+| Dependency controls | 12 passed |
+| Downstream Action controls | 4 passed |
+| Packet example tests | 6 passed |
+| Packet contract tests | 6 passed |
+| Validation inventory | 7 passed |
+| CI policy | 10 workflows and 3 actions |
+| Delivery controls | 4 passed, 1 skipped |
+
+The default and core binaries both build.
+The core binary passes CLIF, Rust, C, C++, Zig, and Wasm campaigns.
+Each profile replays a bundle from the other profile.
+The core binary reduces a default-generated masked C failure and keeps the `xor` mask.
+A masked C campaign, its reduction, and its replay all keep the same mask.
+A disabled command exits 2 and names its feature.
+
+## External inputs
+
+A hosted runner is not available here.
+A Linux AArch64 isolation host is not available here.
+A qualified model supervisor and the private artifacts are not available here.
+An LLDB entitlement is not available here.
+
+The three QEMU user programs and guest closures are absent.
+The OSS-Fuzz image, the Noble held-out export, and the Octet facts are absent.
+The OCI registry is absent.
+The pinned Lattice and scalar producer attempts continue.
+
+## Reproduce the local checks
+
+Use the project Cargo home and the existing target directory:
+
+```sh
+export CARGO_HOME="$PWD/.devenv/state/cargo"
+export CARGO_TARGET_DIR="$PWD/target"
+cargo test --locked --lib
+cargo test --locked --bin compiler-lab
+python3 -m unittest discover -s tests -p 'test_*.py'
+python3 nix/check-docs.py
+```
+
+The focused commands for each open Cairn are in its task file.
