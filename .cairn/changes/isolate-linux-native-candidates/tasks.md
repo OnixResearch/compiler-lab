@@ -31,12 +31,16 @@ sh src/native_candidate/check-linux.sh target/debug/compiler-lab --refusals
 sh src/native_candidate/check-linux.sh target/debug/compiler-lab
 ```
 
-No eligible host ran these commands.
+No eligible bare-metal host ran these commands.
 Native assembly, execution, replay, and timing evidence remain absent.
 
-A Debian 13 arm64 Apple container guest did not supply the boundary.
-The guest kernel is Linux 6.18.5.
-Bubblewrap 0.12.0 rejects `--umask 077`.
-The guest kernel refuses a `/proc` mount in an unprivileged user namespace.
-[attempt.md](../../../src/native_candidate/attempt.md) records the image identity, package versions, commands, and exact errors.
+A Debian 13 arm64 Apple container guest ran the host control, the refusal matrix, and the full control.
+The host control passed.
+The refusal matrix passed with `missing-namespace` observed.
+The full control stopped at the policy probe.
+Bubblewrap cannot mount `/proc` in an unprivileged user namespace.
+The guest kernel returns `Operation not permitted`.
+An earlier source revision also failed with `bwrap: Unknown option --umask`.
+The guest is not a bare-metal Linux host, so this result is not native evidence.
+[attempt.md](../../../src/native_candidate/attempt.md) records the image identity, package versions, commands, results, and exact errors.
 The guest receipt stays excluded evidence.

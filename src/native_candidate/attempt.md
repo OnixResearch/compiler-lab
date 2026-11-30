@@ -1,8 +1,8 @@
-# Linux isolation attempt in an Apple container guest
+# Linux isolation in an Apple container guest
 
 ## Boundary
 
-This attempt used the Apple container runtime on macOS. The runtime ran a Debian 13 arm64 guest virtual machine. The guest is not a bare-metal Linux host. A guest result is not native host evidence.
+This try used the Apple container runtime on macOS. The runtime ran a Debian 13 arm64 guest virtual machine. The guest is not a bare-metal Linux host. A guest result is not native host evidence.
 
 The guest kernel is Linux 6.18.5 aarch64. The runtime is Apple container 1.6.1.
 
@@ -33,15 +33,28 @@ The guest ran this package set:
 
 The guest started as root. I created user `lab` with uid 1000 and gid 1000. The private work directory `/home/lab/work` has mode 0700 and owner `lab`.
 
-The repository mounted at the same path: `/Users/brittonr/git/compiler-lab`.
+The repository mounted at the same path: `/Users/brittonr/git/compiler-lab`. The host evidence directory mounted at `/evidence`.
 
 The container command is:
 
 ```sh
 container run -d --name linux-isolation --arch arm64 --dns 1.1.1.1 -c 4 -m 2G \
   -v /Users/brittonr/git/compiler-lab:/Users/brittonr/git/compiler-lab \
-  -v /tmp/qemu-work:/tmp/qemu-work docker.io/library/debian:13 sleep infinity
+  -v /tmp/qemu-work:/tmp/qemu-work \
+  -v /tmp/linux-isolation-evidence:/evidence \
+  docker.io/library/debian:13 sleep infinity
 ```
+
+## Shared binary
+
+QemuLinuxAdapter built one Linux arm64 ELF from source at repository HEAD `85041e17`. I reused this binary and did not build a second copy.
+
+- Path: `/tmp/qemu-work/linux-lab/compiler-lab`
+- SHA-256: `18e3301894dc37552a6f2b673746d5500ca5e381678293ed0491f1b2c425a2cb`
+- Version: `compiler-lab 0.1.1`
+- Format: ELF 64-bit LSB pie executable, ARM aarch64, dynamically linked
+
+The adapter receipts stay in `validation/target_runners/linux/receipts/`.
 
 ## Namespace support
 
@@ -53,32 +66,17 @@ su - lab -c 'unshare -Ur true'
 
 `/proc/self/ns/user` exists. The `user.max_user_namespaces` value is 8508. The kernel has no `kernel.unprivileged_userns_clone` entry.
 
-## Bubblewrap failures
+## Bubblewrap failure
 
-This command failed:
-
-```sh
-su - lab -c 'bwrap --unshare-user --unshare-pid --unshare-net --unshare-ipc \
-  --unshare-uts --disable-userns --as-pid-1 --die-with-parent --cap-drop ALL \
-  --cap-add CAP_SYS_CHROOT --clearenv --chdir / --umask 077 --proc /proc \
-  --remount-ro /proc --ro-bind / / -- /bin/true'
-```
-
-Exact error:
-
-```text
-bwrap: Unknown option --umask
-```
-
-The `bwrap --help` output for version 0.12.0 does not list `--umask`. The runner in `src/native_candidate/linux.rs` passes `--umask 077` to Bubblewrap.
-
-The same command without `--umask 077` failed with another error:
+The policy probe creates the user, mount, PID, network, IPC, and UTS namespaces. It then fails to mount a new `/proc`:
 
 ```text
 bwrap: Can't mount proc on /proc: Operation not permitted
 ```
 
-A direct control confirms the mount refusal:
+The policy record `linux-stages/linux-policy-probe-namespace.json` names the child PID 4207 and the five namespaces. The stage policy record has status `unavailable`.
+
+A direct control confirms the kernel refusal:
 
 ```sh
 su - lab -c 'unshare -Ur -m --propagation private sh -c "mount -t proc proc /proc"'
@@ -90,39 +88,96 @@ Exact error:
 mount: /proc: permission denied.
 ```
 
-## Refusal matrix
+An earlier source revision passed `--umask 077` to Bubblewrap. Bubblewrap 0.12.0 returned `bwrap: Unknown option --umask`. The current HEAD `85041e17` does not pass this option. The child sets its own umask.
 
-The shape checks in `check-linux.sh` passed inside the guest as user `lab`:
+## Controls
 
-```text
-MATRIX_SHAPE_OK
-GUEST_EXCLUDED_OK
-TEACHER_EXCLUDED_OK
+All three controls ran in the guest. The evidence directory stays on the host at `/tmp/linux-isolation-evidence`.
+
+### Host control
+
+Command:
+
+```sh
+cd /Users/brittonr/git/compiler-lab
+TMPDIR=/evidence sh src/native_candidate/check-linux.sh \
+  /tmp/qemu-work/linux-lab/compiler-lab --host-control
 ```
 
-The shape check confirms six unique rows. Each row has `native_evidence` false. The prerequisite file excludes `Apple-container guest receipts` and `teacher runs`.
+Result: exit 0. The guest root user is ineligible. The control refused before a tool launch.
 
-The control script did not run the refusal rows, the host control, or the full control. The script needs the `compiler-lab` Linux binary, and this attempt did not build it.
+Detail: `Linux isolation requires a non-root Linux AArch64 host with unprivileged user namespaces and the Debian 13 ARM64 toolchain.`
 
-QemuLinuxAdapter reported that the shared Linux build stopped at cranelift-codegen under a 1 GiB memory limit. It recorded the build result in `validation/target_runners/attempt-linux-adapter.md`. No Linux `compiler-lab` ELF exists, so I did not wait for a shared binary.
+Evidence: `/tmp/linux-isolation-evidence/compiler-lab-native.NsJ7Vrsd`.
+
+### Refusal matrix
+
+Command:
+
+```sh
+su - lab
+cd /Users/brittonr/git/compiler-lab
+TMPDIR=/evidence sh src/native_candidate/check-linux.sh \
+  /tmp/qemu-work/linux-lab/compiler-lab --refusals
+```
+
+Result: exit 0. The matrix records six rows.
+
+| Row | Status | Detail |
+| --- | --- | --- |
+| guest-receipt | not_observed | The target matrix excludes Apple-container guest receipts |
+| missing-bubblewrap | not_observed | The host supplies `/usr/bin/bwrap` |
+| missing-target-tool | not_observed | The host supplies all selected target tools |
+| missing-namespace | observed | `bwrap: Can't mount proc on /proc: Operation not permitted.` |
+| denied-private-read | not_observed | The boundary prerequisite is absent |
+| malformed-candidate-bytes | not_observed | The boundary prerequisite is absent |
+
+The `missing-namespace` row is the observed row. No row claims native evidence.
+
+Evidence: `/tmp/linux-isolation-evidence/compiler-lab-native.hqeD6lEJ`.
+
+### Full control
+
+Command:
+
+```sh
+su - lab
+cd /Users/brittonr/git/compiler-lab
+TMPDIR=/evidence sh src/native_candidate/check-linux.sh \
+  /tmp/qemu-work/linux-lab/compiler-lab
+```
+
+Result: exit 1. The first case `correct` failed at the policy probe.
+
+Report values:
+
+- `outcome`: `isolation_unavailable`
+- `passed`: false
+- `linux_isolation.status`: `unavailable`
+- `timings_ms.assembly`: 0
+- `timings_ms.execution`: 0
+- `detail`: `Linux boundary checks failed for linux-policy-probe: The command exited with code 1: bwrap: Can't mount proc on /proc: Operation not permitted.`
+
+The run wrote no `candidate.o` and no `final.bin`. The probe policy record has `policy_sha256` `072068c20fba63c3bd7151b8dfe511e62adb7052ba8557fb6f8f2d77a0013b36`.
+
+Evidence: `/tmp/linux-isolation-evidence/compiler-lab-native.Jd4owCTp`.
+
+## Script fix
+
+`check-linux.sh` matched the detail `Operation not permitted` as a namespace cause in one branch. The same branch asserted that the detail contains `namespace`. The assertion failed.
+
+I changed `assert_unavailable_before_candidate` to accept an optional alternate marker. The namespace branch now passes `Operation not permitted`. The assertion matches the case classification.
 
 ## Consequence
 
-The Linux candidate boundary cannot start in this guest. The first unmet gate is the Bubblewrap launch. Bubblewrap rejects the `--umask` option. The guest kernel also refuses the `/proc` mount in an unprivileged user namespace.
+The Linux candidate boundary cannot start in this guest. The first unmet gate is the Bubblewrap policy probe. The guest kernel refuses the `/proc` mount in an unprivileged user namespace.
 
-The runner started no stage. It wrote no policy digest, no assembly record, no object, no execution record, and no replay record. No native policy or execution evidence exists.
+The runner started no candidate stage. It wrote no assembly record, no object, no execution record, and no replay record. No native policy or execution evidence exists.
 
 The Apple container guest stays excluded evidence. The `excluded_evidence` list in `src/dataset/linux-target-prerequisites.json` names `Apple-container guest receipts`. A guest receipt cannot replace a matching Linux host.
 
 ## Retained state
 
-I removed the failed container `linux-isolation` after this record. The image `docker.io/library/debian:13` stays for a later attempt.
+I removed the container `linux-isolation` after the runs. The image `docker.io/library/debian:13` stays for a later try.
 
-The controls wrote only to the guest temporary directory, so the repository mount did not change. This file holds the record. The Cairn evidence sections reference it.
-
-## Runner follow-up
-
-After this attempt, `src/native_candidate/linux.rs` no longer passes `--umask`.
-The child sets its own umask before exec.
-The guest kernel `/proc` denial remains.
-A native Linux host must rerun the control.
+The evidence directories stay under `/tmp/linux-isolation-evidence`. The repository mount did not change. This file holds the record. The Cairn evidence sections reference it.

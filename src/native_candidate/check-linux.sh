@@ -68,11 +68,13 @@ assert_unavailable_before_candidate() {
     out=$1
     outcome=$2
     marker=$3
-    jq -e --arg outcome "$outcome" --arg marker "$marker" '
+    alternate=${4:-}
+    jq -e --arg outcome "$outcome" --arg marker "$marker" --arg alternate "$alternate" '
         .outcome == $outcome and .passed == false and
         .linux_isolation.status == "unavailable" and
         .timings_ms.assembly == 0 and .timings_ms.execution == 0 and
-        ((.detail // "") | contains($marker))
+        (((.detail // "") | contains($marker)) or
+         (($alternate | length) > 0 and ((.detail // "") | contains($alternate))))
     ' "$out/report.json" >/dev/null
     test ! -e "$out/isolation-assembly.json"
     test ! -e "$out/isolation-execution.json"
@@ -175,7 +177,8 @@ refusal_rows() {
         case $detail in
             *namespace*|*Namespace*|*"Operation not permitted"*)
                 record missing-namespace observed isolation_unavailable "$detail"
-                assert_unavailable_before_candidate "$out" isolation_unavailable "namespace"
+                assert_unavailable_before_candidate "$out" isolation_unavailable "namespace" \
+                    "Operation not permitted"
                 boundary_ready=0
                 ;;
             *)
