@@ -1,0 +1,223 @@
+{
+  "schema": "compiler-lab.profile-measurement-report/v1",
+  "generated_utc": "2026-11-30T21:21:19Z",
+  "contract": "validation/profile_measurements/contract.json",
+  "change": "separate-core-and-validation-profiles",
+  "requirement": "r[profiles.baseline]",
+  "host": {
+    "hostname": "cproof-brittonr",
+    "os": "macOS 26.5.2 (25F84)",
+    "kernel": "Darwin 25.5.0",
+    "arch": "arm64",
+    "model": "Apple M4",
+    "logical_cpus": 10,
+    "memory_bytes": 25769803776
+  },
+  "toolchain": {
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "cargo": "cargo 1.99.0 (5f94df478 2026-08-27)",
+    "llvm": "23.1.1",
+    "target": "aarch64-apple-darwin"
+  },
+  "cache_state": {
+    "cargo_home": "/Users/brittonr/git/compiler-lab/.devenv/state/cargo",
+    "offline": true,
+    "locked": true,
+    "incremental": false,
+    "cold_target_per_sample": true,
+    "lockfile_sha256": "ccfb78423b5e5e95d56217f4753fe886b9918a17283f36855aed65196777ca6d"
+  },
+  "pre_split_build": {
+    "short": "eae7a32b",
+    "commit": "eae7a32bbf83551562d7d48ce34f3fd500f3639a",
+    "command": "cargo build --release --locked --offline --bin compiler-lab",
+    "cwd": "/tmp/profile-baseline",
+    "result": "compile_failure",
+    "exit_code": 101,
+    "elapsed_seconds": 221.092,
+    "target_bytes_before_removal": 1195484451,
+    "executable_bytes": 0,
+    "compiled_packages_before_failure": 256,
+    "started_utc": "2026-11-30T21:01:41Z",
+    "ended_utc": "2026-11-30T21:05:23Z",
+    "load1_start": 3.04,
+    "load1_end": 5.51,
+    "disk_free_bytes_start": 9141907456,
+    "disk_free_bytes_end": 7889707008,
+    "first_error": "error[E0432]: unresolved import `serde_json::value::RawValue`",
+    "error_count": 6,
+    "missing_symbols": [
+      {
+        "code": "E0432",
+        "symbol": "serde_json::value::RawValue",
+        "site": "src/lab/campaign_store.rs:9:5",
+        "cause": "The manifest gives no serde_json raw_value feature."
+      },
+      {
+        "code": "E0425",
+        "symbol": "serde_json::value::RawValue",
+        "site": "src/research_rpc/protocol.rs:37:40",
+        "cause": "The manifest gives no serde_json raw_value feature."
+      },
+      {
+        "code": "E0425",
+        "symbol": "compiler_lab::validation::disabled_checks_help",
+        "site": "src/main.rs:55:56",
+        "cause": "The split commit adds this function."
+      },
+      {
+        "code": "E0425",
+        "symbol": "compiler_lab::validation::DISABLED_CHECKS",
+        "site": "src/main.rs:1120:35",
+        "cause": "The split commit adds this constant."
+      },
+      {
+        "code": "E0425",
+        "symbol": "compiler_lab::validation::DISABLED_CHECKS",
+        "site": "src/main.rs:1124:67",
+        "cause": "The split commit adds this constant."
+      },
+      {
+        "code": "E0599",
+        "symbol": "Toolchain::resolve_with",
+        "site": "src/benchmark.rs:997:41",
+        "cause": "The split commit adds this method."
+      }
+    ],
+    "log": "validation/profile_measurements/logs/eae7a32b-default.log",
+    "log_sha256": "65ba2656a99fdb76d82ad938e05260405f0eea5e6772e27eab8f5d5e3a68e579"
+  },
+  "scout_probe": {
+    "note": "One earlier commit received one build attempt before the stop. The parent stopped the search for a different baseline.",
+    "short": "6ff35874",
+    "commit": "6ff358745bc7cdab94d83f730f4af8a231ead080",
+    "result": "compile_failure",
+    "exit_code": 101,
+    "elapsed_seconds": 132.794,
+    "compiled_packages_before_failure": 256,
+    "first_error": "error[E0308]: mismatched types at src/validation/build_system/corpus.rs:43:23",
+    "log": "validation/profile_measurements/logs/6ff35874-default.log",
+    "log_sha256": "66941829745460c1d7e57b17d312129d4511aaf9f6dd40a0a6b18904d9de4ba3"
+  },
+  "samples": [
+    {
+      "id": "split-default-s1",
+      "commit": "28959f60d5b53fb523f692bf272488c9528a768f",
+      "profile": "default",
+      "command": "cargo build --release --locked --offline --bin compiler-lab",
+      "cwd": "/tmp/profile-split",
+      "result": "success",
+      "exit_code": 0,
+      "started_utc": "2026-11-30T21:12:33Z",
+      "ended_utc": "2026-11-30T21:15:58Z",
+      "elapsed_seconds": 204.599,
+      "target_bytes": 1322921891,
+      "executable_bytes": 62210064,
+      "executable_sha256": "aa65f081084fbf6c05caa099e491211d138e141c2afb82912e2409286b3581fc",
+      "resolved_packages": 256,
+      "compiled_packages": 256,
+      "load1_start": 3.59,
+      "load1_end": 5.02,
+      "disk_free_bytes_start": 9006845952,
+      "disk_free_bytes_end": 7761080320,
+      "log": "validation/profile_measurements/logs/split-default-s1.log",
+      "log_sha256": "5fdfc615ac7a017454a3a32af126501f41a3591a6f7672311e264e49115772e4",
+      "tree": "validation/profile_measurements/trees/split-default.txt",
+      "tree_sha256": "a8a687220c7e83f316a74d706e30ecfc7bf8b342668d9545928aa59e2a9a2df8"
+    },
+    {
+      "id": "split-core-s1",
+      "commit": "28959f60d5b53fb523f692bf272488c9528a768f",
+      "profile": "core",
+      "command": "cargo build --release --locked --offline --bin compiler-lab --no-default-features",
+      "cwd": "/tmp/profile-split",
+      "result": "success",
+      "exit_code": 0,
+      "started_utc": "2026-11-30T21:16:27Z",
+      "ended_utc": "2026-11-30T21:18:53Z",
+      "elapsed_seconds": 146.225,
+      "target_bytes": 928910578,
+      "executable_bytes": 45961808,
+      "executable_sha256": "3fb78bb766ba65c17f3785baaef76789d45eac8ad4ae921354a5909070463f11",
+      "resolved_packages": 147,
+      "compiled_packages": 147,
+      "load1_start": 3.81,
+      "load1_end": 4.07,
+      "disk_free_bytes_start": 8995827712,
+      "disk_free_bytes_end": 8131166208,
+      "log": "validation/profile_measurements/logs/split-core-s1.log",
+      "log_sha256": "556978afdcf1e82e52da7f70317ee03633aed5b0027df3abe66c0abd8d85ba4c",
+      "tree": "validation/profile_measurements/trees/split-core.txt",
+      "tree_sha256": "0f202c8cebe3dddc2d957f27a62221bf33af91ce5065f91130e90a01808efba0"
+    }
+  ],
+  "profile_pair": {
+    "default_sample": "split-default-s1",
+    "core_sample": "split-core-s1",
+    "state_compatible": true,
+    "compatibility": {
+      "host": true,
+      "rustc": true,
+      "target": true,
+      "lockfile": true,
+      "cold_target": true,
+      "offline": true
+    },
+    "delta": {
+      "elapsed_seconds": -58.374,
+      "elapsed_percent": -28.53,
+      "target_bytes": -394011313,
+      "target_percent": -29.78,
+      "executable_bytes": -16248256,
+      "executable_percent": -26.12,
+      "resolved_packages": -109,
+      "resolved_packages_percent": -42.58
+    }
+  },
+  "baseline_graph": {
+    "eae7a32b_default_packages": 256,
+    "split_default_packages": 256,
+    "sets_equal": true,
+    "tree_note": "The two trees differ only in the worktree path on the root line.",
+    "eae7a32b_tree": "validation/profile_measurements/trees/eae7a32b-default.txt",
+    "eae7a32b_tree_sha256": "49981c2e248b569ec3e9151d4906d81d5552a4f9ef18b65d9ef746394e618549"
+  },
+  "package_sets": {
+    "core_removed_count": 109,
+    "core_added_count": 0,
+    "removed_list": "validation/profile_measurements/trees/removed-packages.txt",
+    "removed_list_sha256": "21e0db8cb73b33340a1131545d66b3eb179865d7730a5a7b2b8765652e24cc06"
+  },
+  "samples_per_profile": {
+    "default": 1,
+    "core": 1
+  },
+  "three_sample_claim": false,
+  "median_reported": false,
+  "sample_limit": {
+    "requested_per_profile": 3,
+    "reason": "The named baseline commit does not compile. The parent stopped further builds.",
+    "disk_floor_bytes": 1073741824,
+    "minimum_free_bytes_during_samples": 7761080320,
+    "disk_floor_breached": false,
+    "disk_limit_stopped_a_build": false
+  },
+  "first_unmet_gate": "r[profiles.baseline]: commit eae7a32b does not compile. The first error is E0432 at src/lab/campaign_store.rs:9:5. No baseline release receipt exists.",
+  "changed_files": [
+    "validation/profile_measurements/contract.json",
+    "validation/profile_measurements/report.json",
+    "validation/profile_measurements/logs/eae7a32b-default.log",
+    "validation/profile_measurements/logs/6ff35874-default.log",
+    "validation/profile_measurements/logs/split-default-s1.log",
+    "validation/profile_measurements/logs/split-core-s1.log",
+    "validation/profile_measurements/trees/eae7a32b-default.txt",
+    "validation/profile_measurements/trees/6ff35874-default.txt",
+    "validation/profile_measurements/trees/split-default.txt",
+    "validation/profile_measurements/trees/split-core.txt",
+    "validation/profile_measurements/trees/removed-packages.txt",
+    "validation/profile_measurements/raw/eae7a32b-default.json",
+    "validation/profile_measurements/raw/6ff35874-default.json",
+    "validation/profile_measurements/raw/split-default-s1.json",
+    "validation/profile_measurements/raw/split-core-s1.json"
+  ]
+}

@@ -51,5 +51,22 @@ python3 nix/validation-inventory.py target/debug/compiler-lab
 ```
 
 A paired measurement needs two release builds on the same host.
-The core binary passed CLIF, Rust, C, C++, Zig, and Wasm campaigns. Default and core replayed each other's bundles. Core reduced a default-generated masked C failure. A disabled command exited 2 with its feature name. No paired release measurement is claimed.
+The core binary passed CLIF, Rust, C, C++, Zig, and Wasm campaigns. Default and core replayed each other's bundles. Core reduced a default-generated masked C failure. A disabled command exited 2 with its feature name.
+
+## Release measurement
+
+A release build of commit `eae7a32b` failed to compile.
+The first error is `error[E0432]: unresolved import serde_json::value::RawValue` at `src/lab/campaign_store.rs:9:5`.
+The manifest at that commit gives no `serde_json` `raw_value` feature.
+The source also names `validation::DISABLED_CHECKS`, `validation::disabled_checks_help`, and `Toolchain::resolve_with`.
+The split commit adds these items.
 The baseline tasks stay open.
+
+The default profile at `28959f60` built in 204.599 seconds.
+The target directory held 1322921891 bytes and the executable held 62210064 bytes.
+The core profile built in 146.225 seconds.
+The target directory held 928910578 bytes and the executable held 45961808 bytes.
+The core profile removed 109 packages from a default set of 256 packages.
+One cold sample exists for each split profile. A three-sample set did not run.
+
+The exact commands, the host identity, the logs, and the package trees are in `validation/profile_measurements/report.json`.
