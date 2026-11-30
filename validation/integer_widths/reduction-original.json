@@ -1,0 +1,14 @@
+{
+  "schema": 3,
+  "seed": 19,
+  "inputs": [
+    [{"hi": "ffffffffffffffff", "lo": "0000000000000000"}, {"hi": "ffffffffffffffff", "lo": "0000000000000000"}],
+    [{"hi": "0000000000000002", "lo": "ffffffffffffffff"}, {"hi": "0000000000000000", "lo": "0000000000000000"}]
+  ],
+  "steps": [
+    {"kind": "save", "slot": 0},
+    {"kind": "apply", "op": "add", "rhs": {"kind": "constant", "value": {"hi": "0000000000000001", "lo": "0000000000000001"}}},
+    {"kind": "apply", "op": "xor", "rhs": {"kind": "constant", "value": {"hi": "0000000000000000", "lo": "0000000000000000"}}},
+    {"kind": "save", "slot": 1}
+  ]
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "schema": 1,
+    "seed": 1,
+    "size": 3,
+    "rows": 116,
+    "case_sha256": "aff6a39a3f99adf65c6b356ee2b0c2bb465ff779f2b201aa5f0cd184d2df4e45",
+    "expected_sha256": "7a5a1b95cbe85b5e755bf6cece69e523dd44119f3a9579a0d222fab3df794f85"
+  },
+  {
+    "schema": 2,
+    "seed": 577,
+    "size": 3,
+    "rows": 128,
+    "case_sha256": "1c579218daf67537be5394fd7ed19bfcf6968622f6fb1403a44d2f975c9ec6d2",
+    "expected_sha256": "9cf09ecb841bb8ef06778d5739da24d49e88e0712d30c137723c7c97aebe8fea"
+  }
+]
