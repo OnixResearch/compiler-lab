@@ -95,6 +95,19 @@ A second import of the same report does not add cases. To index a checkpoint, us
 By default, queries count only final cases. An empty selection has no rate. Coverage and time use separate series for each measurement identity.
 Use `query --help` for date, lane, and measured compiler filters.
 
+### View offline campaign evidence
+
+Use [the dashboard renderer](../nix/render-campaign-dashboard.py) with a local evidence root and a new output directory. Open `index.html` in a browser.
+
+```sh
+python3 nix/render-campaign-dashboard.py --root "$RUN_DIR" \
+  --report comparison/campaign.json --out "$RUN_DIR/dashboard"
+```
+
+Supply `--history` to include a history query result from the same evidence root. The dashboard keeps different coverage maps in separate series.
+Only a matched retained witness can supply reduced source or exact expected and actual words.
+The default dashboard is private. Use `--public` for an empty public projection or supply explicitly reviewed text and its SHA-256.
+
 For the four-case quick start, this projection describes a successful complete campaign:
 
 ```json
