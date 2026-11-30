@@ -36,7 +36,7 @@ The task file is the retained record for each Cairn.
 | [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations match. Local and Nix LLDB cannot launch a process. | A working debugger host. |
 | [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
 | [evaluate-inferred-rewrites-on-held-out-cases](changes/evaluate-inferred-rewrites-on-held-out-cases/tasks.md) | 1 | Five controls pass and Alive2 checks two wins. | Pinned Ruler adapter and grammar. |
-| [replay-inference-lab-learned-compiler-baselines](changes/replay-inference-lab-learned-compiler-baselines/tasks.md) | 1 | Eleven synthetic controls pass. | Private checkout and exact model artifacts. |
+| [replay-inference-lab-learned-compiler-baselines](changes/replay-inference-lab-learned-compiler-baselines/tasks.md) | 1 | Fresh negative passes. Positive artifact admitted. Historical proof identity differs. | A complete fresh proof pair. |
 
 ## Merged work
 
@@ -85,6 +85,7 @@ d412164e Close the public witness reply checks
 | Scalar library controls | 7 passed |
 | Scalar holdout | 147 bytes for each producer, baseline 241 |
 | Octet facts | 11 controls and eight facts on both rustc pins |
+| Learned replay | Negative passes, positive admitted, proof identity differs |
 | Linux target controls | 8 passed, 1 ignored |
 | Bisect controls | 8 passed |
 | Dependency controls | 12 passed |

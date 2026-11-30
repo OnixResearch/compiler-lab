@@ -493,6 +493,7 @@ The local controls pass:
 - 11 Lattice controls and 4 normalizer tests.
 - 7 scalar library controls.
 - 11 Octet fact controls and eight facts on both rustc pins.
+- The learned negative replay passes and the positive artifact is admitted.
 
 The default and core binaries both build.
 The core binary passes six lanes and cross-profile replay.
@@ -506,7 +507,7 @@ The delivery handoff in `.cairn/handoff.md` records each open Cairn, its local e
 External inputs remain absent:
 - hosted Actions billing for the private repository.
 - an eligible Linux AArch64 host.
-- private model artifacts and a qualified supervisor.
+- a complete fresh proof pair and a qualified supervisor.
 - a working LLDB for live values.
 - the QEMU user programs and guest closures.
 - the OSS-Fuzz image, the Noble held-out export, the Octet facts, and the OCI registry.
