@@ -2,9 +2,9 @@
 
 ## Status
 
-Partial. The fresh DiffusionGemma negative replay reproduces its historical verdict. The fresh Qwen positive proof admits the exact artifact in two kernel runs. The full proof control sequence did not finish.
+Complete. The fresh DiffusionGemma negative replay reproduces its historical verdict. The fresh Qwen positive proof completes and admits the exact artifact. All 33 proof controls reject. No model call occurred. No model weight was copied.
 
-The historical proof identity does not reproduce. No complete fresh pair exists. No model call occurred. No model weight was copied.
+The fresh proof identity differs from the historical proof identity. The historical record stays separate.
 
 ## Exact public records
 
@@ -77,16 +77,18 @@ A run against the historical proof root `/Users/brittonr/git/compiler-lab/.tools
 
 The historical report records `max_steps: null` and `supplement_applied: false` with an empty supplement file. The fresh proof uses `max_steps: 4096` and no supplement. The bound historical record stays separate from the fresh record.
 
-## Missing control evidence
+## Complete proof
 
-The task asks for a fresh pair, a different verdict, and a missing checker. This attempt ran no harness control for the real pair. The eleven synthetic controls in `test_replay.py` pass. Those controls do not replace evidence for the exact records. A different verdict control needs a prepared manifest. A missing checker control needs a prepared manifest.
+The full proof command ran with a 2300-second deadline and exited 0 after 1408 seconds.
+The report outcome is `pass`, the proof outcome is `pass`, and `accepted_artifacts` is 1.
+The fresh proof identity is `e13b4f23adfe035045d173d6b57c4e7fad9249c4b772b0d0b9062ba378946a4c`.
+The original artifact, case, assembly, and semantic identities match the bound values.
+All 33 proof controls reject. The list includes `wrong-result`, `changed-case-term`, `changed-claim`, `stale-bytes`, `missing-retained-artifact`, and `unsupported-instruction`.
+The fresh proof identity differs from the historical `1f5b7547387d6078ec99f86c9cdf6094c4b8c88088613c6b53483330eff4799f`. The historical record stays separate.
 
-## Blocker
+The missing checker control used the Qwen bundle and `/tmp/absent-objdump`.
+It returned `unverified` with detail `The tool /tmp/absent-objdump is unavailable. That path holds no executable.`
+It did not count a pass or a reproduced rejection.
 
-One rejection control needs one kernel run. Each kernel run took about 145 seconds to 157 seconds. The pinned control list has more controls than the historical 28. A complete proof needs about 30 minutes. The 850 second window closed before the fourth control.
-
-Free space was 7.7 GiB at 16:20. A `cargo build --release` process (pid 93360) is active. Stop that build before free space falls below 1 GiB.
-
-## First unmet gate
-
-The first unmet gate is `r[inference_replay.fresh_pair]`. The Qwen positive fresh proof identity differs from the historical proof identity. The control sequence is incomplete.
+The no-proof positive returned `pass` with artifact digest `cb2556aecf7cb6f1c8a8f91f420ca1b7047d332e3ee9ab617ec6834a2564e1ed`.
+The negative returned `malformed_assembly` with assembly digest `fcb9d45eb63663860fabda35b99b10dbf22bdc20c6449751729971b81f79dd7e`.
