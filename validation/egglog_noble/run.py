@@ -215,6 +215,36 @@ def run_egglog(egglog, tree, rules, timeout):
     return sexpr_tree(parse_sexpr(lines[-1]))
 
 
+def no_verdict(status, detail):
+    return {"status": status, "outcome": None, "checker_outcome": None, "detail": detail}
+
+
+def read_pair_report(path):
+    try:
+        report = json.loads(path.read_bytes())
+    except FileNotFoundError:
+        return no_verdict("missing_report", f"The pair report is absent at {path}.")
+    except OSError as error:
+        return no_verdict("unreadable_report", str(error))
+    except ValueError as error:
+        return no_verdict("invalid_report", str(error))
+    if not isinstance(report, dict) or not isinstance(report.get("outcome"), str):
+        return no_verdict("invalid_report", "The pair report needs an outcome string.")
+    verdict = None
+    if "checker" in report:
+        checker = report["checker"]
+        if not isinstance(checker, dict) or not isinstance(checker.get("outcome"), str):
+            return no_verdict("invalid_report", "The checker result needs an outcome string.")
+        verdict = checker["outcome"]
+    return {"status": "reported", "outcome": report["outcome"], "checker_outcome": verdict,
+            "detail": report.get("detail")}
+
+
+# r[impl validation.noble_refutation]
+def checker_refuted(pair):
+    return (pair["exit"], pair["outcome"], pair["checker_outcome"]) == (1, "fail", "refuted")
+
+
 def check_pair(compiler_lab, alive_tv, timeout, source, target, work):
     (work / "source").mkdir()
     (work / "target").mkdir()
@@ -241,31 +271,27 @@ def check_pair(compiler_lab, alive_tv, timeout, source, target, work):
     }
     request_path = work / "request.json"
     request_path.write_text(json.dumps(request, indent=2) + "\n")
-    completed = subprocess.run(
-        [
-            str(compiler_lab),
-            "validate",
-            "llvm-pair",
-            "--request",
-            str(request_path),
-            "--alive-tv",
-            str(alive_tv),
-            "--timeout-ms",
-            "900000",
-            "--max-storage-mib",
-            "4096",
-            "--out",
-            str(work / "pair-out"),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=False,
-    )
-    report_path = work / "pair-out/report.json"
-    report = json.loads(report_path.read_text()) if report_path.is_file() else {}
-    return {"exit": completed.returncode, "outcome": report.get("outcome"),
-            "detail": report.get("detail"), "work": str(work)}
+    command = [
+        str(compiler_lab), "validate", "llvm-pair", "--request", str(request_path),
+        "--alive-tv", str(alive_tv), "--timeout-ms", "900000", "--max-storage-mib", "4096",
+        "--out", str(work / "pair-out"),
+    ]
+    try:
+        completed = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                   timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as error:
+        code, stderr = None, error.stderr
+        result = no_verdict("timeout", f"The pair command exceeded {timeout:g} seconds.")
+    except OSError as error:
+        code, stderr = None, None
+        result = no_verdict("unavailable", str(error))
+    else:
+        code, stderr = completed.returncode, completed.stderr
+        result = read_pair_report(work / "pair-out/report.json")
+    result.update(exit=code, work=str(work))
+    if stderr:
+        result["stderr"] = stderr[-2000:].decode(errors="replace").strip()
+    return result
 
 
 def main():
@@ -311,7 +337,8 @@ def main():
     stale = parse_graph(source_text.replace("const i64 3", "const i64 4", 1))
     controls = {
         "identity": {"changed": identity != source, "matches": identity == source},
-        "wrong-fold": {"extracted": render_term(wrong), "pair": wrong_pair},
+        "wrong-fold": {"extracted": render_term(wrong), "pair": wrong_pair,
+                       "refuted": checker_refuted(wrong_pair)},
         "stale-source": {"matches": extracted == stale},
     }
     graphs = {
@@ -375,7 +402,7 @@ def main():
         and all(entry["pair"]["outcome"] == "pass" for entry in graphs.values())
         and controls["identity"]["matches"]
         and not controls["stale-source"]["matches"]
-        and wrong_pair["outcome"] != "pass"
+        and controls["wrong-fold"]["refuted"]
         else "failed"
     )
     out.write_text(json.dumps(receipt, indent=2) + "\n")
@@ -384,6 +411,8 @@ def main():
         "certified_matches": receipt["certified_matches"],
         "pairs": {name: entry["pair"]["outcome"] for name, entry in graphs.items()},
         "wrong_pair": wrong_pair["outcome"],
+        "wrong_checker": wrong_pair["checker_outcome"],
+        "wrong_fold_refuted": controls["wrong-fold"]["refuted"],
     }))
     return 0 if receipt["outcome"] == "pass" else 1
 

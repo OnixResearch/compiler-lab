@@ -1,0 +1,2296 @@
+{
+  "schema": 1,
+  "status": "complete",
+  "identities": {
+    "manifest": "1d33e63ebdbe71a8714c2b70b9afbc3165fc8122761bce0263d4ac423dd7c6ef",
+    "runner": "0d62cbea777b7529512e0c68bcaed07ab799f7121dcca972baf535f2e66136b6"
+  },
+  "manifest": {
+    "schema": 1,
+    "grammar": {
+      "bits": 64,
+      "ops": [
+        "add",
+        "mul",
+        "xor"
+      ],
+      "inputs": [
+        "a",
+        "b"
+      ],
+      "constants": [
+        0,
+        1
+      ]
+    },
+    "cost": "tree-nodes-including-leaves",
+    "tie": "canonical-json-lexicographic",
+    "strategies": [
+      "identity",
+      "greedy",
+      "fixed-egglog",
+      "inferred-egglog"
+    ],
+    "budget": {
+      "rounds": 4,
+      "variants": 32,
+      "seconds": 5,
+      "smt_ms": 1000
+    },
+    "discovery": {
+      "engine": "local-training-subterm-signature-miner-v1",
+      "samples": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          7,
+          13
+        ],
+        [
+          13,
+          7
+        ],
+        [
+          18446744073709551615,
+          3
+        ],
+        [
+          9223372036854775808,
+          18446744073709551615
+        ]
+      ],
+      "pairs": 256,
+      "ruler": {
+        "upstream": "https://github.com/uwplse/ruler",
+        "status": "not-run",
+        "prerequisite": "A pinned Ruler build and a training-only wrapping-u64 language integration are not available locally."
+      }
+    },
+    "tools": {
+      "egglog": {
+        "path": ".tools/egglog/bin/egglog",
+        "rev": "d89bc58adc9b9a87a8f571c5b9ad75d686d226e6",
+        "sha256": "4033cd008b2771c286bfb71d1ab4a675e941d1089f785bb96e43514c48d3ef6a"
+      },
+      "alive-tv": {
+        "path": ".tools/llvm-translation/bin/alive-tv",
+        "rev": "913e1556032ee70a9ebf147b5a0c7e10086b7490",
+        "sha256": "d1822308f8d2877e973dd51f9194cbdb7efd233b898bfee5801d94abaeca572d"
+      }
+    },
+    "fixed_rules": [
+      [
+        [
+          "add",
+          "?a",
+          0
+        ],
+        "?a"
+      ],
+      [
+        [
+          "mul",
+          "?a",
+          1
+        ],
+        "?a"
+      ],
+      [
+        [
+          "xor",
+          "?a",
+          "?a"
+        ],
+        0
+      ]
+    ],
+    "inferred_rules": [
+      [
+        [
+          "xor",
+          "?a",
+          [
+            "xor",
+            "?b",
+            "?a"
+          ]
+        ],
+        "?b"
+      ]
+    ],
+    "wrong_rules": [
+      [
+        [
+          "xor",
+          "?a",
+          "?b"
+        ],
+        "?a"
+      ]
+    ],
+    "controls": {
+      "sound": [
+        "xor",
+        "a",
+        [
+          "xor",
+          "b",
+          "a"
+        ]
+      ],
+      "wrong-rule": [
+        "xor",
+        "a",
+        "b"
+      ],
+      "no-tool": [
+        "xor",
+        "a",
+        [
+          "xor",
+          "b",
+          "a"
+        ]
+      ]
+    },
+    "training": {
+      "nested-xor": [
+        "xor",
+        "a",
+        [
+          "xor",
+          "b",
+          "a"
+        ]
+      ]
+    },
+    "holdout": {
+      "add-context": [
+        "add",
+        [
+          "xor",
+          "a",
+          [
+            "xor",
+            [
+              "mul",
+              "a",
+              "b"
+            ],
+            "a"
+          ]
+        ],
+        "b"
+      ],
+      "multiply-context": [
+        "mul",
+        "b",
+        [
+          "xor",
+          "b",
+          [
+            "xor",
+            "a",
+            "b"
+          ]
+        ]
+      ],
+      "no-pattern": [
+        "xor",
+        [
+          "add",
+          "a",
+          "b"
+        ],
+        [
+          "mul",
+          "a",
+          "b"
+        ]
+      ],
+      "fixed-tie": [
+        "add",
+        [
+          "mul",
+          "a",
+          "b"
+        ],
+        0
+      ]
+    },
+    "regression_only": {
+      "xor-assoc": [
+        "xor",
+        [
+          "xor",
+          "a",
+          "b"
+        ],
+        "a"
+      ],
+      "sub-zero": [
+        "mul",
+        [
+          "sub",
+          "a",
+          0
+        ],
+        "b"
+      ]
+    }
+  },
+  "tools": {
+    "egglog": {
+      "path": ".tools/egglog/bin/egglog",
+      "rev": "d89bc58adc9b9a87a8f571c5b9ad75d686d226e6",
+      "sha256": "4033cd008b2771c286bfb71d1ab4a675e941d1089f785bb96e43514c48d3ef6a",
+      "resolved": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+      "observed_sha256": "4033cd008b2771c286bfb71d1ab4a675e941d1089f785bb96e43514c48d3ef6a",
+      "status": "ok"
+    },
+    "alive-tv": {
+      "path": ".tools/llvm-translation/bin/alive-tv",
+      "rev": "913e1556032ee70a9ebf147b5a0c7e10086b7490",
+      "sha256": "d1822308f8d2877e973dd51f9194cbdb7efd233b898bfee5801d94abaeca572d",
+      "resolved": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+      "observed_sha256": "d1822308f8d2877e973dd51f9194cbdb7efd233b898bfee5801d94abaeca572d",
+      "status": "ok"
+    }
+  },
+  "discovery": {
+    "status": "ok",
+    "comparisons": 1,
+    "terms": 4,
+    "seconds": 5.9125013649463654e-05,
+    "rules": [
+      [
+        [
+          "xor",
+          "?a",
+          [
+            "xor",
+            "?b",
+            "?a"
+          ]
+        ],
+        "?b"
+      ]
+    ]
+  },
+  "cases": {
+    "add-context": {
+      "term": [
+        "add",
+        [
+          "xor",
+          "a",
+          [
+            "xor",
+            [
+              "mul",
+              "a",
+              "b"
+            ],
+            "a"
+          ]
+        ],
+        "b"
+      ],
+      "family": [
+        "add",
+        [
+          "a"
+        ],
+        [
+          "xor",
+          [
+            "b"
+          ],
+          [
+            "xor",
+            [
+              "b"
+            ],
+            [
+              "mul",
+              [
+                "a"
+              ],
+              [
+                "b"
+              ]
+            ]
+          ]
+        ]
+      ],
+      "rows": {
+        "identity": {
+          "strategy": "identity",
+          "rules": [],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n",
+            "sha256": "c4f5a27b419929bd720df0773f05dc71a98a045e07b6cdc644557c53a6514579"
+          },
+          "source_cost": 9,
+          "candidate": [
+            "add",
+            [
+              "xor",
+              "a",
+              [
+                "xor",
+                [
+                  "mul",
+                  "a",
+                  "b"
+                ],
+                "a"
+              ]
+            ],
+            "b"
+          ],
+          "candidate_cost": 9,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n",
+            "sha256": "c4f5a27b419929bd720df0773f05dc71a98a045e07b6cdc644557c53a6514579"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.012699624989181757,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010941667016595602,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "status": "ok"
+          },
+          "outcome": "unchanged"
+        },
+        "greedy": {
+          "strategy": "greedy",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n",
+            "sha256": "c4f5a27b419929bd720df0773f05dc71a98a045e07b6cdc644557c53a6514579"
+          },
+          "source_cost": 9,
+          "candidate": [
+            "add",
+            [
+              "xor",
+              "a",
+              [
+                "xor",
+                [
+                  "mul",
+                  "a",
+                  "b"
+                ],
+                "a"
+              ]
+            ],
+            "b"
+          ],
+          "candidate_cost": 9,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n",
+            "sha256": "c4f5a27b419929bd720df0773f05dc71a98a045e07b6cdc644557c53a6514579"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010239667259156704,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009928082581609488,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "status": "ok"
+          },
+          "outcome": "unchanged"
+        },
+        "fixed-egglog": {
+          "strategy": "fixed-egglog",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n",
+            "sha256": "c4f5a27b419929bd720df0773f05dc71a98a045e07b6cdc644557c53a6514579"
+          },
+          "source_cost": 9,
+          "candidate": [
+            "add",
+            [
+              "xor",
+              "a",
+              [
+                "xor",
+                [
+                  "mul",
+                  "a",
+                  "b"
+                ],
+                "a"
+              ]
+            ],
+            "b"
+          ],
+          "candidate_cost": 9,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n",
+            "sha256": "c4f5a27b419929bd720df0773f05dc71a98a045e07b6cdc644557c53a6514579"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009952582884579897,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009933624882251024,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "argv": [
+              "input.egg"
+            ],
+            "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+            "exit": 0,
+            "stdout": "(\n   (Add (Xor (A) (Xor (Mul (A) (B)) (A))) (B))\n)\n",
+            "stderr": "",
+            "status": "ok",
+            "seconds": 0.003384541254490614,
+            "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(let $input (Add (Xor (A) (Xor (Mul (A) (B)) (A))) (B)))\n(run 4)\n(extract $input 32)\n",
+            "variants": 1
+          },
+          "outcome": "unchanged"
+        },
+        "inferred-egglog": {
+          "strategy": "inferred-egglog",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                [
+                  "xor",
+                  "?b",
+                  "?a"
+                ]
+              ],
+              "?b"
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n",
+            "sha256": "c4f5a27b419929bd720df0773f05dc71a98a045e07b6cdc644557c53a6514579"
+          },
+          "source_cost": 9,
+          "candidate": [
+            "add",
+            [
+              "mul",
+              "a",
+              "b"
+            ],
+            "b"
+          ],
+          "candidate_cost": 5,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, %b\n  ret i64 %t2\n}\n",
+            "sha256": "06c1345d7a560b6f4c31985c0fd640d3dd9f0f0628a9d02c6c9730ef14c1f002"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, %b\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.011365124955773354,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, %b\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.011201666202396154,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": false,
+          "transform": {
+            "argv": [
+              "input.egg"
+            ],
+            "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+            "exit": 0,
+            "stdout": "(\n   (Add (Mul (A) (B)) (B))\n)\n",
+            "stderr": "",
+            "status": "ok",
+            "seconds": 0.003392042126506567,
+            "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Add (Xor (A) (Xor (Mul (A) (B)) (A))) (B)))\n(run 4)\n(extract $input 32)\n",
+            "variants": 1
+          },
+          "outcome": "checked-win"
+        }
+      }
+    },
+    "multiply-context": {
+      "term": [
+        "mul",
+        "b",
+        [
+          "xor",
+          "b",
+          [
+            "xor",
+            "a",
+            "b"
+          ]
+        ]
+      ],
+      "family": [
+        "mul",
+        [
+          "a"
+        ],
+        [
+          "xor",
+          [
+            "a"
+          ],
+          [
+            "xor",
+            [
+              "a"
+            ],
+            [
+              "b"
+            ]
+          ]
+        ]
+      ],
+      "rows": {
+        "identity": {
+          "strategy": "identity",
+          "rules": [],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "401a50b48b91c81edc8d2b0913ba0bb9f0420bf0332d2297e758c76837209959"
+          },
+          "source_cost": 7,
+          "candidate": [
+            "mul",
+            "b",
+            [
+              "xor",
+              "b",
+              [
+                "xor",
+                "a",
+                "b"
+              ]
+            ]
+          ],
+          "candidate_cost": 7,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "401a50b48b91c81edc8d2b0913ba0bb9f0420bf0332d2297e758c76837209959"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010015083942562342,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010187667328864336,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "status": "ok"
+          },
+          "outcome": "unchanged"
+        },
+        "greedy": {
+          "strategy": "greedy",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "401a50b48b91c81edc8d2b0913ba0bb9f0420bf0332d2297e758c76837209959"
+          },
+          "source_cost": 7,
+          "candidate": [
+            "mul",
+            "b",
+            [
+              "xor",
+              "b",
+              [
+                "xor",
+                "a",
+                "b"
+              ]
+            ]
+          ],
+          "candidate_cost": 7,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "401a50b48b91c81edc8d2b0913ba0bb9f0420bf0332d2297e758c76837209959"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010137834120541811,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010157209355384111,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "status": "ok"
+          },
+          "outcome": "unchanged"
+        },
+        "fixed-egglog": {
+          "strategy": "fixed-egglog",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "401a50b48b91c81edc8d2b0913ba0bb9f0420bf0332d2297e758c76837209959"
+          },
+          "source_cost": 7,
+          "candidate": [
+            "mul",
+            "b",
+            [
+              "xor",
+              "b",
+              [
+                "xor",
+                "a",
+                "b"
+              ]
+            ]
+          ],
+          "candidate_cost": 7,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "401a50b48b91c81edc8d2b0913ba0bb9f0420bf0332d2297e758c76837209959"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010044916998595,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009896042291074991,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "argv": [
+              "input.egg"
+            ],
+            "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+            "exit": 0,
+            "stdout": "(\n   (Mul (B) (Xor (B) (Xor (A) (B))))\n)\n",
+            "stderr": "",
+            "status": "ok",
+            "seconds": 0.0032630828209221363,
+            "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(let $input (Mul (B) (Xor (B) (Xor (A) (B)))))\n(run 4)\n(extract $input 32)\n",
+            "variants": 1
+          },
+          "outcome": "unchanged"
+        },
+        "inferred-egglog": {
+          "strategy": "inferred-egglog",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                [
+                  "xor",
+                  "?b",
+                  "?a"
+                ]
+              ],
+              "?b"
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "401a50b48b91c81edc8d2b0913ba0bb9f0420bf0332d2297e758c76837209959"
+          },
+          "source_cost": 7,
+          "candidate": [
+            "mul",
+            "b",
+            "a"
+          ],
+          "candidate_cost": 3,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %b, %a\n  ret i64 %t1\n}\n",
+            "sha256": "4fa7355ace4e30e6b59d00a31c2178770648c473ed74bcc0aab8b3d54b85bd90"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %b, %a\n  ret i64 %t1\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.01099887490272522,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %b, %a\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.011373874731361866,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": false,
+          "transform": {
+            "argv": [
+              "input.egg"
+            ],
+            "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+            "exit": 0,
+            "stdout": "(\n   (Mul (B) (A))\n)\n",
+            "stderr": "",
+            "status": "ok",
+            "seconds": 0.0032664169557392597,
+            "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Mul (B) (Xor (B) (Xor (A) (B)))))\n(run 4)\n(extract $input 32)\n",
+            "variants": 1
+          },
+          "outcome": "checked-win"
+        }
+      }
+    },
+    "no-pattern": {
+      "term": [
+        "xor",
+        [
+          "add",
+          "a",
+          "b"
+        ],
+        [
+          "mul",
+          "a",
+          "b"
+        ]
+      ],
+      "family": [
+        "xor",
+        [
+          "add",
+          [
+            "a"
+          ],
+          [
+            "b"
+          ]
+        ],
+        [
+          "mul",
+          [
+            "a"
+          ],
+          [
+            "b"
+          ]
+        ]
+      ],
+      "rows": {
+        "identity": {
+          "strategy": "identity",
+          "rules": [],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "06db9065104ba157def9f2ba735bf813382e5b50e0ff5c1b5fd7dbdb7e7029a7"
+          },
+          "source_cost": 7,
+          "candidate": [
+            "xor",
+            [
+              "add",
+              "a",
+              "b"
+            ],
+            [
+              "mul",
+              "a",
+              "b"
+            ]
+          ],
+          "candidate_cost": 7,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "06db9065104ba157def9f2ba735bf813382e5b50e0ff5c1b5fd7dbdb7e7029a7"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.01019070902839303,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009886958170682192,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "status": "ok"
+          },
+          "outcome": "unchanged"
+        },
+        "greedy": {
+          "strategy": "greedy",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "06db9065104ba157def9f2ba735bf813382e5b50e0ff5c1b5fd7dbdb7e7029a7"
+          },
+          "source_cost": 7,
+          "candidate": [
+            "xor",
+            [
+              "add",
+              "a",
+              "b"
+            ],
+            [
+              "mul",
+              "a",
+              "b"
+            ]
+          ],
+          "candidate_cost": 7,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "06db9065104ba157def9f2ba735bf813382e5b50e0ff5c1b5fd7dbdb7e7029a7"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009919124655425549,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009924457874149084,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "status": "ok"
+          },
+          "outcome": "unchanged"
+        },
+        "fixed-egglog": {
+          "strategy": "fixed-egglog",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "06db9065104ba157def9f2ba735bf813382e5b50e0ff5c1b5fd7dbdb7e7029a7"
+          },
+          "source_cost": 7,
+          "candidate": [
+            "xor",
+            [
+              "add",
+              "a",
+              "b"
+            ],
+            [
+              "mul",
+              "a",
+              "b"
+            ]
+          ],
+          "candidate_cost": 7,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "06db9065104ba157def9f2ba735bf813382e5b50e0ff5c1b5fd7dbdb7e7029a7"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009952542372047901,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010177875403314829,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "argv": [
+              "input.egg"
+            ],
+            "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+            "exit": 0,
+            "stdout": "(\n   (Xor (Add (A) (B)) (Mul (A) (B)))\n)\n",
+            "stderr": "",
+            "status": "ok",
+            "seconds": 0.003295792266726494,
+            "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(let $input (Xor (Add (A) (B)) (Mul (A) (B))))\n(run 4)\n(extract $input 32)\n",
+            "variants": 1
+          },
+          "outcome": "unchanged"
+        },
+        "inferred-egglog": {
+          "strategy": "inferred-egglog",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                [
+                  "xor",
+                  "?b",
+                  "?a"
+                ]
+              ],
+              "?b"
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "06db9065104ba157def9f2ba735bf813382e5b50e0ff5c1b5fd7dbdb7e7029a7"
+          },
+          "source_cost": 7,
+          "candidate": [
+            "xor",
+            [
+              "add",
+              "a",
+              "b"
+            ],
+            [
+              "mul",
+              "a",
+              "b"
+            ]
+          ],
+          "candidate_cost": 7,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n",
+            "sha256": "06db9065104ba157def9f2ba735bf813382e5b50e0ff5c1b5fd7dbdb7e7029a7"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010081875137984753,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009777666069567204,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "argv": [
+              "input.egg"
+            ],
+            "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+            "exit": 0,
+            "stdout": "(\n   (Xor (Add (A) (B)) (Mul (A) (B)))\n)\n",
+            "stderr": "",
+            "status": "ok",
+            "seconds": 0.0032622921280562878,
+            "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Xor (Add (A) (B)) (Mul (A) (B))))\n(run 4)\n(extract $input 32)\n",
+            "variants": 1
+          },
+          "outcome": "unchanged"
+        }
+      }
+    },
+    "fixed-tie": {
+      "term": [
+        "add",
+        [
+          "mul",
+          "a",
+          "b"
+        ],
+        0
+      ],
+      "family": [
+        "add",
+        [
+          "literal"
+        ],
+        [
+          "mul",
+          [
+            "a"
+          ],
+          [
+            "b"
+          ]
+        ]
+      ],
+      "rows": {
+        "identity": {
+          "strategy": "identity",
+          "rules": [],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n",
+            "sha256": "d0953dec4b4efde7d0d55621fa602eee94786841bf96bd09c46042e0f7ee63cb"
+          },
+          "source_cost": 5,
+          "candidate": [
+            "add",
+            [
+              "mul",
+              "a",
+              "b"
+            ],
+            0
+          ],
+          "candidate_cost": 5,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n",
+            "sha256": "d0953dec4b4efde7d0d55621fa602eee94786841bf96bd09c46042e0f7ee63cb"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010122915729880333,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.009857084136456251,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": true,
+          "transform": {
+            "status": "ok"
+          },
+          "outcome": "unchanged"
+        },
+        "greedy": {
+          "strategy": "greedy",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n",
+            "sha256": "d0953dec4b4efde7d0d55621fa602eee94786841bf96bd09c46042e0f7ee63cb"
+          },
+          "source_cost": 5,
+          "candidate": [
+            "mul",
+            "a",
+            "b"
+          ],
+          "candidate_cost": 3,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\n",
+            "sha256": "641bfdb7674169f02ef1eeb9f952c4b12ea756b503fa126ec62b2d9dde12b41a"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010715166106820107,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.011064291931688786,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": false,
+          "transform": {
+            "status": "ok"
+          },
+          "outcome": "tie"
+        },
+        "fixed-egglog": {
+          "strategy": "fixed-egglog",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n",
+            "sha256": "d0953dec4b4efde7d0d55621fa602eee94786841bf96bd09c46042e0f7ee63cb"
+          },
+          "source_cost": 5,
+          "candidate": [
+            "mul",
+            "a",
+            "b"
+          ],
+          "candidate_cost": 3,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\n",
+            "sha256": "641bfdb7674169f02ef1eeb9f952c4b12ea756b503fa126ec62b2d9dde12b41a"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.010943541768938303,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.011024417355656624,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": false,
+          "transform": {
+            "argv": [
+              "input.egg"
+            ],
+            "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+            "exit": 0,
+            "stdout": "(\n   (Mul (A) (B))\n   (Add (Mul (A) (B)) (Zero))\n)\n",
+            "stderr": "",
+            "status": "ok",
+            "seconds": 0.0032711252570152283,
+            "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(let $input (Add (Mul (A) (B)) (Zero)))\n(run 4)\n(extract $input 32)\n",
+            "variants": 2
+          },
+          "outcome": "tie"
+        },
+        "inferred-egglog": {
+          "strategy": "inferred-egglog",
+          "rules": [
+            [
+              [
+                "add",
+                "?a",
+                0
+              ],
+              "?a"
+            ],
+            [
+              [
+                "mul",
+                "?a",
+                1
+              ],
+              "?a"
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                "?a"
+              ],
+              0
+            ],
+            [
+              [
+                "xor",
+                "?a",
+                [
+                  "xor",
+                  "?b",
+                  "?a"
+                ]
+              ],
+              "?b"
+            ]
+          ],
+          "source": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n",
+            "sha256": "d0953dec4b4efde7d0d55621fa602eee94786841bf96bd09c46042e0f7ee63cb"
+          },
+          "source_cost": 5,
+          "candidate": [
+            "mul",
+            "a",
+            "b"
+          ],
+          "candidate_cost": 3,
+          "candidate_module": {
+            "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\n",
+            "sha256": "641bfdb7674169f02ef1eeb9f952c4b12ea756b503fa126ec62b2d9dde12b41a"
+          },
+          "check": {
+            "verdict": "verified",
+            "directions": {
+              "forward": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "source.ll",
+                  "candidate.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.01113225007429719,
+                "verdict": "verified"
+              },
+              "reverse": {
+                "argv": [
+                  "--disable-undef-input",
+                  "--disable-poison-input",
+                  "--smt-to=1000",
+                  "candidate.ll",
+                  "source.ll"
+                ],
+                "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+                "exit": 0,
+                "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+                "stderr": "",
+                "status": "ok",
+                "seconds": 0.01104958401992917,
+                "verdict": "verified"
+              }
+            }
+          },
+          "unchanged": false,
+          "transform": {
+            "argv": [
+              "input.egg"
+            ],
+            "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+            "exit": 0,
+            "stdout": "(\n   (Mul (A) (B))\n   (Add (Mul (A) (B)) (Zero))\n)\n",
+            "stderr": "",
+            "status": "ok",
+            "seconds": 0.003336207941174507,
+            "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Add (Mul (A) (B)) (Zero)))\n(run 4)\n(extract $input 32)\n",
+            "variants": 2
+          },
+          "outcome": "tie"
+        }
+      }
+    }
+  },
+  "controls": {
+    "sound": {
+      "term": [
+        "xor",
+        "a",
+        [
+          "xor",
+          "b",
+          "a"
+        ]
+      ],
+      "row": {
+        "strategy": "control-egglog",
+        "rules": [
+          [
+            [
+              "xor",
+              "?a",
+              [
+                "xor",
+                "?b",
+                "?a"
+              ]
+            ],
+            "?b"
+          ]
+        ],
+        "source": {
+          "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %b, %a\n  %t2 = xor i64 %a, %t1\n  ret i64 %t2\n}\n",
+          "sha256": "a11936bd6220fe75f221fa5d00406a01ac23526720cafea050d66b137150343b"
+        },
+        "source_cost": 5,
+        "candidate": "b",
+        "candidate_cost": 1,
+        "candidate_module": {
+          "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  ret i64 %b\n}\n",
+          "sha256": "19fc71f5079d10bf2d76fc192e0bdb5a147756612961527147d9ce153967e0c1"
+        },
+        "check": {
+          "verdict": "verified",
+          "directions": {
+            "forward": {
+              "argv": [
+                "--disable-undef-input",
+                "--disable-poison-input",
+                "--smt-to=1000",
+                "source.ll",
+                "candidate.ll"
+              ],
+              "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+              "exit": 0,
+              "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %b, %a\n  %t2 = xor i64 %a, %t1\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  ret i64 %b\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+              "stderr": "",
+              "status": "ok",
+              "seconds": 0.011122792027890682,
+              "verdict": "verified"
+            },
+            "reverse": {
+              "argv": [
+                "--disable-undef-input",
+                "--disable-poison-input",
+                "--smt-to=1000",
+                "candidate.ll",
+                "source.ll"
+              ],
+              "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+              "exit": 0,
+              "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  ret i64 %b\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %b, %a\n  %t2 = xor i64 %a, %t1\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+              "stderr": "",
+              "status": "ok",
+              "seconds": 0.01097895810380578,
+              "verdict": "verified"
+            }
+          }
+        },
+        "unchanged": false,
+        "transform": {
+          "argv": [
+            "input.egg"
+          ],
+          "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+          "exit": 0,
+          "stdout": "(\n   (B)\n   (Xor (A) (Xor (B) (A)))\n)\n",
+          "stderr": "",
+          "status": "ok",
+          "seconds": 0.003283916972577572,
+          "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Xor (A) (Xor (B) (A))))\n(run 4)\n(extract $input 32)\n",
+          "variants": 2
+        }
+      },
+      "expected_check": "verified",
+      "matched": true
+    },
+    "wrong-rule": {
+      "term": [
+        "xor",
+        "a",
+        "b"
+      ],
+      "row": {
+        "strategy": "control-egglog",
+        "rules": [
+          [
+            [
+              "xor",
+              "?a",
+              "?b"
+            ],
+            "?a"
+          ]
+        ],
+        "source": {
+          "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %a, %b\n  ret i64 %t1\n}\n",
+          "sha256": "81898cc0f8d51063ca9cb926119428e0d6abd1dced82815cac5d8b3cdda2178c"
+        },
+        "source_cost": 3,
+        "candidate": "a",
+        "candidate_cost": 1,
+        "candidate_module": {
+          "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  ret i64 %a\n}\n",
+          "sha256": "b581e632bb816a0372b6a3018670cbf5776aa90f1304b303d321e6962fd87882"
+        },
+        "check": {
+          "verdict": "refuted",
+          "directions": {
+            "forward": {
+              "argv": [
+                "--disable-undef-input",
+                "--disable-poison-input",
+                "--smt-to=1000",
+                "source.ll",
+                "candidate.ll"
+              ],
+              "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+              "exit": 0,
+              "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  ret i64 %a\n}\nTransformation doesn't verify!\n\nERROR: Value mismatch\n\nExample:\ni64 %a = #x0000000000000000 (0)\ni64 %b = #x0000000000000001 (1)\n\nSource:\ni64 %t1 = #x0000000000000001 (1)\n\nTarget:\nSource value: #x0000000000000001 (1)\nTarget value: #x0000000000000000 (0)\n\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+              "stderr": "",
+              "status": "ok",
+              "seconds": 0.013543792068958282,
+              "verdict": "refuted"
+            },
+            "reverse": {
+              "argv": [
+                "--disable-undef-input",
+                "--disable-poison-input",
+                "--smt-to=1000",
+                "candidate.ll",
+                "source.ll"
+              ],
+              "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+              "exit": 0,
+              "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  ret i64 %a\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  ret i64 %t1\n}\nTransformation doesn't verify!\n\nERROR: Value mismatch\n\nExample:\ni64 %a = #x0000000000000000 (0)\ni64 %b = #x0000000000000001 (1)\n\nSource:\n\nTarget:\ni64 %t1 = #x0000000000000001 (1)\nSource value: #x0000000000000000 (0)\nTarget value: #x0000000000000001 (1)\n\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+              "stderr": "",
+              "status": "ok",
+              "seconds": 0.013605041895061731,
+              "verdict": "refuted"
+            }
+          }
+        },
+        "unchanged": false,
+        "transform": {
+          "argv": [
+            "input.egg"
+          ],
+          "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+          "exit": 0,
+          "stdout": "(\n   (A)\n   (Xor (A) (B))\n)\n",
+          "stderr": "",
+          "status": "ok",
+          "seconds": 0.003205417189747095,
+          "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Xor va vb) va)\n(let $input (Xor (A) (B)))\n(run 4)\n(extract $input 32)\n",
+          "variants": 2
+        }
+      },
+      "expected_check": "refuted",
+      "matched": true
+    },
+    "no-tool": {
+      "term": [
+        "xor",
+        "a",
+        [
+          "xor",
+          "b",
+          "a"
+        ]
+      ],
+      "row": {
+        "strategy": "control-egglog",
+        "rules": [
+          [
+            [
+              "xor",
+              "?a",
+              [
+                "xor",
+                "?b",
+                "?a"
+              ]
+            ],
+            "?b"
+          ]
+        ],
+        "source": {
+          "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  %t1 = xor i64 %b, %a\n  %t2 = xor i64 %a, %t1\n  ret i64 %t2\n}\n",
+          "sha256": "a11936bd6220fe75f221fa5d00406a01ac23526720cafea050d66b137150343b"
+        },
+        "source_cost": 5,
+        "candidate": "b",
+        "candidate_cost": 1,
+        "candidate_module": {
+          "llvm": "define i64 @probe(i64 %a, i64 %b) {\n  ret i64 %b\n}\n",
+          "sha256": "19fc71f5079d10bf2d76fc192e0bdb5a147756612961527147d9ce153967e0c1"
+        },
+        "check": {
+          "verdict": "unverified",
+          "directions": {
+            "forward": {
+              "argv": [
+                "--disable-undef-input",
+                "--disable-poison-input",
+                "--smt-to=1000",
+                "source.ll",
+                "candidate.ll"
+              ],
+              "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+              "exit": null,
+              "stdout": "",
+              "stderr": "",
+              "status": "disabled-control",
+              "verdict": "unverified"
+            },
+            "reverse": {
+              "argv": [
+                "--disable-undef-input",
+                "--disable-poison-input",
+                "--smt-to=1000",
+                "candidate.ll",
+                "source.ll"
+              ],
+              "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+              "exit": null,
+              "stdout": "",
+              "stderr": "",
+              "status": "disabled-control",
+              "verdict": "unverified"
+            }
+          }
+        },
+        "unchanged": false,
+        "transform": {
+          "argv": [
+            "input.egg"
+          ],
+          "tool": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+          "exit": 0,
+          "stdout": "(\n   (B)\n   (Xor (A) (Xor (B) (A)))\n)\n",
+          "stderr": "",
+          "status": "ok",
+          "seconds": 0.0034024170599877834,
+          "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Xor (A) (Xor (B) (A))))\n(run 4)\n(extract $input 32)\n",
+          "variants": 2
+        }
+      },
+      "expected_check": "unverified",
+      "matched": true
+    }
+  },
+  "denominator": {
+    "cases": 4,
+    "cells": 16
+  },
+  "totals": {
+    "identity": {
+      "unchanged": 4
+    },
+    "greedy": {
+      "unchanged": 3,
+      "tie": 1
+    },
+    "fixed-egglog": {
+      "unchanged": 3,
+      "tie": 1
+    },
+    "inferred-egglog": {
+      "checked-win": 2,
+      "unchanged": 1,
+      "tie": 1
+    }
+  },
+  "family_totals": {
+    "[\"add\",[\"a\"],[\"xor\",[\"b\"],[\"xor\",[\"b\"],[\"mul\",[\"a\"],[\"b\"]]]]]": {
+      "identity": {
+        "unchanged": 1
+      },
+      "greedy": {
+        "unchanged": 1
+      },
+      "fixed-egglog": {
+        "unchanged": 1
+      },
+      "inferred-egglog": {
+        "checked-win": 1
+      }
+    },
+    "[\"mul\",[\"a\"],[\"xor\",[\"a\"],[\"xor\",[\"a\"],[\"b\"]]]]": {
+      "identity": {
+        "unchanged": 1
+      },
+      "greedy": {
+        "unchanged": 1
+      },
+      "fixed-egglog": {
+        "unchanged": 1
+      },
+      "inferred-egglog": {
+        "checked-win": 1
+      }
+    },
+    "[\"xor\",[\"add\",[\"a\"],[\"b\"]],[\"mul\",[\"a\"],[\"b\"]]]": {
+      "identity": {
+        "unchanged": 1
+      },
+      "greedy": {
+        "unchanged": 1
+      },
+      "fixed-egglog": {
+        "unchanged": 1
+      },
+      "inferred-egglog": {
+        "unchanged": 1
+      }
+    },
+    "[\"add\",[\"literal\"],[\"mul\",[\"a\"],[\"b\"]]]": {
+      "identity": {
+        "unchanged": 1
+      },
+      "greedy": {
+        "tie": 1
+      },
+      "fixed-egglog": {
+        "tie": 1
+      },
+      "inferred-egglog": {
+        "tie": 1
+      }
+    }
+  }
+}

@@ -29,10 +29,12 @@
   "extracted_graph": "ngraph-ir/0 ngraph-i64/0\nsubject authored 00a6c569aa89b645b19eb2060e3b6d16ffdca8d99c1c97ad1ca7a8421124b090 closure -\nslot input i64\nslot input i64\n%4 = input 0\n%5 = const i64 8\n%3 = i64.mul %4 %5\n%6 = input 1\n%2 = i64.add %3 %6\n%7 = const i64 3\n%1 = i64.add %2 %7\n%8 = const i64 5\n%0 = i64.add %1 %8\nout %0\n",
   "certified_matches": true,
   "pair": {
-    "exit": 0,
+    "status": "reported",
     "outcome": "pass",
+    "checker_outcome": "sound",
     "detail": "The pinned checker verifies the equivalence on the retained modules.",
-    "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-pair-wafyzsh4"
+    "exit": 0,
+    "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-pair-oln_z1kb"
   },
   "graphs": {
     "foldable": {
@@ -48,10 +50,12 @@
       },
       "certified_matches": true,
       "pair": {
-        "exit": 0,
+        "status": "reported",
         "outcome": "pass",
+        "checker_outcome": "sound",
         "detail": "The pinned checker verifies the equivalence on the retained modules.",
-        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-pair-wafyzsh4"
+        "exit": 0,
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-pair-oln_z1kb"
       }
     },
     "subtractive": {
@@ -63,10 +67,12 @@
       "certified": null,
       "certified_matches": null,
       "pair": {
-        "exit": 0,
+        "status": "reported",
         "outcome": "pass",
+        "checker_outcome": "sound",
         "detail": "The pinned checker verifies the equivalence on the retained modules.",
-        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-subtractive-5zzes2s8"
+        "exit": 0,
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-subtractive-bxu68gy_"
       }
     },
     "wrapping": {
@@ -78,10 +84,12 @@
       "certified": null,
       "certified_matches": null,
       "pair": {
-        "exit": 0,
+        "status": "reported",
         "outcome": "pass",
+        "checker_outcome": "sound",
         "detail": "The pinned checker verifies the equivalence on the retained modules.",
-        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-wrapping-nwku18vw"
+        "exit": 0,
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-wrapping-5fdsciw_"
       }
     }
   },
@@ -93,11 +101,14 @@
     "wrong-fold": {
       "extracted": "(add (add (add (mul input0 -2) input1) 3) 5)",
       "pair": {
-        "exit": 1,
+        "status": "reported",
         "outcome": "fail",
+        "checker_outcome": "refuted",
         "detail": "The checker refuted the relation, and the counterexample [8, 3] reproduced as a defined-output disagreement.",
-        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-wrong-h1l95dxv"
-      }
+        "exit": 1,
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-noble-wrong-jsl9dqi9"
+      },
+      "refuted": true
     },
     "stale-source": {
       "matches": false
