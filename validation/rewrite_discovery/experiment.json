@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "grammar": {"bits": 64, "ops": ["add", "mul", "xor"], "inputs": ["a", "b"], "constants": [0, 1]},
+  "cost": "tree-nodes-including-leaves",
+  "tie": "canonical-json-lexicographic",
+  "strategies": ["identity", "greedy", "fixed-egglog", "inferred-egglog"],
+  "budget": {"rounds": 4, "variants": 32, "seconds": 5, "smt_ms": 1000},
+  "discovery": {
+    "engine": "local-training-subterm-signature-miner-v1",
+    "samples": [[0, 0], [1, 2], [2, 1], [7, 13], [13, 7], [18446744073709551615, 3], [9223372036854775808, 18446744073709551615]],
+    "pairs": 256,
+    "ruler": {"upstream": "https://github.com/uwplse/ruler", "status": "not-run", "prerequisite": "A pinned Ruler build and a training-only wrapping-u64 language integration are not available locally."}
+  },
+  "tools": {
+    "egglog": {"path": ".tools/egglog/bin/egglog", "rev": "d89bc58adc9b9a87a8f571c5b9ad75d686d226e6", "sha256": "4033cd008b2771c286bfb71d1ab4a675e941d1089f785bb96e43514c48d3ef6a"},
+    "alive-tv": {"path": ".tools/llvm-translation/bin/alive-tv", "rev": "913e1556032ee70a9ebf147b5a0c7e10086b7490", "sha256": "d1822308f8d2877e973dd51f9194cbdb7efd233b898bfee5801d94abaeca572d"}
+  },
+  "fixed_rules": [
+    [["add", "?a", 0], "?a"],
+    [["mul", "?a", 1], "?a"],
+    [["xor", "?a", "?a"], 0]
+  ],
+  "inferred_rules": [[["xor", "?a", ["xor", "?b", "?a"]], "?b"]],
+  "wrong_rules": [[["xor", "?a", "?b"], "?a"]],
+  "controls": {"sound": ["xor", "a", ["xor", "b", "a"]], "wrong-rule": ["xor", "a", "b"], "no-tool": ["xor", "a", ["xor", "b", "a"]]},
+  "training": {"nested-xor": ["xor", "a", ["xor", "b", "a"]]},
+  "holdout": {
+    "add-context": ["add", ["xor", "a", ["xor", ["mul", "a", "b"], "a"]], "b"],
+    "multiply-context": ["mul", "b", ["xor", "b", ["xor", "a", "b"]]],
+    "no-pattern": ["xor", ["add", "a", "b"], ["mul", "a", "b"]],
+    "fixed-tie": ["add", ["mul", "a", "b"], 0]
+  },
+  "regression_only": {"xor-assoc": ["xor", ["xor", "a", "b"], "a"], "sub-zero": ["mul", ["sub", "a", 0], "b"]}
+}

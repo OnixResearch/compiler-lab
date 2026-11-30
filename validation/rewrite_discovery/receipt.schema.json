@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scalar rewrite discovery receipt",
+  "type": "object",
+  "required": ["schema", "status"],
+  "properties": {"schema": {"const": 1}},
+  "oneOf": [
+    {
+      "required": ["reason"],
+      "properties": {"status": {"const": "refused"}, "reason": {"type": "string"}}
+    },
+    {
+      "required": ["identities", "manifest", "tools", "discovery", "cases", "controls", "denominator", "totals", "family_totals"],
+      "properties": {
+        "status": {"const": "complete"},
+        "identities": {"type": "object", "required": ["manifest", "runner"], "additionalProperties": {"$ref": "#/$defs/sha256"}},
+        "manifest": {"type": "object"},
+        "tools": {"type": "object"},
+        "discovery": {"type": "object"},
+        "denominator": {
+          "type": "object", "required": ["cases", "cells"],
+          "additionalProperties": {"type": "integer", "minimum": 0}
+        },
+        "totals": {"$ref": "#/$defs/totals"},
+        "family_totals": {"type": "object", "additionalProperties": {"$ref": "#/$defs/totals"}},
+        "cases": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object", "required": ["term", "family", "rows"],
+            "properties": {
+              "family": {"type": "array"},
+              "rows": {
+                "type": "object", "required": ["identity", "greedy", "fixed-egglog", "inferred-egglog"],
+                "additionalProperties": {"allOf": [{"$ref": "#/$defs/row"}, {"required": ["outcome"]}]}
+              }
+            }
+          }
+        },
+        "controls": {
+          "type": "object", "required": ["sound", "wrong-rule", "no-tool"],
+          "additionalProperties": {
+            "type": "object", "required": ["term", "row", "expected_check", "matched"],
+            "properties": {"row": {"$ref": "#/$defs/row"}, "matched": {"type": "boolean"}}
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "totals": {"type": "object", "additionalProperties": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}},
+    "module": {
+      "type": "object", "required": ["sha256", "llvm"],
+      "properties": {"sha256": {"$ref": "#/$defs/sha256"}, "llvm": {"type": "string"}}
+    },
+    "verdict": {"enum": ["verified", "refuted", "bounded", "unverified"]},
+    "direction": {
+      "type": "object", "required": ["status", "verdict", "argv", "tool", "exit", "stdout", "stderr"],
+      "properties": {"verdict": {"$ref": "#/$defs/verdict"}}
+    },
+    "check": {
+      "type": "object", "required": ["verdict", "directions"],
+      "properties": {
+        "verdict": {"$ref": "#/$defs/verdict"},
+        "directions": {
+          "type": "object", "required": ["forward", "reverse"],
+          "additionalProperties": {"$ref": "#/$defs/direction"}
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "required": ["strategy", "rules", "source", "source_cost", "candidate", "candidate_cost", "candidate_module", "check", "unchanged", "transform"],
+      "properties": {
+        "rules": {"type": "array"},
+        "source": {"$ref": "#/$defs/module"},
+        "source_cost": {"type": "integer", "minimum": 1},
+        "candidate_cost": {"type": ["integer", "null"], "minimum": 1},
+        "candidate_module": {"anyOf": [{"$ref": "#/$defs/module"}, {"type": "null"}]},
+        "check": {"anyOf": [{"$ref": "#/$defs/check"}, {"type": "null"}]},
+        "unchanged": {"type": ["boolean", "null"]},
+        "transform": {"type": "object", "required": ["status"]},
+        "outcome": {"enum": ["checked-win", "unchanged", "tie", "higher-cost", "refuted", "bounded", "unverified", "baseline-bounded", "baseline-unverified"]}
+      }
+    }
+  }
+}
