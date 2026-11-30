@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "scope": "Linux native candidate refusal rows. No row is native execution, replay, or timing evidence.",
+  "rows": [
+    {
+      "id": "guest-receipt",
+      "outcome": "excluded_evidence",
+      "class": "guest_evidence_excluded",
+      "detail": "Apple-container guest receipt",
+      "stage_evidence": "none",
+      "native_evidence": false
+    },
+    {
+      "id": "missing-bubblewrap",
+      "outcome": "isolation_unavailable",
+      "class": "host_prerequisite",
+      "detail": "/usr/bin/bwrap",
+      "stage_evidence": "none",
+      "native_evidence": false
+    },
+    {
+      "id": "missing-namespace",
+      "outcome": "isolation_unavailable",
+      "class": "host_prerequisite",
+      "detail": "namespace probe",
+      "stage_evidence": "policy_probe",
+      "native_evidence": false
+    },
+    {
+      "id": "denied-private-read",
+      "outcome": "malformed_assembly",
+      "class": "boundary_denial",
+      "detail": "synthetic private path",
+      "stage_evidence": "verified_assembly",
+      "native_evidence": false
+    },
+    {
+      "id": "missing-target-tool",
+      "outcome": "isolation_unavailable",
+      "class": "host_prerequisite",
+      "detail": "Locate Linux prerequisite /usr/bin/",
+      "stage_evidence": "none",
+      "native_evidence": false
+    },
+    {
+      "id": "malformed-candidate-bytes",
+      "outcome": "malformed_assembly",
+      "class": "candidate_bytes",
+      "detail": "assembler diagnostic",
+      "stage_evidence": "verified_assembly",
+      "native_evidence": false
+    }
+  ]
+}

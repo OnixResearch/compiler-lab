@@ -11,3 +11,25 @@
 - [ ] [serial] Exercise a correct candidate, a wrong result, a denied access, and a deadline on Linux. r[linux_candidate.admission]
 
 The Darwin refusal control passed before assembly or execution. The local ARM64 guest runs Ubuntu 24.04 without the Debian 13 tool closure. No eligible Linux run supplied policy or execution evidence.
+
+## Evidence
+
+The host control runs on any host:
+
+```sh
+sh src/native_candidate/check-linux.sh target/debug/compiler-lab --host-control
+```
+
+An ineligible host reports `isolation_unavailable` before any tool launch.
+The control refuses a `linux-stages` directory, an `isolation-*` stage record, a candidate object, a final byte file, or a tool identity.
+The refusal matrix keeps a guest receipt, a missing Bubblewrap, a missing namespace, a denied private read, a missing target tool, and malformed candidate bytes apart.
+
+The refusal rows and the full control need an eligible non-root Linux AArch64 host:
+
+```sh
+sh src/native_candidate/check-linux.sh target/debug/compiler-lab --refusals
+sh src/native_candidate/check-linux.sh target/debug/compiler-lab
+```
+
+No eligible host ran these commands.
+Native assembly, execution, replay, and timing evidence remain absent.

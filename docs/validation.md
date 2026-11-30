@@ -81,6 +81,9 @@ Read the report and each stage before you interpret a process exit.
 | `1` | A check failed, remained unverified, or lacked a tool |
 | `2` | Invalid arguments or a command error |
 
+The `Validation:` line shows the `outcome` label from `report.json` when present.
+For a report without an outcome label, `passed: true` prints `pass` and `passed: false` prints `fail`.
+
 A missing optional tool produces `unavailable`.
 A tool that exists but cannot start also produces `unavailable`, with the start failure in the report.
 The command does not substitute another tool.
@@ -88,6 +91,12 @@ An `unverified` result does not establish a compiler defect.
 Inspect archived stdout, stderr, identities, timeout records, and storage records.
 Keep control failures separate from candidate defects.
 Preserve complete outputs for replay.
+
+The final storage check measures usage once after the first write of `report.json` and before the write of `storage.json`.
+If a storage limit stops the run, the used and free byte counts in `storage.json` match the counts in the error.
+
+If the final storage check fails, `passed` is `false`. The top-level `outcome` and `detail` describe the storage failure.
+If the validation check also failed, `before_storage_check` keeps its original `outcome` and `detail` fields when present.
 
 Common defaults select Rust `1.99.0`, a 30,000 ms process timeout, 2,048 MiB maximum storage, and 1,024 MiB minimum free space.
 `--timeout-ms` accepts 1 through 3,600,000.
@@ -100,13 +109,26 @@ These limits do not create an OS sandbox.
 
 `revisions` compiles complete source snapshots.
 It compares non-incremental builds with clean and retained rustc incremental state.
-`--sequence` accepts schema 1 JSON with expected output and exit code.
+`--sequence` accepts schema 1 JSON with an expected program result or compiler error.
 Revision reports use schema 2.
 Sequence inputs and cache traces use schema 1.
 
 Expected stdout and stderr use exact UTF-8 bytes.
 Lossy display text cannot satisfy either expectation.
 An expected nonzero program exit remains eligible when both streams and the exit code match.
+
+For a compiler error, set `expected` to `{"crate":"probe","code":"E0583","file":"probe/src/main.rs"}`. The `file` field is optional.
+The named crate must produce the requested rustc error without an output artifact. If you specify a file, a primary span must match.
+
+The lane retains the rejected build. It does not execute a program for that revision. Daemon builds do not support this expectation.
+Run the [module rename sequence](../src/validation/revision_fixtures/module-rename.json) with all three cache modes:
+
+```sh
+./target/debug/compiler-lab validate revisions \
+  --sequence src/validation/revision_fixtures/module-rename.json --out runs/revision-rename
+```
+
+The first revision prints `7`. The interrupted rename must produce `E0583`. The repaired revision must print `11`.
 
 ```sh
 ./target/debug/compiler-lab validate revisions \
@@ -230,6 +252,18 @@ Without `--fixture`, the command runs all ten fixtures at both levels.
 ./target/debug/compiler-lab validate conformance \
   --fixture aggregates --fixture cross-crate-generics --out runs/validation-conformance
 ```
+
+#### Switch constant evaluation
+
+```sh
+./target/debug/compiler-lab validate conformance \
+  --mode switch-ctfe --out runs/switch-ctfe
+```
+
+This mode uses all 24 fixed switch shapes. It compiles each kernel in a constant expression and calls the same kernel with external inputs.
+At O0 and O3, the checker compares each of the 370 constant results and each runtime result with the case model.
+
+`rows.json` records the shape, input pair, and expected word. The process logs retain both output words. A mismatch names the shape, row, and lane.
 
 #### Rust release corpus
 
@@ -537,6 +571,34 @@ It checks their recorded digests and re-runs the normalized checks.
 A changed source, executable, tool, driver, command file, or decoded record reports `harness_error`.
 The replay keeps the original outcome, so an unavailable inspection stays `unavailable`.
 This replay does not supply live debugger, GDB, rr, or isolation qualification.
+
+#### Optimized debugger locations
+
+Use `--optimized` to check the same fixture at O2. Without this option, the O0 frame and local checks do not change.
+
+```sh
+./target/debug/compiler-lab validate debugger --optimized --out runs/debugger-o2
+```
+
+On Darwin, use a linker, SDK, and `dsymutil` from a compatible tool set.
+The [arm64 receipt](../validation/optimized_debugger_locations/receipt.json) uses Apple Command Line Tools for `CC`, `LINKER`, `SDKROOT`, and `DEVELOPER_DIR`.
+A zero compiler exit without the packed DWARF file does not supply O2 debug evidence.
+
+The O2 report retains the module identity, debug file digest, requested markers, resolved addresses, and inline call sites.
+Each live stop needs the requested breakpoint and location ID, a new stop ID, and one matching fixture frame.
+An inline call site identifies the caller frame, not the local scope of the inline function.
+Only a confirmed frame can supply `scalar`, the two `pair` fields, or `seed`. The fixture caller supplies `outer_seed`.
+
+`checks[].status` distinguishes an unresolved source marker, an unavailable local, an incorrect type, and an incorrect readable value.
+After both stops pass, the checker compares the same second scalar with the stale first value of `-37` instead of `-32`.
+The control must reject that value in the same frame. Replay also checks the retained debug file digest.
+
+| Rust 1.99.0 build | Static locations for fixture lines 11 and 14 | Live stops |
+| --- | --- | ---: |
+| O0 | `debugger_fixture.rs:11` and `debugger_fixture.rs:14` | 0 |
+| O2 | Two addresses at `hint.rs:491`, with inline call sites at fixture lines 11 and 14 | 0 |
+
+LLDB reported a launch permission error for both builds. Neither result supplies live local values.
 
 ### Source mutations
 
@@ -869,14 +931,20 @@ python3 validation/abi_cafe/run.py \
 ```
 
 The runner checks the host triple against the manifest.
-It requires the `cc_calls_rustc` and `rustc_calls_cc` pairings to reach the check phase and pass every function.
+Both `cc_calls_rustc` and `rustc_calls_cc` must reach the check phase. Each direction needs one explicit result for each of the four declared functions.
 The [receipt](../validation/abi_cafe/receipt.json) records the tool and compiler identities, the manifest and interface hashes, the command, the per-pairing results, and the retained artifacts.
 The generated sources, caller and callee objects, static libraries, wrappers, and executables stay under `runs/abi-cafe/`.
 The work directory is ignored by Git.
 
-The negative control changes one recorded subtest value, removes the check phase, removes one pairing, and changes the convention.
-The runner rejects all four.
-A build-only or missing-pairing report cannot pass.
+ABI Cafe supplies separate lists of qualified function names and results. The checker matches them by position after it checks their lengths.
+Each name must identify the declared interface, options, call direction, and function. An absent result, extra row, or duplicate name cannot establish agreement.
+
+`verdict.pairs` records the result for each function by direction. The checker derives the summary from those results and compares it with the upstream flags and counts.
+`incomplete` means that evidence is missing or ambiguous. `value-error` names the function that failed a comparison, even if the upstream summary claims success.
+
+The report controls remove one result, remove both result lists, duplicate a name, and change a summary count. Each change prevents a pass.
+They also check a labeled value error, a build without a check, a missing direction, and a different convention.
+`report_controls` records each refusal. `run.report` and `run.report_sha256` identify the raw ABI Cafe output.
 
 The value control builds a C caller and a Rust callee with the same `repr(C)` signature.
 The callee returns one more than the expected sum.
@@ -896,6 +964,31 @@ The linker options are the ABI Cafe invocation.
 A failed pairing is an interoperability finding pending attribution.
 The lane does not add an ABI to the default `run` or `all` commands.
 
+#### Four- and five-field floating-point records
+
+The separate [floating-point profile](../validation/abi_cafe/float_records/profile.json) tests records on both sides of the Arm four-member limit for homogeneous floating-point aggregates.
+The [interface](../validation/abi_cafe/float_records/tests/float_records.kdl) declares `carry4(Float4) -> Float4` and `carry5(Float5) -> Float5`.
+Each field uses `float` in C and `f32` in Rust. The test does not use floating-point arithmetic.
+
+Use the same ABI Cafe installation on native `aarch64-apple-darwin` with `rustc` and a Clang-compatible `cc`:
+
+```sh
+python3 validation/abi_cafe/float_records/run.py
+```
+
+The runner checks both compiler targets before it runs ABI Cafe. A different target gives `unsupported`, not a pass.
+It compiles size, alignment, type, and offset assertions against the generated caller and callee definitions in both languages.
+`Float4` occupies 16 bytes and `Float5` occupies 20 bytes. Both use four-byte alignment.
+
+Each call direction needs a result for both functions. For each argument and return field, the runner compares both callback observations with the manifest's binary32 word.
+The [receipt](../validation/abi_cafe/float_records/receipt.json) records the tools, layouts, per-direction results, field words, and controls.
+New runs write `runs/abi-cafe-float/receipt.json`. Use its `work` field to find the generated sources, archives, binaries, and command logs.
+
+The [alternate C callee](../validation/abi_cafe/float_records/swap.c) keeps the `carry5` signature and swaps return fields `a` and `b`.
+The control accepts only those two differences at the Rust caller after a successful build, link, and execution.
+A missing `carry5` result is incomplete. A rejected C build supplies no field observations.
+A pass shows that these compilers exchanged the recorded values. It does not identify the physical registers or establish arithmetic accuracy.
+
 ### Wasm fuzz and shrink
 
 The opt-in lane generates integer modules with wasm-tools and executes them with Wasmtime's Cranelift and Winch backends. The lane is default off.
@@ -914,29 +1007,64 @@ python3 validation/wasm_fuzz/run.py \
 The setup script fetches the pinned release archives and checks each binary digest.
 The receipt records the versions the pinned binaries report.
 
-The profile disables GC, reference types, SIMD, threads, exceptions, tail calls, memory64, and bulk memory.
-The export contract has an i32 `f` and an i64 `g`.
-Twelve seeds agree on the `f` result and the normalized trap.
-wasmi 2.0.2 agrees on the same result and trap.
-The boundary `(0, 0)` call and the `g` export agree across the engines.
-A labeled faulty Winch adapter is shrunk under the same predicate.
-The minimized disagreement replays under the same predicate and engines.
-A loop module under a 1000-unit fuel budget stops with `all fuel consumed` on all three engines.
-The lane records that stop as inconclusive.
-The 12 admitted modules contain no `br`, `br_if`, `br_table`, or `call` instructions.
-The export bodies are `unreachable`.
-A dedicated branch fixture exercises one `br`, one `br_if`, and one internal call.
-Cranelift, Winch, and wasmi agree on its result 3.
-The 12 seed modules still carry the zero-branch limit.
+Both corpora use the same export contract and disable GC, reference types, SIMD, threads, exceptions, tail calls, memory64, and bulk memory.
+For each module, the lane compares `f(3, 5)`, `f(0, 0)`, and `g(7)` separately on three engines.
+An integer result needs a successful exit and one word of the declared width. A matching `unreachable` trap counts as a trap, never as a word.
+
+| Corpus | Generator input per seed | Distinct modules from 12 seeds | Matched words | Matched traps | Inconclusive fuel stops |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Legacy | UTF-8 seed | 5 | 0 | 36 | 0 |
+| Numeric | 512 bytes from SHAKE256, `--disallow-traps true` | 12 | 21 | 0 | 15 |
+
+Each call has a 10,000-unit fuel limit. Fuel exhaustion does not establish agreement. The numeric corpus needs integer results for all three calls.
+The branch fixture returns `3`, `0`, and `7`. A separate loop exhausts its 1,000-unit budget on all three engines.
+
+The reducer links `f` through an `(i32, i32) -> i32` import. It adds one to the Winch word only after both backends return equal integers.
+This labeled adapter fault does not show a compiler defect.
+
+Replay checks both retained binaries, their digests, the engine identities, and the actual observations.
+The v1 predicate accepted traps without integer results. Use a v2 receipt for numeric evidence.
+
+```sh
+python3 validation/wasm_fuzz/run.py --replay validation/wasm_fuzz/receipt.json \
+  --wasmtime .tools/wasm-fuzz/bin/wasmtime --wasmi .tools/wasm-fuzz/bin/wasmi \
+  --out runs/wasm-fuzz/replay.json
+```
+
 The malformed, invalid, unsupported, and missing-engine controls are rejected.
 The malformed control is a missing file.
 The invalid control is a module with a broken binary header.
 The unsupported control is a valid SIMD module outside the lane profile.
 The four classes stay distinct in the receipt.
 
-The [receipt](../validation/wasm_fuzz/receipt.json) records the exports, profile, cases, interpreter, fault, and controls.
+The [receipt](../validation/wasm_fuzz/receipt.json) records each call and the reduced module bytes. The [replay](../validation/wasm_fuzz/receipt-replay.json) records the rerun.
 Cranelift and Winch share Wasmtime. wasmi is the independent interpreter.
 The lane stays default off.
+
+### Wasm binary32 addition
+
+This opt-in check compares one runtime `f32.add` with [Berkeley SoftFloat 3e](https://www.jhauser.us/arithmetic/SoftFloat.html).
+The [Wasm export](../validation/wasm_f32_add/add.wat) receives two `i32` operands and returns the result bits as `i32`.
+The oracle calls `f32_add` on the same words with round-to-nearest, ties-to-even. Neither side reads a decimal floating-point value.
+
+```sh
+python3 nix/setup-wasm-fuzz.py
+python3 validation/wasm_f32_add/oracle.py
+python3 validation/wasm_f32_add/run.py --out runs/wasm-f32-add/receipt.json
+python3 validation/wasm_f32_add/run.py --replay runs/wasm-f32-add/receipt.json \
+  --out runs/wasm-f32-add/replay.json
+```
+
+The oracle setup checks the release archive digest before it builds the executable. Use `--archive` to supply a local `SoftFloat-3e.zip`.
+The build needs a little-endian host and a GCC-compatible C compiler. The Wasm setup pins the macOS arm64 binaries.
+Use `--wasm-tools`, `--wasmtime`, and `--wasmi` to select local binaries. Use `--engine` to select a subset of the engines.
+
+The [corpus](../validation/wasm_f32_add/vectors.json) covers both halfway ties, negative zero, subnormals, and finite overflow.
+The [receipt](../validation/wasm_f32_add/receipt.json) records nine exact matches on each of Cranelift, Winch, and wasmi.
+The runner excludes two NaN operand pairs and one pair of opposite infinities before execution. It does not compare exception flags or NaN payloads.
+
+The two labeled controls change a subnormal result and the sign of zero. The bit comparison rejects both changes.
+Replay needs the same module, operand words, oracle build, and engine identities. A missing tool cannot supply a match.
 
 ### P4 to Rust pilot
 
@@ -1380,14 +1508,27 @@ The mode does not claim complete upstream coverage. The lane stays default off.
 
 The opt-in lane runs frozen pass pipelines over one integer function and submits each pair. The lane is default off.
 
-Run:
+Use LLVM 21.1.8 `opt`, `llc`, and `clang` on `PATH`, and build `target/debug/compiler-lab`.
+Save a reference that includes the held-out `mul` case:
 
 ```sh
-python3 validation/llvm_pipelines/run.py \
-  --opt /path/to/llvm-21.1.8/bin/opt \
-  --compiler-lab target/debug/compiler-lab \
-  --out validation/llvm_pipelines/receipt.json
+python3 validation/llvm_pipelines/run.py --held-out \
+  --out runs/llvm-pipeline-receipts/reference.json
 ```
+
+Replay the same fixtures with a distinct output:
+
+```sh
+python3 validation/llvm_pipelines/run.py --held-out \
+  --replay runs/llvm-pipeline-receipts/reference.json \
+  --out runs/llvm-pipeline-receipts/fresh.json
+```
+
+The runner reads the reference once before it clears `runs/llvm-pipelines/`.
+Keep the reference outside that directory.
+
+If the output names the reference, replay stops before cleanup.
+This check includes the default output, symbolic links, and hard links.
 
 The input is one two-i64 add function at x86_64.
 The identity, mem2reg, and simplifycfg candidates agree on 16 boundary pairs.
@@ -1396,18 +1537,105 @@ The default O2 pair is unsupported because the derived `local_unnamed_addr` attr
 The declared `sub` control is refuted as expected.
 The malformed IR and invalid pipeline controls are rejected.
 
-The default O2 object is 520 bytes; the identity, mem2reg, and simplifycfg objects are 760 bytes.
+The `sizes` block records x86-64 object file sizes in bytes.
 The O2 opt time is 0.021 s; the candidate times are about 0.011 s.
 The host is arm64, so the runtime uses an arm64 object profile.
 The arm64 harness builds and runs all four objects; each output is 8.
 The identity takes 0.31 s; the other three take about 0.18 s.
 The x86_64 size profile and the arm64 runtime profile stay separate.
+
 The held-out `mul` function runs the same four pipelines.
 The identity, mem2reg, and simplifycfg pairs are unverified; the O2 pair is unsupported.
-The held-out objects are 760 bytes for three pipelines and 520 bytes for O2.
-The [receipt](../validation/llvm_pipelines/receipt.json) records the pipelines, modules, requests, outcomes, controls, times, sizes, runtime, and held-out run.
-A `--replay` run compares the input, outputs, pairs, control, controls, and held-out block.
+The [earlier receipt](../validation/llvm_pipelines/receipt.json) records both fixtures and their object file sizes.
+
+Replay compares the schema, input, outputs, pair results, controls, and held-out observations. It excludes elapsed times.
+If the reference includes `function_bytes`, replay also compares that block. Older references do not establish a function size or digest.
+If you omit `--held-out` for a reference that includes `mul`, replay writes the fresh receipt and exits with `replay mismatch: held_out`.
+Agreement means that the observations match. It does not prove equivalence.
+
 The lane stays default off.
+
+#### Named function bytes
+
+The runner uses `llvm-readobj` beside `llc` to measure the x86-64 ELF objects. Use `--llvm-readobj PATH` to select another inspector.
+`function_bytes.settings` identifies the target, data layout, tools, and flags. The arm64 execution profile uses different objects.
+
+In `function_bytes.fixtures`, each entry identifies the source fixture and one object per pipeline.
+Each object row records the pipeline, input IR digest, object digest, and file size.
+The inspector needs one defined function symbol with a nonzero extent inside an executable section.
+It records the section size, function offset, function size, digest of the exact bytes, and relocations inside the function.
+
+An absent or invalid symbol gives `unavailable`, not the section size. A readable object keeps its file size and digest.
+`vs_identity` compares the same entry under the same code generation settings. It compares size and digest separately.
+
+LLVM 21.1.8 results:
+
+| Pipeline | Object bytes per fixture | `add` function bytes | `mul` function bytes |
+| --- | ---: | ---: | ---: |
+| Identity, `mem2reg-instcombine`, `simplifycfg-instcombine` | 760 | 5 | 8 |
+| `default<O2>` | 520 | 5 | 8 |
+
+All four function digests matched within each fixture. Equal relocatable bytes do not prove equal linked behavior or speed.
+
+### Native vector loops and tails
+
+The opt-in [batch profile](../validation/native_vector_batches/run.py) checks an unsigned map over 116 input pairs.
+It uses the ordered inputs from scalar seed 17 at size 3 and fixes the three arithmetic steps in the [case](../validation/native_vector_batches/case.json).
+The runner replays the case before compilation and compares the current model with the [frozen words](../validation/native_vector_batches/expected.json).
+
+Use `target/debug/compiler-lab`, native Clang, and Python 3 with PyYAML 6.0.3:
+
+```sh
+python3 validation/native_vector_batches/run.py
+```
+
+Only the batch source lets Clang inline the scalar body. The ordinary scalar emitter does not change.
+Both builds use the same batch loop, target, and separately compiled harness.
+The vector build uses `-O3`. The scalar control adds `-fno-vectorize -fno-slp-vectorize`.
+
+For each runtime length from 0 through 116, the harness starts with a fresh output buffer.
+The checker compares every requested word with the model. It also checks the entire untouched suffix and both guard words.
+The wrong-word controls change the last requested word or the first suffix word at length 9.
+
+The [receipt](../validation/native_vector_batches/receipt.json) records the sources, commands, objects, executed binaries, and optimization records by digest.
+`semantics` describes the output checks. `vectorization` needs a successful Clang remark for the exact function, file, line, and column.
+If both builds match the model but Clang does not report vectorization of the loop, the runner reports `not-vectorized` instead of coverage.
+
+On arm64 Darwin, Clang 21.1.8 reported width 2 and interleave count 4 for `lab_batch`. The scalar control had no such record.
+The two-loop control rejected the second loop's record as evidence for the first loop in the same function.
+These checks do not measure speed or prove memory safety.
+
+New runs write `runs/native-vector-batches/receipt.json`. Its `work` field names the directory with the complete word traces and compiler records.
+
+### HotSpot method compilation
+
+The opt-in [Java profile](../validation/hotspot_method/run.py) checks scalar seed 17 at size 3.
+Use the debug CLI, Python 3.11 or later, and a HotSpot JDK with C2:
+
+```sh
+python3 validation/hotspot_method/run.py
+```
+
+Use `--jdk` to select a JDK home instead of `java` on `PATH`.
+The runner checks the case and the 116 ordered model words against their frozen digests.
+It compiles `Case.java` once and checks the `Case.class` digest before and after each launch.
+Each process has separate stdout, stderr, and XML files. A result line must contain one unsigned decimal word.
+
+The [HotSpot 21.0.11 receipt](../validation/hotspot_method/receipt.json) separates `semantics` from `compilation`:
+
+| Launch | Model words matched | Normal C2 installation for `Case.generated(long, long)` |
+| --- | ---: | --- |
+| Interpreter (`-Xint`) | 116 of 116 | None in the log |
+| Default | 116 of 116 | None in the log |
+| Forced C2 | 116 of 116 | Compile ID 1. The runtime recorded an uncommon trap and then marked the entry not entrant. |
+
+The forced launch uses `-Xcomp -Xbatch -XX:-TieredCompilation` and limits compilation to `Case::generated`.
+Only a normal `nmethod` for `Case generated (JJ)J` with compiler `c2` counts as an installation.
+A queued task, an on-stack replacement entry, or a compiler plan for a trap does not count.
+The checker reads runtime events from a complete log for the same process and joins them by compile ID.
+
+The absence of a separate entry does not exclude inlining. An installation record does not identify which input rows used that entry.
+The runner writes `runs/hotspot-method/receipt.json`. Its `work` field names the directory with the class, commands, result streams, and complete logs.
 
 ### xDSL SMT pair and PDL checks
 
@@ -1475,8 +1703,19 @@ The denied severity exits nonzero and keeps the 5 effect findings.
 The proposal gate applies the manual suggestion to a copy with the Unicode prefix. The original and suggested programs print 42.
 The gate checks the source-fuzz screen on the suggested source.
 A `43` replacement prints 43 and is rejected.
-The parts diagnostic is rejected as ambiguous. The stale source is rejected.
+
+The gate accepts one `MachineApplicable` edit for the declared file. It checks the complete source digest before it uses the UTF-8 byte offsets.
+A suffix change returns `stale-source` without edited text. The parts diagnostic fails as ambiguous.
 The crash control writes one valid message and exits nonzero, and the lane refuses it.
+
+Run the built-in rustc control without Dylint:
+
+```sh
+python3 validation/dylint/run.py --rustc-only --out runs/dylint/e0384.json
+```
+
+The pinned compiler reports `E0384` and suggests `mut ` after a Unicode comment. The gate applies that insertion to a copy.
+The edited program must exit zero and write exactly `42\n`. The report retains the original diagnostic, edit span, source digests, output bytes, and stale verdict.
 
 `--replay <receipt>` reruns the diagnostics and checks the toolchain, library, profile, fixture, command, and findings identities.
 `--max-storage-mib 1` reports `storage-limit` for the work directory.
@@ -3581,6 +3820,93 @@ Launch failure does not count as denial.
 Reports retain bytes, permissions, OS errors, commands, snapshots, and executable hashes.
 The report holds `cases`, `executables`, and `source_snapshots`.
 
+### Native Linux candidate boundary
+
+The Linux candidate runner needs an eligible host.
+The host is a non-root Linux AArch64 host.
+It supplies unprivileged user namespaces and the Debian 13 ARM64 toolchain.
+Install `bubblewrap gcc libc6-dev clang-19 llvm-19 lld-19 musl-dev jq`.
+The runner denies network access.
+It admits only named read-only tools, libraries, and inputs.
+
+A missing prerequisite or a failed policy probe stops the run.
+The run then starts no candidate.
+The [control script](../src/native_candidate/check-linux.sh) keeps that fail-closed policy.
+Build the CLI on the eligible host.
+Run the host control first on any host:
+
+```sh
+nix develop --command cargo build --locked
+sh src/native_candidate/check-linux.sh target/debug/compiler-lab --host-control
+```
+
+An ineligible host reports `isolation_unavailable` before any tool launch.
+The control refuses a report with a `linux-stages` directory, an `isolation-*` stage record, a candidate object, a final byte file, or a tool identity.
+The control applies to a non-Linux host, a non-AArch64 host, and a root or elevated process.
+
+Run the refusal rows and the full control on an eligible host:
+
+```sh
+sh src/native_candidate/check-linux.sh target/debug/compiler-lab --refusals
+sh src/native_candidate/check-linux.sh target/debug/compiler-lab
+```
+
+The full control checks assembly, inspection, runner build, and execution.
+It also checks a wrong result, a denied private read, a malformed assembly, and a deadline.
+It retains a policy digest and a cleanup state for each stage.
+The unavailable control needs only an ineligible host:
+
+```sh
+sh src/native_candidate/check-linux.sh target/debug/compiler-lab --unavailable
+```
+
+The [refusal matrix](../src/native_candidate/fixtures/linux-refusals.json) keeps these rows apart:
+
+| Row | Outcome | Distinguishing evidence |
+| --- | --- | --- |
+| Guest receipt | `excluded_evidence` | The target matrix keeps `guest` null. It excludes Apple-container guest receipts and teacher runs. |
+| Missing Bubblewrap | `isolation_unavailable` | The detail names `/usr/bin/bwrap`. No `linux-stages` directory exists. |
+| Missing namespace | `isolation_unavailable` | The detail names the namespace probe. No assembly stage record exists. |
+| Denied private read | `malformed_assembly` | The detail names the synthetic private path. The assembly stage record is `verified`. |
+| Missing target tool | `isolation_unavailable` | The detail names the absent `/usr/bin` tool. No `linux-stages` directory exists. |
+| Malformed candidate bytes | `malformed_assembly` | The detail names the assembler diagnostic. It does not name the private path. |
+
+The denied private read and the malformed candidate share one outcome label.
+Their stage evidence and detail differ.
+A guest receipt and a teacher receipt are not native boundary evidence.
+Only a verified stage record with a policy digest supports a native stage.
+
+A row that the host cannot exercise stays `not_observed`.
+The evidence file names each row as `observed` or `not_observed`.
+A `not_observed` row supplies no refusal evidence.
+
+The Linux model target matrix keeps host, guest, artifact target, and stage status apart.
+The `aarch64-unknown-linux-gnu` runtime stays `not_run` without a matching host.
+The `x86_64-unknown-linux-gnu` runtime stays `isolation_unavailable`.
+The teacher and mnemonic stages do not supply candidate execution.
+The guest arm supplies no native Linux host evidence.
+
+The campaign worker uses the same host policy.
+The isolated campaign selects the worker with `--execution-policy linux`.
+It keeps C compilation and execution and CLIF work outside the trusted parent.
+A selected stage without a worker path reports unavailable.
+The report keeps the requested and effective policy and the tool identities.
+Replay refuses when the retained policy is absent.
+
+These stages remain unverified:
+
+- Native assembly and inspection on the selected host.
+- Native execution, buffer results, and ABI results.
+- A wrong result and a deadline on the selected host.
+- Replay with the retained policy and artifact identity.
+- Timing from the kernel batch.
+- The isolated campaign worker path for C and CLIF cases.
+- Native x86-64 candidate admission and execution.
+- A mnemonic roundtrip with the pinned Linux tools.
+
+No eligible host supplied these results.
+This section records no native execution, replay, or timing result.
+
 ### Repair acceptance protocol
 
 ```sh
@@ -4805,9 +5131,15 @@ The frozen rule folds constant additions.
 The `foldable` graph changes, and the other two graphs stay unchanged.
 The extracted `foldable` graph must match the producer's certified `foldable-rewritten` graph.
 `validate llvm-pair` checks each original and extracted pair with the pinned Alive2 checker under the all-u64-pairs relation.
+
 The identity control keeps the original graph.
-A wrong subtraction fold fails the pair check.
 A changed source constant does not match the certified graph.
+
+The wrong-fold control replaces constant addition with subtraction. The pair command must exit with code 1.
+Its report must record `outcome: fail` and `checker.outcome: refuted`.
+A concrete disagreement without a checker verdict does not satisfy the control. Neither does a missing report, an invalid report, or a timeout.
+
+`controls.wrong-fold.refuted` records the decision. Its `pair` entry keeps the exit code, report status, pair outcome, checker outcome, and diagnostic.
 The run records each source, the certified graph, the rules, the extracted terms, the pair results, and the controls.
 The producer's graph-to-LLVM lowering stays trusted.
 The rule covers non-overflowing i64 constants only.
@@ -5008,7 +5340,7 @@ A failing benchmark names its first failing row, and each row prints the snake_c
 An incompatible benchmark baseline joins its reasons as separate sentences.
 A synthesis parameter reaches the netlist simulation, so the retained netlist holds no parameter override.
 A guided case line matches every count to its noun.
-A campaign case line names its first outcome that is not a pass.
+A campaign case line names the first failure, or the first unresolved outcome if no backend fails.
 A MIR source preparation failure keeps its own outcome rather than a bare fail.
 A refused Terrane runtime keeps the cause that its evidence recorded.
 A passing corpus names the project count that passed.
@@ -5017,7 +5349,7 @@ A teacher corpus names its record count, and its outcome uses the shared vocabul
 A refused native command names its exit state or its signal.
 A proof stage names its process status, and it never shows a Rust debug name.
 A campaign counts an unresolved case apart, and it exits successfully only on a pass.
-A replay line names its first outcome that is not a pass.
+A replay line uses the same case verdict as the campaign.
 A passing native candidate names the comparison count that agreed.
 A repeated RTL or harness input names its path rather than judging a broken closure.
 A shallow protocol bound stays unverified, and only a rejected safety property fails.
@@ -5066,7 +5398,7 @@ A bundle without its netlist names its outcome and the cause.
 A frozen contract mismatch names its differing fields.
 A refused comparability key names the digest that the baseline holds.
 A comparison reason ends with one full stop.
-A replay report and each executed bundle report name their outcome, their verdict, and their first cause, and the cause reads as one sentence.
+A replay report and each executed bundle report name their outcome and verdict. The detail identifies the selected cause.
 A campaign result names the same three fields.
 A guided trial names its outcome.
 A blocked LLVM translation lane names its cause, and a shared cause appears once.

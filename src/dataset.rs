@@ -1,4 +1,5 @@
 //! Teacher corpus records and canonical scalar and bounded-buffer identities.
+mod linux_target;
 mod overlap;
 pub mod partition;
 use crate::case::Case;
@@ -188,6 +189,20 @@ pub(crate) fn decode_case(path: &Path, bytes: &[u8]) -> Result<Case> {
     case.validate()
         .with_context(|| format!("The case file at {} fails validation", path.display()))?;
     Ok(case)
+}
+
+fn append_byte_directives(source: &mut String, bytes: &[u8]) {
+    use std::fmt::Write;
+    for chunk in bytes.chunks(16) {
+        source.push_str(".byte ");
+        for (index, byte) in chunk.iter().enumerate() {
+            if index != 0 {
+                source.push(',');
+            }
+            write!(source, "{byte}").expect("Writing to a String succeeds");
+        }
+        source.push('\n');
+    }
 }
 
 /// One decoded instruction from the pinned disassembler.
@@ -439,11 +454,19 @@ fn mnemonic_target(
 pub fn run(options: Options) -> Result<bool> {
     let session = options.common.session()?;
     let timeout = std::time::Duration::from_millis(options.common.timeout_ms);
+    let linux = linux_target::build_profile();
+    if linux.is_some() {
+        session.write("linux-target-prerequisites.json", &linux_target::prerequisites()?)?;
+    }
     let teacher_executable = file_digest(&std::env::current_exe()?)?;
     let mut records: BTreeMap<String, (Case, Vec<Value>)> = BTreeMap::new();
     for path in &options.case {
         let case = read_case(path)?;
-        let id = semantic_identity(&case)?;
+        let id = if linux.is_some() {
+            digest(&serde_json::to_vec(&linux_target::linux_specification(&case))?)
+        } else {
+            semantic_identity(&case)?
+        };
         let checker = json!({"seed": case.seed, "inputs": case.inputs, "buffers": case.buffers,
             "expected": case.expected(), "source_path": path});
         records
@@ -472,24 +495,24 @@ pub fn run(options: Options) -> Result<bool> {
         let record = (|| -> Result<Value> {
             let (program, artifact) =
                 NativeProgram::compile_with_artifact(&case, &options.optimization)?;
+            if artifact.target.contains("linux") {
+                linux_target::Profile::for_target(&artifact.target)
+                    .context("The teacher target has no supported GNU/Linux ABI profile")?
+                    .check_teacher(&artifact)?;
+            }
             let source = case.to_rust_probe("candidate");
             let entry = if artifact.target.contains("apple") {
                 "_candidate"
             } else {
                 "candidate"
             };
-            let mut assembly = format!(".text\n.p2align 2\n.globl {entry}\n{entry}:\n");
-            for bytes in artifact.bytes.chunks(16) {
-                assembly.push_str(".byte ");
-                assembly.push_str(
-                    &bytes
-                        .iter()
-                        .map(u8::to_string)
-                        .collect::<Vec<_>>()
-                        .join(","),
-                );
-                assembly.push('\n');
-            }
+            let assembly = if let Some(profile) = linux {
+                profile.byte_source(&artifact.bytes)
+            } else {
+                let mut assembly = format!(".text\n.p2align 2\n.globl {entry}\n{entry}:\n");
+                append_byte_directives(&mut assembly, &artifact.bytes);
+                assembly
+            };
             fs::create_dir_all(session.root.join(&directory))?;
             fs::write(session.root.join(&directory).join("source.rs"), &source)?;
             fs::write(session.root.join(&directory).join("teacher.s"), &assembly)?;
@@ -497,17 +520,13 @@ pub fn run(options: Options) -> Result<bool> {
                 session.root.join(&directory).join("final.bin"),
                 &artifact.bytes,
             )?;
-            let mnemonic = if options.mnemonic_target {
-                Some(mnemonic_target(
-                    &session.root.join(&directory),
-                    entry,
-                    &artifact.target,
-                    &artifact.bytes,
-                    &options,
-                    timeout,
-                )?)
+            let mnemonic = if !options.mnemonic_target {
+                json!({"status": "not_requested", "reason": "Pass --mnemonic-target to add the experimental mnemonic view."})
+            } else if let Some(profile) = linux {
+                profile.mnemonic(&session.root.join(&directory), &artifact, &options, timeout)
             } else {
-                None
+                mnemonic_target(&session.root.join(&directory), entry, &artifact.target,
+                    &artifact.bytes, &options, timeout)?
             };
             session.write(&format!("{directory}/artifact.json"), &artifact)?;
             let mut agreement = true;
@@ -543,9 +562,13 @@ pub fn run(options: Options) -> Result<bool> {
                 agreement,
                 "The teacher result differs from the independent evaluator"
             );
-            let spec = specification(&case);
+            let spec = if linux.is_some() {
+                linux_target::linux_specification(&case)
+            } else {
+                specification(&case)
+            };
             let compiler_input = case.to_clif()?;
-            let record = json!({"schema": SCHEMA, "semantic_identity": id,
+            let mut record = json!({"schema": SCHEMA, "semantic_identity": id,
                 "structural_group": group, "structural_identity": group_hash, "split": split,
                 "source_language": "The source language is a canonical scalar or bounded-buffer case rendered as Rust.",
                 "prompt": {"source": source, "specification": spec, "entry": entry,
@@ -562,10 +585,7 @@ pub fn run(options: Options) -> Result<bool> {
                     "bytes_sha256": digest(&artifact.bytes),
                     "specification_sha256": digest(&serde_json::to_vec(&spec)?)},
                 "assembly_format": "The assembly holds the exact finalized code and constants as assembler byte directives.",
-                "mnemonic_target": mnemonic.clone().unwrap_or_else(|| json!({
-                    "status": "not_requested",
-                    "reason": "Pass --mnemonic-target to add the experimental mnemonic view.",
-                })),
+                "mnemonic_target": mnemonic,
                 "checker": "checker.json",
                 "checker_sha256": file_digest(&session.root.join(&directory).join("checker.json"))?,
                 "comparison": "comparison.json", "feedback": "feedback.json",
@@ -574,6 +594,10 @@ pub fn run(options: Options) -> Result<bool> {
                 "comparison_identity": input_export.partition.identity()?,
                 "native_artifact_sha256": file_digest(&session.root.join(&directory).join("artifact.json"))?,
                 "correctness_oracle": "independent case evaluator"});
+            if let Some(profile) = linux {
+                record["prompt"]["abi_contract"] = profile.contract(case.buffers.is_some());
+                record["target_stages"] = profile.evidence(&artifact, &record["mnemonic_target"]);
+            }
             session.write(&format!("{directory}/record.json"), &record)?;
             Ok(
                 json!({"semantic_identity": id, "structural_identity": group_hash,
@@ -600,6 +624,10 @@ pub fn run(options: Options) -> Result<bool> {
         "split_rule": {"group": "instruction kinds and operation combinations, without constants or order",
             "eval_modulus": options.eval_modulus, "eval_residue": 0},
         "compiler_lab_executable_sha256": teacher_executable});
+    if linux.is_some() {
+        report["linux_target_prerequisites"] = json!("linux-target-prerequisites.json");
+        report["linux_target_prerequisites_sha256"] = file_digest(&session.root.join("linux-target-prerequisites.json"))?.into();
+    }
     report["byte_overlap"] = overlap::report(&session.root, &entries)?;
     report["records"] = Value::Array(entries);
     session.finish(&report, !failed)
