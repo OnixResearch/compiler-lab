@@ -1,5 +1,6 @@
 use super::super::{Session, hash_file, process_passed};
 use super::model::Product;
+use crate::process::ProcessOutput;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -9,7 +10,7 @@ use std::process::Command;
 #[derive(Debug)]
 pub struct ProcessFailure {
     pub outcome: super::super::Outcome,
-    detail: String,
+    pub(super) detail: String,
 }
 
 impl std::fmt::Display for ProcessFailure {
@@ -37,7 +38,7 @@ fn command_failure_detail(label: &str, output: &crate::process::ProcessOutput) -
     }
 }
 
-pub fn check_process(output: &crate::process::ProcessOutput, label: &str) -> Result<()> {
+fn check_process(output: &ProcessOutput, label: &str) -> Result<()> {
     if process_passed(output) {
         return Ok(());
     }
@@ -46,6 +47,27 @@ pub fn check_process(output: &crate::process::ProcessOutput, label: &str) -> Res
         detail: command_failure_detail(label, output),
     }
     .into())
+}
+
+/// Use only for commands that must succeed. Negative controls inspect their own status.
+pub(super) fn run_checked(
+    session: &mut Session,
+    label: &str,
+    command: &mut Command,
+) -> Result<ProcessOutput> {
+    let output = session.run(label, command)?;
+    check_process(&output, label).map_err(|error| {
+        if let Some(archive) = session.archive(label)
+            && let Ok(relative) = archive.strip_prefix(&session.root)
+        {
+            return error.context(format!(
+                "Command record {}/process.json",
+                relative.display()
+            ));
+        }
+        error
+    })?;
+    Ok(output)
 }
 
 pub fn error_outcome(error: &anyhow::Error) -> super::super::Outcome {
@@ -96,8 +118,7 @@ pub fn execute_product(
     label: &str,
 ) -> Result<Product> {
     let before = hash_file(executable)?;
-    let output = session.run(label, &mut Command::new(executable))?;
-    check_process(&output, label)?;
+    let output = run_checked(session, label, &mut Command::new(executable))?;
     ensure!(
         before == hash_file(executable)?,
         "The executable changed during execution"

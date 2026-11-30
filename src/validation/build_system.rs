@@ -10,7 +10,7 @@ mod model;
 mod nix;
 mod reports;
 
-use super::{CommonOptions, Outcome, Session, hash_file, process_passed};
+use super::{CommonOptions, Outcome, Session, hash_file};
 use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
 use model::{Adapter, BuildRequest, BuildResult, Product, Setup, Stage};
@@ -55,6 +55,49 @@ struct AdapterReport {
     detail: String,
 }
 
+impl AdapterReport {
+    fn from_stages(adapter: Adapter, stages: Vec<Stage>, phase: Phase) -> Self {
+        let (outcome, detail) = match stages
+            .iter()
+            .min_by_key(|stage| outcome_rank(stage.outcome))
+        {
+            None => (
+                Outcome::Unverified,
+                format!("No stage ran for {}.", adapter.name()),
+            ),
+            Some(stage) if stage.outcome == Outcome::Pass => (
+                Outcome::Pass,
+                match phase {
+                    Phase::Prefetch => "Dependency acquisition only. No validation verdict.".into(),
+                    Phase::Validate => String::new(),
+                },
+            ),
+            Some(stage) => {
+                let cause = match (stage.detail.as_str(), &stage.upstream) {
+                    ("", Some(native)) if !native.detail.is_empty() => native.detail.as_str(),
+                    ("", _) => stage.outcome.label(),
+                    (detail, _) => detail,
+                };
+                let request = &stage.request;
+                let mode = if request.fresh { "fresh" } else { "retained" };
+                let detail = super::sentence(format!(
+                    "{} {}/{} ({mode}): {cause}",
+                    adapter.name(),
+                    request.project,
+                    request.revision
+                ));
+                (stage.outcome, detail)
+            }
+        };
+        Self {
+            adapter,
+            stages,
+            outcome,
+            detail,
+        }
+    }
+}
+
 pub fn run(mut options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     session.write("request.json", &options)?;
@@ -81,29 +124,20 @@ pub fn run(mut options: Options) -> Result<bool> {
     } else {
         campaign(&options, &mut session, &mut adapters)
     };
-    let passed = result.is_ok()
-        && !adapters.is_empty()
-        && adapters
-            .iter()
-            .all(|report| report.outcome == Outcome::Pass);
-    let outcome = if passed {
-        Outcome::Pass
-    } else {
-        result
-            .as_ref()
-            .err()
-            .map(reports::error_outcome)
-            .unwrap_or_else(|| adapter_outcome(&adapters))
+    let error_detail;
+    let (outcome, detail) = match &result {
+        Ok(()) => adapter_verdict(&adapters),
+        Err(error) => {
+            error_detail = super::sentence(format!("{error:#}"));
+            (reports::error_outcome(error), Some(error_detail.as_str()))
+        }
     };
-    let error = result
-        .err()
-        .map(|error| super::sentence(format!("{error:#}")))
-        .or_else(|| adapter_cause(&adapters));
+    let passed = result.is_ok() && outcome == Outcome::Pass;
     session.finish(&serde_json::json!({
         "schema": 1, "kind": "build-system", "phase": options.phase,
         "outcome": outcome,
         "adapters": adapters,
-        "detail": error,
+        "detail": detail,
         "reference": "Direct Cargo with the same compiler, source, lockfile, target, profile, and feature selection",
         "trust_boundary": "Native reports describe upstream observations. The lab checks products separately. These checks do not prove compiler correctness, global reproducibility, or sandbox completeness.",
         "acquisition": "Prefetch permits downloads. Validation forbids downloads and remote substitution. Prefetch success is not a validation verdict.",
@@ -120,21 +154,18 @@ fn require_absolute(label: &str, path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The first non-empty stderr line, so a refusal can quote it.
-fn first_stderr_line(stderr: &str) -> &str {
-    stderr
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("no output")
-}
-
-/// The first adapter that did not pass, with its cause.
-fn adapter_cause(adapters: &[AdapterReport]) -> Option<String> {
-    adapters
+/// Keep the outcome and detail from the same adapter. The first equal rank wins.
+fn adapter_verdict(adapters: &[AdapterReport]) -> (Outcome, Option<&str>) {
+    match adapters
         .iter()
-        .find(|report| report.outcome != Outcome::Pass)
-        .map(|report| super::sentence(report.detail.clone()))
+        .min_by_key(|report| outcome_rank(report.outcome))
+    {
+        Some(report) => (
+            report.outcome,
+            (report.outcome != Outcome::Pass).then_some(report.detail.as_str()),
+        ),
+        None => (Outcome::Fail, None),
+    }
 }
 
 fn campaign(
@@ -193,13 +224,8 @@ fn campaign(
         ("compiler-under-test", &rustc, vec!["-vV"]),
         ("cargo-under-test", &cargo, vec!["-V"]),
     ] {
-        let process = session.run(label, Command::new(tool).args(arguments))?;
-        ensure!(
-            process_passed(&process),
-            "The declared tool {label} at {} did not answer: {}",
-            tool.display(),
-            first_stderr_line(&process.stderr)
-        );
+        let process = reports::run_checked(session, label, Command::new(tool).args(arguments))
+            .with_context(|| format!("Read the declared tool version at {}", tool.display()))?;
         if label == "compiler-under-test" {
             let release = process
                 .stdout
@@ -268,12 +294,7 @@ fn campaign(
         }
         cargo_fetch(session, &setup, &lab)?;
         for adapter in &options.adapter {
-            let mut report = AdapterReport {
-                adapter: *adapter,
-                stages: Vec::new(),
-                outcome: Outcome::Pass,
-                detail: "Dependency acquisition only. No validation verdict.".into(),
-            };
+            let mut stages = Vec::new();
             let inputs = revisions
                 .iter()
                 .filter(|revision| {
@@ -290,12 +311,9 @@ fn campaign(
                 let outcome = result
                     .as_ref()
                     .err()
-                    .map(Outcome::from_error)
+                    .map(reports::error_outcome)
                     .unwrap_or(Outcome::Pass);
-                if outcome != Outcome::Pass {
-                    report.outcome = outcome;
-                }
-                report.stages.push(Stage {
+                stages.push(Stage {
                     request,
                     upstream: None,
                     products: Vec::new(),
@@ -309,7 +327,7 @@ fn campaign(
                         }),
                 });
             }
-            output.push(report);
+            output.push(AdapterReport::from_stages(*adapter, stages, options.phase));
         }
         return Ok(());
     }
@@ -325,7 +343,7 @@ fn campaign(
         };
         let product = direct_reference(
             session,
-            options,
+            &options.profile,
             &setup,
             &snapshots[revision.name],
             "corpus",
@@ -348,7 +366,7 @@ fn campaign(
     direct_controls(session, options, &setup, &snapshots)?;
     let reference_lab = direct_reference(
         session,
-        options,
+        &options.profile,
         &setup,
         &lab,
         "compiler-lab",
@@ -358,12 +376,7 @@ fn campaign(
     let reference_probe = self_probe(session, &setup, &reference_lab, "reference-self-probe")?;
     session.write("reference/self-probe-semantics.json", &reference_probe.1)?;
     for adapter in &options.adapter {
-        let mut report = AdapterReport {
-            adapter: *adapter,
-            stages: Vec::new(),
-            outcome: Outcome::Pass,
-            detail: String::new(),
-        };
+        let mut stages = Vec::new();
         for revision in &revisions {
             for fresh in [false, true] {
                 if revision.name == "warm" && fresh {
@@ -390,17 +403,15 @@ fn campaign(
                     primer.evidence = request.evidence.join("primer");
                     fs::create_dir_all(&primer.evidence)?;
                     super::write_json(&primer.evidence.join("request.json"), &primer)?;
-                    let primed = evaluate(session, &setup, primer, Some(144), None)?;
-                    if primed.outcome != Outcome::Pass {
-                        report.outcome = primed.outcome;
-                    }
-                    report.stages.push(primed);
+                    stages.push(evaluate(session, &setup, primer, Some(144), None)?);
                 }
-                let stage = evaluate(session, &setup, request, Some(revision.value), None)?;
-                if stage.outcome != Outcome::Pass {
-                    report.outcome = stage.outcome;
-                }
-                report.stages.push(stage);
+                stages.push(evaluate(
+                    session,
+                    &setup,
+                    request,
+                    Some(revision.value),
+                    None,
+                )?);
             }
         }
         for fresh in [false, true] {
@@ -416,12 +427,15 @@ fn campaign(
                 fresh,
                 None,
             )?;
-            let stage = evaluate(session, &setup, request, None, Some(&reference_probe.1))?;
-            if stage.outcome != Outcome::Pass {
-                report.outcome = stage.outcome;
-            }
-            report.stages.push(stage);
+            stages.push(evaluate(
+                session,
+                &setup,
+                request,
+                None,
+                Some(&reference_probe.1),
+            )?);
         }
+        let report = AdapterReport::from_stages(*adapter, stages, options.phase);
         session.write(&format!("adapters/{}/result.json", adapter.name()), &report)?;
         output.push(report);
     }
@@ -491,11 +505,12 @@ fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Res
             .arg("--locked")
             .arg("--target")
             .arg(&setup.target);
-        let output = session.run("direct-cargo-fetch", &mut fetch)?;
-        ensure!(
-            process_passed(&output),
-            "The direct Cargo reference fetch failed"
-        );
+        reports::run_checked(session, "direct-cargo-fetch", &mut fetch).with_context(|| {
+            format!(
+                "Prefetch the Cargo reference for {}/{}",
+                request.project, request.revision
+            )
+        })?;
     }
     let result = match request.adapter {
         Adapter::Mantle => mantle::prefetch(session, setup, request),
@@ -674,16 +689,14 @@ fn cargo_command(setup: &Setup, source: &Path) -> Command {
 }
 
 fn cargo_fetch(session: &mut Session, setup: &Setup, source: &Path) -> Result<()> {
-    let process = session.run(
+    reports::run_checked(
+        session,
         "prefetch-cargo-dependencies",
         cargo_command(setup, source)
             .env("CARGO_NET_OFFLINE", "false")
             .args(["fetch", "--locked"]),
-    )?;
-    ensure!(
-        process_passed(&process),
-        "Pinned Cargo dependency acquisition failed"
-    );
+    )
+    .with_context(|| format!("Fetch pinned dependencies for {}", source.display()))?;
     Ok(())
 }
 
@@ -695,7 +708,7 @@ fn direct_controls(
 ) -> Result<()> {
     let stale = direct_reference(
         session,
-        options,
+        &options.profile,
         setup,
         &snapshots["stale-generation"],
         "corpus",
@@ -738,26 +751,31 @@ fn direct_controls(
         let outcome = Outcome::from_process(&process);
         let marker = snapshots[control].join("consumer/timeout-control-entered");
         let marker_present = control == "timeout"
-            && fs::read_to_string(&marker)
-                .is_ok_and(|text| text.contains("compiler-lab:timeout-control-entered"));
+            && fs::read_to_string(&marker).is_ok_and(|text| text.contains(control::TIMEOUT_MARKER));
+        let admission = control::admit_direct(
+            control,
+            outcome,
+            &process.stdout,
+            &process.stderr,
+            marker_present,
+        );
+        let record = format!("reference/controls/{control}.json");
         session.write(
-            &format!("reference/controls/{control}.json"),
+            &record,
             &serde_json::json!({
                 "control": control, "outcome": outcome, "process": process,
                 "expected_negative": true, "marker": marker, "marker_present": marker_present,
+                "matched": admission.is_ok(),
             }),
         )?;
-        ensure!(
-            control::direct_matches(control, &process) || (control == "timeout" && marker_present),
-            "The direct Cargo negative control did not establish its intended native failure cause"
-        );
+        admission.with_context(|| format!("Direct control record {record}"))?;
     }
     Ok(())
 }
 
 fn direct_reference(
     session: &mut Session,
-    options: &Options,
+    profile: &str,
     setup: &Setup,
     source: &Path,
     project: &str,
@@ -776,7 +794,7 @@ fn direct_reference(
         "--target",
         &setup.target,
         "--profile",
-        &options.profile,
+        profile,
     ];
     let mut build = cargo_command(setup, source);
     build
@@ -787,11 +805,8 @@ fn direct_reference(
     if !features.is_empty() {
         build.arg("--features").arg(features.join(","));
     }
-    let result = session.run("direct-cargo-build", &mut build)?;
-    ensure!(
-        process_passed(&result),
-        "The direct Cargo reference build failed"
-    );
+    let result = reports::run_checked(session, "direct-cargo-build", &mut build)
+        .with_context(|| format!("Build the Cargo reference for {project}/{revision}"))?;
     let product = reports::cargo_product(
         &result.stdout,
         if project == "corpus" {
@@ -810,12 +825,11 @@ fn direct_reference(
         if !features.is_empty() {
             tests.arg("--features").arg(features.join(","));
         }
-        tests.arg("--").arg("--test-threads=1");
-        let result = session.run("direct-cargo-test", &mut tests)?;
-        ensure!(
-            process_passed(&result) && result.stdout.contains("test result: ok."),
-            "The direct Cargo reference tests failed or did not execute"
-        );
+        tests.args(["--", "--test-threads=1", "--format=pretty", "--color=never"]);
+        let result = reports::run_checked(session, "direct-cargo-test", &mut tests)
+            .with_context(|| format!("Test the Cargo reference for {project}/{revision}"))?;
+        corpus::check_test_results(&result.stdout)
+            .with_context(|| format!("Check the Cargo test results for {project}/{revision}"))?;
     }
     Ok(product)
 }
@@ -848,8 +862,12 @@ fn self_probe(
         .env("RUSTUP_HOME", setup.root.join("rustup-home"))
         .env("CARGO_HOME", &setup.cargo_home)
         .env("CARGO_NET_OFFLINE", "true");
-    let result = session.run(label, &mut command)?;
-    reports::check_process(&result, "The built compiler-lab self-probe failed")?;
+    let result = reports::run_checked(session, label, &mut command).with_context(|| {
+        format!(
+            "Run the built compiler-lab self-probe at {}",
+            executable.display()
+        )
+    })?;
     let semantics = reports::probe_semantics(result.stdout.as_bytes())?;
     ensure!(
         hash_file(executable)? == identity,
@@ -868,21 +886,18 @@ fn self_probe(
     ))
 }
 
-/// Take the report outcome from the adapter outcomes.
-fn adapter_outcome(adapters: &[AdapterReport]) -> Outcome {
-    let outcomes: Vec<Outcome> = adapters.iter().map(|adapter| adapter.outcome).collect();
-    [
-        Outcome::HarnessError,
-        Outcome::StorageLimit,
-        Outcome::Timeout,
-        Outcome::Fail,
-        Outcome::Unavailable,
-        Outcome::Unverified,
-        Outcome::Unsupported,
-    ]
-    .into_iter()
-    .find(|outcome| outcomes.contains(outcome))
-    .unwrap_or(Outcome::Fail)
+/// Lower ranks take precedence in both the stage and adapter summaries.
+fn outcome_rank(outcome: Outcome) -> u8 {
+    match outcome {
+        Outcome::HarnessError => 0,
+        Outcome::StorageLimit => 1,
+        Outcome::Timeout => 2,
+        Outcome::Fail => 3,
+        Outcome::Unavailable => 4,
+        Outcome::Unverified => 5,
+        Outcome::Unsupported => 6,
+        Outcome::Pass => 7,
+    }
 }
 
 #[cfg(test)]
@@ -900,37 +915,161 @@ mod tests {
         assert!(require_absolute("toolchain", Path::new("/opt/toolchain")).is_ok());
     }
 
-    /// A refusal quotes the first stderr line, and silence says so.
+    #[cfg(unix)]
     #[test]
-    fn a_refusal_quotes_the_first_stderr_line() {
-        assert_eq!(
-            first_stderr_line("\n  error: the tool refused\nnote: later\n"),
-            "error: the tool refused"
+    fn reference_build_failure_keeps_the_native_cause_and_record() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let source = temp.path().join("corpus");
+        corpus::copy_source(
+            &root.join("src/validation/corpus_fixtures/workspace"),
+            &source,
+            &[],
+        )?;
+        fs::copy(
+            root.join("rust-toolchain.toml"),
+            source.join("rust-toolchain.toml"),
+        )?;
+        fs::write(
+            source.join("consumer/src/main.rs"),
+            "fn main() { let _: u8 = true; }\n",
+        )?;
+
+        let toolchain = temp.path().join("toolchain");
+        let bin = toolchain.join("bin");
+        fs::create_dir_all(&bin)?;
+        for name in ["cargo", "rustc", "rustdoc"] {
+            std::os::unix::fs::symlink(super::super::find_tool(name)?, bin.join(name))?;
+        }
+        let setup = Setup {
+            schema: 1,
+            root: temp.path().into(),
+            sources: BTreeMap::new(),
+            tools: BTreeMap::new(),
+            identities: BTreeMap::new(),
+            cargo_home: temp.path().join("cargo-home"),
+            toolchain,
+            target: target_lexicon::HOST.to_string(),
+        };
+        let mut session = CommonOptions {
+            out: temp.path().join("report"),
+            toolchain: crate::PINNED_RUST.into(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()?;
+        let error = direct_reference(
+            &mut session,
+            "dev",
+            &setup,
+            &source,
+            "corpus",
+            "type-error",
+            &[],
+        )
+        .unwrap_err();
+        assert_eq!(reports::error_outcome(&error), Outcome::Fail);
+        let record = session
+            .archive("direct-cargo-build")
+            .unwrap()
+            .join("process.json");
+        let native: crate::process::ProcessOutput = serde_json::from_slice(&fs::read(&record)?)?;
+        assert!(native.stderr.contains("E0308"), "{}", native.stderr);
+        let detail = format!("{error:#}");
+        let code = native
+            .exit_code
+            .context("Cargo did not return an exit code")?;
+        assert_ne!(code, 0);
+        assert!(
+            detail.contains(&format!("exit code {code}")) && detail.contains("E0308"),
+            "{detail}"
         );
-        assert_eq!(first_stderr_line(""), "no output");
+        assert!(detail.contains("corpus/type-error"), "{detail}");
+        assert!(
+            detail.contains(record.strip_prefix(&session.root)?.to_str().unwrap()),
+            "{detail}"
+        );
+        Ok(())
     }
 
-    /// The first adapter that did not pass supplies the top-level cause.
     #[test]
-    fn the_first_failing_adapter_reaches_the_top_level() {
-        let adapters = vec![
+    fn the_adapter_with_the_reported_outcome_supplies_the_cause() {
+        let adapters = [
             AdapterReport {
                 adapter: Adapter::Mantle,
                 stages: Vec::new(),
                 outcome: Outcome::Unavailable,
-                detail: "needs x86_64 Linux".to_owned(),
+                detail: "Mantle needs x86_64 Linux.".into(),
             },
             AdapterReport {
                 adapter: Adapter::Crane,
                 stages: Vec::new(),
                 outcome: Outcome::Fail,
-                detail: "later failure".to_owned(),
+                detail: "The Crane build failed.".into(),
+            },
+            AdapterReport {
+                adapter: Adapter::Nixpkgs,
+                stages: Vec::new(),
+                outcome: Outcome::Fail,
+                detail: "The Nixpkgs build failed.".into(),
             },
         ];
         assert_eq!(
-            adapter_cause(&adapters).as_deref(),
-            Some("needs x86_64 Linux.")
+            adapter_verdict(&adapters),
+            (Outcome::Fail, Some(adapters[1].detail.as_str()))
         );
-        assert_eq!(adapter_cause(&[]), None);
+        assert_eq!(adapter_verdict(&[]), (Outcome::Fail, None));
+    }
+
+    #[test]
+    fn a_control_and_later_stages_do_not_mask_the_first_native_failure() {
+        let stage = |revision: &str, outcome, cause: &str| Stage {
+            request: BuildRequest {
+                adapter: Adapter::Crane,
+                project: "corpus".into(),
+                revision: revision.into(),
+                source: PathBuf::new(),
+                state: PathBuf::new(),
+                evidence: PathBuf::new(),
+                features: Vec::new(),
+                target: target_lexicon::HOST.to_string(),
+                profile: "dev".into(),
+                offline: true,
+                fresh: false,
+                control: None,
+            },
+            upstream: Some(BuildResult {
+                outcome,
+                products: Vec::new(),
+                tests_passed: false,
+                native_report: Value::Null,
+                reuse: Value::Null,
+                detail: cause.into(),
+            }),
+            products: Vec::new(),
+            outcome,
+            expected_negative: false,
+            detail: String::new(),
+        };
+        let mut control = stage("timeout", Outcome::Timeout, "The deadline expired");
+        control.request.control = Some("timeout".into());
+        control.expected_negative = true;
+        control.outcome = Outcome::Pass;
+        let cause = "Native Nix realization did not succeed";
+        let mut first = stage("source-edit", Outcome::Fail, cause);
+        first.request.fresh = true;
+        let stages = vec![
+            control,
+            first,
+            stage("lock-change", Outcome::Fail, "The dependency build failed"),
+            stage("self-probe", Outcome::Unavailable, "No tool was available"),
+        ];
+        let report = AdapterReport::from_stages(Adapter::Crane, stages, Phase::Validate);
+        assert_eq!(report.outcome, Outcome::Fail);
+        for field in ["crane", "corpus/source-edit", "fresh", cause] {
+            assert!(report.detail.contains(field), "{}", report.detail);
+        }
     }
 }

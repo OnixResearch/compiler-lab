@@ -62,6 +62,14 @@ Native validation needs the compiler host target from the receipt.
 The source snapshot must contain `Cargo.lock` and `nix/package.nix`.
 The lab retains a copy of the receipt in the output.
 
+The snapshot copies files from the working directory, not the Git index.
+It omits the root `target`, `runs`, and `result` paths and root `result-*` symbolic links.
+A nested `target` directory stays in the snapshot unless its `CACHEDIR.TAG` starts with the standard cache signature.
+A symbolic link in the selected source causes an error.
+
+If `--out` is below the source root, the snapshot omits the output directory but keeps its sibling files.
+The Nix, Buck2, and Bazel graph checks include Cargo manifests in retained `target` directories.
+
 The Nix stream adapter writes native stderr to a file under the session budget.
 It restores stdout together with its UTF-8 state and optional raw bytes.
 The file-backed stderr stream keeps unknown pipe-encoding state.
@@ -225,14 +233,31 @@ Runtime checks also verify source and runtime-directory NAR hashes.
 Old or altered receipts cannot authorize reports.
 Upstream rejection evidence stays separate from corrected-profile acceptance.
 
+After a Mantle driver change, repeat the Mantle setup command to record the new driver digest.
+
 ## Reports and controls
 
 Validation checks cold builds, warm reuse, source edits, dependency edits, lockfile changes, features, and build-script output.
 Retained-state products must match fresh-state products and direct Cargo results.
 Compiler-lab products must execute the existing self-probe.
 Controlled compilation failure, stale generated inputs, invalid dependencies, and timeout stay separate from unexpected failures.
-The direct timeout control accepts a marker file because Cargo captures build-script stderr.
+The direct timeout control needs a process timeout and evidence that the build script started.
+The check accepts `compiler-lab:timeout-control-entered` from Cargo output or the marker file because Cargo can capture build-script stderr.
+A normal exit, a failure, or a storage limit does not count as a timeout, even with the marker.
 The 180-second budget covers cold dependencies before the build script starts.
+Read `outcome` and `matched` in `reference/controls/<control>.json`. If a direct control does not match, the campaign stops before the next build.
+
+The direct Cargo reference must pass both answer-library tests and the consumer test for the feature and build-script value.
+The test counts must match the individual results. An ignored or filtered corpus test prevents acceptance.
+
+If a direct Cargo build or test fails, `report.json` names the project, revision, and command record.
+The detail includes the process status, the exit code if present, and the captured Cargo diagnostic.
+A nonzero Cargo exit reports `fail`. A timeout or storage limit retains its own outcome.
+If the offline cache lacks a locked dependency, run the prefetch phase with the same setup.
+A failed reference does not establish an adapter failure.
+
+Mantle checks the test counts for each workspace harness. At least one test must pass across the workspace.
+An empty doctest target is valid. A failure, a filter that excludes tests, or a missing test summary prevents acceptance.
 
 Reports retain source identities, lockfiles, generated build files, settings, tool versions, commands, product hashes, and native observations.
 The lab checks output, exit status, and test outcomes separately from native build reports.
@@ -241,6 +266,13 @@ Unsupported stages and absent tools produce non-success outcomes.
 A build-system detail ends with one full stop.
 Owned cancellation must stop requested work without termination of unrelated builders.
 The command does not clear shared stores or change user configuration.
+
+After the campaign completes, the stage and adapter summaries use this priority order, highest first:
+`harness_error`, `storage_limit`, `timeout`, `fail`, `unavailable`, `unverified`, `unsupported`, `pass`.
+For equal failures, the first entry in report order supplies the detail.
+A stage failure names the adapter, project, revision, and state (`fresh` or `retained`).
+If the stage has no diagnostic, the summary uses its native diagnostic.
+An accepted negative control counts as `pass`, not as its native outcome.
 
 Read `report.json` by adapter and stage.
 Check `phase` first because a successful prefetch is not validation.

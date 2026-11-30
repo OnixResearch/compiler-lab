@@ -1,7 +1,10 @@
+use super::super::Outcome;
 use super::model::{BuildRequest, BuildResult, control_outcome};
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use std::path::PathBuf;
+
+pub(super) const TIMEOUT_MARKER: &str = "compiler-lab:timeout-control-entered";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -74,14 +77,44 @@ fn diagnostic_matches(control: &str, diagnostic: &str) -> bool {
                     .iter()
                     .any(|word| lower.contains(word)))
         }
-        "timeout" => diagnostic.contains("compiler-lab:timeout-control-entered"),
+        "timeout" => diagnostic.contains(TIMEOUT_MARKER),
         _ => false,
     }
 }
 
-pub fn direct_matches(control: &str, process: &crate::process::ProcessOutput) -> bool {
-    control_outcome(Some(control), super::super::Outcome::from_process(process))
-        && diagnostic_matches(control, &format!("{}\n{}", process.stdout, process.stderr))
+pub(super) fn admit_direct(
+    name: &str,
+    outcome: Outcome,
+    stdout: &str,
+    stderr: &str,
+    timeout_marker_present: bool,
+) -> Result<()> {
+    let reason = if control_outcome(Some(name), outcome) {
+        let evidence = if name == "timeout" {
+            timeout_marker_present
+                || stdout.contains(TIMEOUT_MARKER)
+                || stderr.contains(TIMEOUT_MARKER)
+        } else {
+            diagnostic_matches(name, &format!("{stdout}\n{stderr}"))
+        };
+        if evidence {
+            return Ok(());
+        }
+        "no evidence established the intended cause"
+    } else {
+        "the process outcome did not match the control"
+    };
+    Err(super::reports::ProcessFailure {
+        outcome: match outcome {
+            Outcome::Timeout | Outcome::StorageLimit => outcome,
+            _ => Outcome::HarnessError,
+        },
+        detail: format!(
+            "Direct Cargo {name} control: {reason} (process outcome: {})",
+            outcome.label()
+        ),
+    }
+    .into())
 }
 
 pub fn admit(request: &BuildRequest, result: &BuildResult) -> Result<()> {
@@ -158,7 +191,6 @@ pub fn admit(request: &BuildRequest, result: &BuildResult) -> Result<()> {
 mod tests {
     use super::super::model::Adapter;
     use super::*;
-    use crate::validation::Outcome;
     use serde_json::json;
 
     fn fixture(root: &std::path::Path) -> (BuildRequest, BuildResult) {
@@ -186,6 +218,30 @@ mod tests {
             detail: String::new(),
         };
         (request, result)
+    }
+
+    #[test]
+    fn direct_timeout_needs_a_deadline_and_script_entry() {
+        for (stdout, stderr, file) in [
+            ("", "", true),
+            (TIMEOUT_MARKER, "", false),
+            ("", TIMEOUT_MARKER, false),
+        ] {
+            assert!(admit_direct("timeout", Outcome::Timeout, stdout, stderr, file).is_ok());
+        }
+        let error = admit_direct("timeout", Outcome::Timeout, "", "", false).unwrap_err();
+        assert_eq!(
+            super::super::reports::error_outcome(&error),
+            Outcome::Timeout
+        );
+        for (observed, expected) in [
+            (Outcome::Pass, Outcome::HarnessError),
+            (Outcome::Fail, Outcome::HarnessError),
+            (Outcome::StorageLimit, Outcome::StorageLimit),
+        ] {
+            let error = admit_direct("timeout", observed, "", TIMEOUT_MARKER, true).unwrap_err();
+            assert_eq!(super::super::reports::error_outcome(&error), expected);
+        }
     }
 
     #[test]

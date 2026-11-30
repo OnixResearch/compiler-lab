@@ -4,6 +4,8 @@
 //! input keeps its expected output. The other metrics explain why: lost input
 //! dependence, collapsed results, one-sided branches, and operand variety.
 
+pub mod store_omissions;
+
 use crate::case::{Case, GenerationProfile, OBSERVED_SCHEMA, generate_with_profile};
 use crate::evaluator::{Condition, Machine, Operand, Step, condition_holds, step};
 use crate::integer::{NARROW_BITS, Op, apply};

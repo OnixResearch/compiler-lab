@@ -91,17 +91,19 @@ fn save(path: &Path, value: &impl serde::Serialize) -> Result<()> {
 
 fn graph_identity(root: &Path) -> Result<String> {
     fn visit(root: &Path, path: &Path, hashes: &mut BTreeMap<PathBuf, String>) -> Result<()> {
+        let root_entries = path == root;
         for entry in fs::read_dir(path)? {
             let entry = entry?;
             let path = entry.path();
             let name = entry.file_name();
             if entry.file_type()?.is_dir() {
-                if !["target", ".git", ".tools", "result"]
-                    .iter()
-                    .any(|v| name == *v)
+                if matches!(name.to_str(), Some(".git" | ".tools"))
+                    || root_entries && name == "result"
+                    || name == "target" && (root_entries || crate::storage::has_cache_tag(&path))
                 {
-                    visit(root, &path, hashes)?;
+                    continue;
                 }
+                visit(root, &path, hashes)?;
             } else if name == "Cargo.toml" || name == "Cargo.lock" {
                 hashes.insert(
                     path.strip_prefix(root)?.to_owned(),
@@ -965,6 +967,24 @@ mod tests {
         assert!(native_event(r#"{"action":"result","fields":["truncated"#).is_err());
         assert!(native_event(r#"{"fields":[],"id":1}"#).is_err());
         assert!(native_event("not JSON").is_err());
+    }
+
+    #[test]
+    fn snapshot_package_edit_changes_the_nix_graph_key() -> Result<()> {
+        let temporary = tempfile::tempdir()?;
+        let root = temporary.path();
+        let package = root.join("packages/target");
+        fs::create_dir_all(&package)?;
+        let manifest = package.join("Cargo.toml");
+        fs::write(&manifest, "[workspace]\nresolver = '2'\n")?;
+        let first = graph_identity(root)?;
+        let output = root.join("target/generated");
+        fs::create_dir_all(&output)?;
+        fs::copy(&manifest, output.join("Cargo.toml"))?;
+        assert_eq!(graph_identity(root)?, first);
+        fs::write(manifest, "[workspace]\nresolver = '3'\n")?;
+        assert_ne!(graph_identity(root)?, first);
+        Ok(())
     }
 
     #[test]
