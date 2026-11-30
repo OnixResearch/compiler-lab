@@ -1,0 +1,521 @@
+{
+  "schema": "compiler-lab.native-vector-batches/v1",
+  "work": "runs/native-vector-batches/run-gr068em5",
+  "commands": {
+    "compiler_lab-version": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/target/debug/compiler-lab",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/compiler_lab-version.stdout",
+        "sha256": "bfaf79aea57d60105a88b944e0c47efd38c90ed6a64ec85a0e5d206a393191dd",
+        "bytes": 19
+      },
+      "stderr": {
+        "path": "logs/compiler_lab-version.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "clang-version": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/clang-version.stdout",
+        "sha256": "ea896c2e0f2bbdde0b33d3abafd268be4c303a6a45357497b71b71b9ceb3a1b5",
+        "bytes": 143
+      },
+      "stderr": {
+        "path": "logs/clang-version.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "clang-target": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+        "-print-target-triple"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/clang-target.stdout",
+        "sha256": "e7be998694e93effc6a4bcefed2c266baeff9256b8ff42b5a72e47a04b79667a",
+        "bytes": 19
+      },
+      "stderr": {
+        "path": "logs/clang-target.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "model": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/target/debug/compiler-lab",
+        "replay",
+        "bundle",
+        "--out",
+        "model"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/model.stdout",
+        "sha256": "f264cad8684003fd671d26320a7f862ac2955927d87792e252156810b7eb638c",
+        "bytes": 120
+      },
+      "stderr": {
+        "path": "logs/model.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "harness": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+        "-target",
+        "arm64-apple-darwin",
+        "-std=c11",
+        "-fno-lto",
+        "-O0",
+        "-c",
+        "harness.c",
+        "-o",
+        "harness.o"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/harness.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr": {
+        "path": "logs/harness.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "vector-compile": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+        "-target",
+        "arm64-apple-darwin",
+        "-std=c11",
+        "-fno-lto",
+        "-O3",
+        "-gline-tables-only",
+        "-fsave-optimization-record=yaml",
+        "-foptimization-record-passes=^loop-vectorize$",
+        "-foptimization-record-file=vector.yaml",
+        "-c",
+        "batch.c",
+        "-o",
+        "vector.o"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/vector-compile.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr": {
+        "path": "logs/vector-compile.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "vector-link": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+        "-target",
+        "arm64-apple-darwin",
+        "-std=c11",
+        "-fno-lto",
+        "harness.o",
+        "vector.o",
+        "-o",
+        "vector"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/vector-link.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr": {
+        "path": "logs/vector-link.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "vector-run": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/native-vector-batches/run-gr068em5/vector"
+      ],
+      "exit": 0,
+      "stdin": {
+        "path": "inputs.txt",
+        "sha256": "9411b5005151cb42eb13c337223d9ef8ae53920806935cd1154e959f8353fc22",
+        "bytes": 3309
+      },
+      "stdout": {
+        "path": "logs/vector-run.stdout",
+        "sha256": "cdc111d7b221b6360f98cc5f13926588e8a95719251a87c1e9f3344bc6357806",
+        "bytes": 235060
+      },
+      "stderr": {
+        "path": "logs/vector-run.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "scalar-compile": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+        "-target",
+        "arm64-apple-darwin",
+        "-std=c11",
+        "-fno-lto",
+        "-O3",
+        "-fno-vectorize",
+        "-fno-slp-vectorize",
+        "-gline-tables-only",
+        "-fsave-optimization-record=yaml",
+        "-foptimization-record-passes=^loop-vectorize$",
+        "-foptimization-record-file=scalar.yaml",
+        "-c",
+        "batch.c",
+        "-o",
+        "scalar.o"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/scalar-compile.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr": {
+        "path": "logs/scalar-compile.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "scalar-link": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+        "-target",
+        "arm64-apple-darwin",
+        "-std=c11",
+        "-fno-lto",
+        "harness.o",
+        "scalar.o",
+        "-o",
+        "scalar"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/scalar-link.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr": {
+        "path": "logs/scalar-link.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "scalar-run": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/native-vector-batches/run-gr068em5/scalar"
+      ],
+      "exit": 0,
+      "stdin": {
+        "path": "inputs.txt",
+        "sha256": "9411b5005151cb42eb13c337223d9ef8ae53920806935cd1154e959f8353fc22",
+        "bytes": 3309
+      },
+      "stdout": {
+        "path": "logs/scalar-run.stdout",
+        "sha256": "cdc111d7b221b6360f98cc5f13926588e8a95719251a87c1e9f3344bc6357806",
+        "bytes": 235060
+      },
+      "stderr": {
+        "path": "logs/scalar-run.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "wrong-last": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/native-vector-batches/run-gr068em5/vector",
+        "wrong-last"
+      ],
+      "exit": 0,
+      "stdin": {
+        "path": "inputs.txt",
+        "sha256": "9411b5005151cb42eb13c337223d9ef8ae53920806935cd1154e959f8353fc22",
+        "bytes": 3309
+      },
+      "stdout": {
+        "path": "logs/wrong-last.stdout",
+        "sha256": "6bcc2237af3e7038d713774943302f99f6ad850777c60508961f3ff69b7f91b0",
+        "bytes": 235060
+      },
+      "stderr": {
+        "path": "logs/wrong-last.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "wrong-suffix": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/native-vector-batches/run-gr068em5/vector",
+        "wrong-suffix"
+      ],
+      "exit": 0,
+      "stdin": {
+        "path": "inputs.txt",
+        "sha256": "9411b5005151cb42eb13c337223d9ef8ae53920806935cd1154e959f8353fc22",
+        "bytes": 3309
+      },
+      "stdout": {
+        "path": "logs/wrong-suffix.stdout",
+        "sha256": "d85f97efcf8738cda066e8d04a813420b3d1f76d1919e091e46a79d2b885a46b",
+        "bytes": 235060
+      },
+      "stderr": {
+        "path": "logs/wrong-suffix.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "other-loop-compile": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+        "-target",
+        "arm64-apple-darwin",
+        "-std=c11",
+        "-fno-lto",
+        "-O3",
+        "-gline-tables-only",
+        "-fsave-optimization-record=yaml",
+        "-foptimization-record-passes=^loop-vectorize$",
+        "-foptimization-record-file=other-loop.yaml",
+        "-c",
+        "other-loop.c",
+        "-o",
+        "other-loop.o"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/other-loop-compile.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr": {
+        "path": "logs/other-loop-compile.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    }
+  },
+  "tools": {
+    "compiler_lab": {
+      "path": "/Users/brittonr/git/compiler-lab/target/debug/compiler-lab",
+      "sha256": "a3038780b5668cabdb12014b4125b36f3d4d47b48b602cb835ae22a42e59e2fc",
+      "version": "compiler-lab 0.1.1"
+    },
+    "clang": {
+      "path": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+      "sha256": "3c7c4adf62a892c612c843fc924fee4d8a2206602cdaccbbb121fd50f0b12453",
+      "version": "clang version 21.1.8\nTarget: arm64-apple-darwin\nThread model: posix\nInstalledDir: /nix/store/qsl14qgcaf1y526f6an28kp1s8pal3h1-clang-21.1.8/bin"
+    }
+  },
+  "target": "arm64-apple-darwin",
+  "fixture": {
+    "case": {
+      "path": "bundle/case.json",
+      "sha256": "fbbb2d9ab4c63ec2ba5a4fcd48ef57c6bc6734c21ad8dc382bd73c66fd93db07",
+      "bytes": 4185
+    },
+    "expected": {
+      "path": "expected.json",
+      "sha256": "4ca3af3464951767a0b75dfcb0a6bf54ec47200b385a7388019366e29c8eb76c",
+      "bytes": 2484
+    },
+    "seed": 17,
+    "rows": 116,
+    "model_report": {
+      "path": "model/report.json",
+      "sha256": "325144cfbce83ffbc264406ae1961b85307445c55fc69b9ba7a638372a4a04bc",
+      "bytes": 26647
+    },
+    "scalar_source": {
+      "path": "model/case.c",
+      "sha256": "19de4fd72c8c9638f8955d52b3cc8c000c8d6b89e248aae2083356dd50cab09c",
+      "bytes": 7901
+    },
+    "batch_source": {
+      "path": "batch.c",
+      "sha256": "ac4846127ca89055c74164342c4294d5f8b2abe7e70bf333d40365a6f49d2d52",
+      "bytes": 1192
+    },
+    "harness": {
+      "path": "harness.c",
+      "sha256": "4168ed015e53730a2b63b4e94b2a59eb6a3ecb515a31ee2aec83ee15ca246845",
+      "bytes": 2103
+    },
+    "inputs": {
+      "path": "inputs.txt",
+      "sha256": "9411b5005151cb42eb13c337223d9ef8ae53920806935cd1154e959f8353fc22",
+      "bytes": 3309
+    },
+    "loop": {
+      "file": "batch.c",
+      "function": "lab_batch",
+      "line": 40,
+      "column": 5
+    },
+    "harness_object": {
+      "path": "harness.o",
+      "sha256": "86a0a59cd2130eb30cdd8bef12d5788dfa371b728dc43788b7c6efd3fddd566b",
+      "bytes": 2816
+    }
+  },
+  "builds": {
+    "vector": {
+      "compile": "vector-compile",
+      "source": {
+        "path": "batch.c",
+        "sha256": "ac4846127ca89055c74164342c4294d5f8b2abe7e70bf333d40365a6f49d2d52",
+        "bytes": 1192
+      },
+      "object": {
+        "path": "vector.o",
+        "sha256": "4bf97159d9d976fb485aef0a6c33ab57fe0559873f73f8fffc2101c8e881bee9",
+        "bytes": 2496
+      },
+      "record": {
+        "path": "vector.yaml",
+        "sha256": "940590788b9bb0a5788927371079d569ae7c523132a0e424c04c117d69d69964",
+        "bytes": 399
+      },
+      "status": "pass",
+      "vectorization": {
+        "status": "vectorized",
+        "width": 2,
+        "interleave": 4
+      },
+      "link": "vector-link",
+      "binary": {
+        "path": "vector",
+        "sha256": "203956fd50924c54ac4303ff91112628f8af331473ad45d206d1a17ee6223c32",
+        "bytes": 34376
+      },
+      "semantics": {
+        "status": "pass",
+        "prefixes": 117,
+        "written_words": 6786,
+        "suffix_words": 6786,
+        "guard_words": 234,
+        "command": "vector-run"
+      }
+    },
+    "scalar": {
+      "compile": "scalar-compile",
+      "source": {
+        "path": "batch.c",
+        "sha256": "ac4846127ca89055c74164342c4294d5f8b2abe7e70bf333d40365a6f49d2d52",
+        "bytes": 1192
+      },
+      "object": {
+        "path": "scalar.o",
+        "sha256": "a260437160b30d4f3acdc46020e74e5de2dedfa5b35e305fa453effc7dc90e4c",
+        "bytes": 2008
+      },
+      "record": {
+        "path": "scalar.yaml",
+        "sha256": "ea7fdd74fe12c674f7c854fa469c373347a7753377de2091e4b68654128cc000",
+        "bytes": 209
+      },
+      "status": "pass",
+      "vectorization": {
+        "status": "not-recorded"
+      },
+      "link": "scalar-link",
+      "binary": {
+        "path": "scalar",
+        "sha256": "9719a16b81de0d6027c8d723e0b11ff705b571a3bc419aa30f48542d0142dfcd",
+        "bytes": 34376
+      },
+      "semantics": {
+        "status": "pass",
+        "prefixes": 117,
+        "written_words": 6786,
+        "suffix_words": 6786,
+        "guard_words": 234,
+        "command": "scalar-run"
+      }
+    }
+  },
+  "controls": {
+    "wrong-last": {
+      "status": "word-mismatch",
+      "prefix": 9,
+      "index": 8,
+      "region": "written",
+      "expected": "2aaaaaaaaaaaaa8e",
+      "observed": "2aaaaaaaaaaaaa8f",
+      "command": "wrong-last"
+    },
+    "wrong-suffix": {
+      "status": "word-mismatch",
+      "prefix": 9,
+      "index": 9,
+      "region": "suffix",
+      "expected": "5aa51111aa552222",
+      "observed": "5aa51111aa552223",
+      "command": "wrong-suffix"
+    },
+    "other-loop": {
+      "compile": "other-loop-compile",
+      "source": {
+        "path": "other-loop.c",
+        "sha256": "ab8cb1311e630ac55d7e2d7f3b4a1eb639b1934c4e25d305ba6f00f39c3d013e",
+        "bytes": 1324
+      },
+      "object": {
+        "path": "other-loop.o",
+        "sha256": "7b38fe62b463ad380e0aaf98f53786b4265e90a2eb23122d11f7cf2279725d4b",
+        "bytes": 2544
+      },
+      "record": {
+        "path": "other-loop.yaml",
+        "sha256": "12b86f94fc8a3a94ce1e83552a8b7e3843d6f541d7919ddf9f9b53c50a78bbf0",
+        "bytes": 903
+      },
+      "status": "built",
+      "vectorization": {
+        "status": "vectorized",
+        "width": 2,
+        "interleave": 4
+      },
+      "disabled_location": [
+        41,
+        5
+      ],
+      "map_location": [
+        44,
+        5
+      ],
+      "at_disabled_loop": {
+        "status": "not-recorded"
+      }
+    }
+  },
+  "outcome": "pass",
+  "detail": "Both builds matched all prefixes. Only the ordinary O3 build recorded vectorization of the batch loop."
+}
