@@ -803,7 +803,9 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         } => {
             let out = out.unwrap_or_else(|| lab::default_output("replay"));
             if collect_counters {
-                coverage_runtime::begin_collection()?;
+                // SAFETY: Replay sets up coverage before engine work. No other thread
+                // can start exit handlers or call the LLVM writer or reset here.
+                unsafe { coverage_runtime::begin_collection()? };
             }
             let passed = lab::replay(&bundle, &out)?;
             if collect_counters {
@@ -931,7 +933,9 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         } => {
             let preparation_started = collect_counters.then(std::time::Instant::now);
             if collect_counters {
-                coverage_runtime::prepare_worker()?;
+                // SAFETY: This is worker startup, before engine work. No other thread
+                // can start exit handlers or call the LLVM writer or reset here.
+                unsafe { coverage_runtime::prepare_worker()? };
             }
             let preparation_ns = preparation_started.map_or(0, |started| {
                 started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64

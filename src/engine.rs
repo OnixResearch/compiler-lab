@@ -605,7 +605,8 @@ struct ExecutableMemory(Option<JITModule>);
 impl Drop for ExecutableMemory {
     fn drop(&mut self) {
         if let Some(module) = self.0.take() {
-            // SAFETY: All calls end before this guard drops. No function or data pointer escapes.
+            // SAFETY: NativeProgram owns the module and keeps the entry points private, and
+            // drop cannot start while a call borrows the owner.
             unsafe { module.free_memory() };
         }
     }
@@ -853,8 +854,9 @@ impl NativeProgram {
             .finalize_definitions()
             .context("native executable memory finalization failed")?;
         let address = module.get_finalized_function(id);
-        // SAFETY: Finalization resolves fixups within the complete live code buffer.
         let final_bytes = if capture || evidence.is_some() {
+            // SAFETY: Finalization puts the initialized bytes of exactly this length in one live
+            // allocation, and the slice stays local to its owner.
             Some(unsafe { std::slice::from_raw_parts(address, compiled.code_buffer().len()) })
         } else {
             None
@@ -915,8 +917,8 @@ impl NativeProgram {
         });
         let function = if let Some(buffers) = source.case().and_then(|case| case.buffers.as_ref()) {
             NativeFunction::Buffered {
-                // SAFETY: The validated CLIF signature has two words, two pointers,
-                // and one word result. The owner retains the executable memory.
+                // SAFETY: The finalized entry point uses the host C convention, with two
+                // I64 words, two native pointers, and an I64 result.
                 function: unsafe {
                     std::mem::transmute::<
                         *const u8,
@@ -927,8 +929,8 @@ impl NativeProgram {
                 output_len: buffers.output_len,
             }
         } else {
-            // SAFETY: The validated scalar function uses the C ABI for two words
-            // and one word result. i64 and u64 use the same ABI representation.
+            // SAFETY: Both scalar sources use the host C convention for two I64 words and
+            // one I64 result, which have the same ABI representation as u64.
             NativeFunction::Scalar(unsafe {
                 std::mem::transmute::<*const u8, unsafe extern "C" fn(u64, u64) -> u64>(address)
             })
@@ -948,7 +950,8 @@ impl NativeProgram {
                     "The scalar function does not accept buffers"
                 );
                 for &[a, b] in &case.inputs {
-                    // SAFETY: The compiler validates the signature and loop bounds.
+                    // SAFETY: The entry point uses the scalar host C ABI, and the borrow
+                    // of self keeps the executable allocation live.
                     results.push(unsafe { function(a, b) });
                 }
             }
@@ -965,8 +968,10 @@ impl NativeProgram {
                 );
                 let mut output = [0u64; MAX_BUFFER_WORDS];
                 for &[a, b] in &case.inputs {
-                    // SAFETY: Distinct arrays supply the validated input and output lengths.
-                    // The generated function resets outputs before every instruction.
+                    // SAFETY: The borrow keeps the buffered C entry point live.
+                    //
+                    // Case::validate bounds accesses to the checked shape of two initialized,
+                    // aligned, disjoint arrays, and the output is exclusive to this call.
                     results.push(unsafe {
                         function(a, b, buffers.input.as_ptr(), output.as_mut_ptr())
                     });

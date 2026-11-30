@@ -23,6 +23,7 @@ enum Phase {
     Precheck,
     Spawn,
     Poll,
+    NaturalReap,
     StorageStop,
     StopTerminate,
     StopReap,
@@ -102,9 +103,9 @@ impl State {
         }
     }
 
-    // Phases advance except for Poll events. Those events set one new flag.
+    // Events that stay in one phase set at least one new flag.
     // Four slots per phase prevent a later phase from reducing the rank.
-    // The maximum rank is 4 * Done + 3 = 67.
+    // The maximum rank is 4 * Done + 3 = 71.
     fn rank(&self) -> u8 {
         self.phase as u8 * 4
             + u8::from(self.stdout_closed)
@@ -124,6 +125,7 @@ pub(super) enum Action {
     Reaped { success: bool },
     StorageObserved {},
     Stop { cause: Cause },
+    GroupCleanupRequested {},
     TerminationRequested {},
     ExecutionFinished {},
     FinalStorageChecked { exceeded: bool },
@@ -133,7 +135,7 @@ pub(super) enum Action {
 }
 
 impl Action {
-    const ALL: [Self; 23] = [
+    const ALL: [Self; 24] = [
         Self::PrecheckPassed {},
         Self::PrecheckBlocked {},
         Self::Spawned {},
@@ -148,6 +150,7 @@ impl Action {
         Self::Stop {
             cause: Cause::StorageLimit,
         },
+        Self::GroupCleanupRequested {},
         Self::TerminationRequested {},
         Self::ExecutionFinished {},
         Self::FinalStorageChecked { exceeded: false },
@@ -194,6 +197,7 @@ impl Action {
                     StopCause::StorageLimit => Cause::StorageLimit,
                 },
             },
+            ProcessEvent::GroupCleanupRequested {} => Self::GroupCleanupRequested {},
             ProcessEvent::TerminationRequested {} => Self::TerminationRequested {},
             ProcessEvent::ExecutionFinished {} => Self::ExecutionFinished {},
             ProcessEvent::FinalStorageChecked { exceeded } => Self::FinalStorageChecked {
@@ -272,8 +276,18 @@ impl Lifecycle {
                     next.phase = Phase::StopDrainDone;
                 }
             }
+            Action::GroupCleanupRequested {}
+                if state.phase == Phase::Poll
+                    && state.stdout_closed
+                    && state.stderr_closed
+                    && !state.reaped
+                    && state.signal_count == 0 =>
+            {
+                next.phase = Phase::NaturalReap;
+                next.signal_count = 1;
+            }
             Action::Reaped { success }
-                if matches!(state.phase, Phase::Poll | Phase::StopReap) && !state.reaped =>
+                if matches!(state.phase, Phase::NaturalReap | Phase::StopReap) && !state.reaped =>
             {
                 next.reaped = true;
                 next.exit_success = success;
@@ -298,7 +312,7 @@ impl Lifecycle {
             Action::Stop {
                 cause: Cause::Timeout,
             } if state.phase == Phase::Poll
-                && !state.natural_completion()
+                && !state.reaped
                 && !state.storage_seen =>
             {
                 next.stop_cause = Some(Cause::Timeout);
@@ -321,7 +335,7 @@ impl Lifecycle {
                 };
             }
             Action::ExecutionFinished {}
-                if (state.phase == Phase::Poll
+                if (state.phase == Phase::NaturalReap
                     && state.natural_completion()
                     && !state.storage_seen)
                     || (matches!(
@@ -445,6 +459,24 @@ mod tests {
         })
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn native_trace_cleans_group_before_reaping() {
+        use std::{process::Command, time::Duration};
+
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "exit 0"]);
+        let (result, trace) = crate::process::run_command_traced(
+            &mut command,
+            Duration::from_secs(5),
+            None,
+            None,
+        );
+        assert_eq!(result.unwrap().status, ProcessStatus::Success);
+        let report = super::super::validate_runtime_trace(&trace).unwrap();
+        assert!(report.complete);
+    }
+
     fn timeout_prefix() -> [Action; 6] {
         [
             Action::PrecheckPassed {},
@@ -461,14 +493,9 @@ mod tests {
     #[test]
     fn stop_can_finish_with_open_pipes_but_poll_cannot() {
         let model = model(true, false, false);
-        let poll = advance(
-            &model,
-            &[
-                Action::PrecheckPassed {},
-                Action::Spawned {},
-                Action::Reaped { success: true },
-            ],
-        );
+        let poll = advance(&model, &[Action::PrecheckPassed {}, Action::Spawned {}]);
+        assert!(model.step(&poll, Action::GroupCleanupRequested {}).is_none());
+        assert!(model.step(&poll, Action::Reaped { success: true }).is_none());
         assert!(model.step(&poll, Action::ExecutionFinished {}).is_none());
         let stopped = advance(&model, &timeout_prefix());
         assert_eq!(stopped.phase, Phase::FinalCheck);
@@ -547,6 +574,7 @@ mod tests {
                 Action::PrecheckPassed {},
                 Action::Spawned {},
                 Action::StderrClosed {},
+                Action::GroupCleanupRequested {},
                 Action::Reaped { success: true },
                 Action::ExecutionFinished {},
             ],
