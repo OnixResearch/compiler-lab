@@ -503,7 +503,7 @@ The no-library baseline uses 241 bytes.
 The delivery handoff in `.cairn/handoff.md` records each open Cairn, its local evidence, and its unmet gate.
 
 External inputs remain absent:
-- a hosted runner.
+- hosted Actions billing for the private repository.
 - an eligible Linux AArch64 host.
 - private model artifacts and a qualified supervisor.
 - a working LLDB for live values.

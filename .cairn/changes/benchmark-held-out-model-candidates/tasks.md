@@ -17,3 +17,5 @@
 - [ ] [serial] Replay accepted and failed fixtures without a provider and refuse changed artifacts. r[heldout_board.replay]
 
 Twenty-seven local controls passed. Live latency and final ranks need a qualified supervisor and the sealed evaluator bundle.
+
+On 2026-11-30 the operator inspected the three sibling repositories and the GitHub branches, tags, artifacts, and release assets. The sealed evaluator bundle and the supervisor receipt are absent. See [missing-inputs-20261130.json](evidence/missing-inputs-20261130.json). The live size and time ranks stay unavailable.

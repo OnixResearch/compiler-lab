@@ -34,4 +34,11 @@ nix build .#compiler-lab --no-link --print-out-paths
 
 Run that command on each native runner.
 The hosted package job in `.github/workflows/protocols.yml` remains the acceptance check.
-No hosted package run happened here.
+
+## Hosted attempt
+
+[PR 286](https://github.com/OnixResearch/compiler-lab/pull/286) holds the delivery branch.
+The package jobs for `ubuntu-24.04` and `macos-15` failed before step 1.
+The annotation states that recent account payments failed or the spending limit needs an increase.
+The run IDs are `46511007963` and `46511027343`.
+No hosted package step ran.

@@ -26,9 +26,9 @@ The task file is the retained record for each Cairn.
 | [isolate-linux-native-candidates](changes/isolate-linux-native-candidates/tasks.md) | 2 | Darwin refusal and six refusal rows pass. | Eligible Linux AArch64 host. |
 | [isolate-linux-campaign-workers](changes/isolate-linux-campaign-workers/tasks.md) | 2 | Three worker tests pass. | Native and JIT worker controls on Linux. |
 | [admit-linux-model-targets](changes/admit-linux-model-targets/tasks.md) | 1 | Eight Linux target tests pass. | Live AAPCS64 and SysV AMD64 calls on Linux. |
-| [publish-verified-cli-deliveries](changes/publish-verified-cli-deliveries/tasks.md) | 3 | Local delivery and OCI pin checks pass. | Hosted archives, image, and registry. |
+| [publish-verified-cli-deliveries](changes/publish-verified-cli-deliveries/tasks.md) | 3 | Local delivery and OCI pin checks pass. PR 286 check run 46511295016 failed before step 1. | Hosted Actions billing for the private repository. |
 | [separate-core-and-validation-profiles](changes/separate-core-and-validation-profiles/tasks.md) | 2 | Core lanes, cross-replay, reduce, and refusal pass. | Paired release measurements. |
-| [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. | Package job on both hosted runners. |
+| [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. PR 286 package jobs failed before step 1. | Hosted Actions billing for the private repository. |
 | [execute-target-cases-with-qemu](changes/execute-target-cases-with-qemu/tasks.md) | 3 | Six local target checks pass. | Three pinned QEMU user programs and guests. |
 | [exercise-case-semantics-with-libfuzzer](changes/exercise-case-semantics-with-libfuzzer/tasks.md) | 1 | One bounded local run retains its witness. | OSS-Fuzz image and service enrollment. |
 | [benchmark-held-out-model-candidates](changes/benchmark-held-out-model-candidates/tasks.md) | 2 | Twenty-seven lock, admission, timing, and replay controls pass. | Supervisor, sealed bundle, and private artifacts. |
@@ -104,7 +104,7 @@ A disabled command exits 2 and names its feature.
 
 ## External inputs
 
-A hosted runner is not available here.
+Hosted Actions billing for the private repository is unavailable here.
 A Linux AArch64 isolation host is not available here.
 A qualified model supervisor and the private artifacts are not available here.
 An LLDB entitlement is not available here.

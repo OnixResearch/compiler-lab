@@ -53,3 +53,12 @@ python3 nix/delivery-image/verify.py pins
 `nix/test-delivery.py` needs `DELIVERY_CLI` for its core fixture test.
 The hosted jobs in `.github/workflows/publish-verified-cli-deliveries.yml` remain the acceptance check for the two native floors and the image probes.
 A local control result is not a hosted result.
+
+## Hosted attempt
+
+[PR 286](https://github.com/OnixResearch/compiler-lab/pull/286) holds the delivery branch.
+The delivery workflow dispatch created run `46511295016`.
+The Rust minimum and stable jobs failed before step 1.
+The annotation states that recent account payments failed or the spending limit needs an increase.
+The archive and image jobs did not start.
+No hosted archive or image result exists.
