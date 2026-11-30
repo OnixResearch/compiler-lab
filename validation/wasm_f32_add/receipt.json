@@ -1,0 +1,691 @@
+{
+  "schema": "compiler-lab.wasm-f32-add/v1",
+  "mode": "campaign",
+  "rows": [
+    {
+      "name": "negative-zero",
+      "left": "80000000",
+      "right": "80000000",
+      "engines": {
+        "cranelift": {
+          "expected": "80000000",
+          "observed": "80000000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "-2147483648\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 2147483648
+          }
+        },
+        "winch": {
+          "expected": "80000000",
+          "observed": "80000000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "-2147483648\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 2147483648
+          }
+        },
+        "wasmi": {
+          "expected": "80000000",
+          "observed": "80000000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "fuel consumed: 77, fuel remaining: 9923\n-2147483648\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 2147483648
+          }
+        }
+      },
+      "oracle": {
+        "exit": 0,
+        "stdout": "80000000 80000000 80000000\n",
+        "stderr": ""
+      },
+      "hand_check": {
+        "expected": "80000000",
+        "observed": "80000000",
+        "status": "match"
+      },
+      "i32_args": [
+        -2147483648,
+        -2147483648
+      ],
+      "status": "match"
+    },
+    {
+      "name": "halfway-even-lower",
+      "left": "3f800000",
+      "right": "33800000",
+      "engines": {
+        "cranelift": {
+          "expected": "3f800000",
+          "observed": "3f800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "1065353216\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 1065353216
+          }
+        },
+        "winch": {
+          "expected": "3f800000",
+          "observed": "3f800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "1065353216\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 1065353216
+          }
+        },
+        "wasmi": {
+          "expected": "3f800000",
+          "observed": "3f800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "fuel consumed: 77, fuel remaining: 9923\n1065353216\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 1065353216
+          }
+        }
+      },
+      "oracle": {
+        "exit": 0,
+        "stdout": "3f800000 33800000 3f800000\n",
+        "stderr": ""
+      },
+      "hand_check": {
+        "expected": "3f800000",
+        "observed": "3f800000",
+        "status": "match"
+      },
+      "i32_args": [
+        1065353216,
+        864026624
+      ],
+      "status": "match"
+    },
+    {
+      "name": "halfway-even-upper",
+      "left": "3f800001",
+      "right": "33800000",
+      "engines": {
+        "cranelift": {
+          "expected": "3f800002",
+          "observed": "3f800002",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "1065353218\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 1065353218
+          }
+        },
+        "winch": {
+          "expected": "3f800002",
+          "observed": "3f800002",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "1065353218\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 1065353218
+          }
+        },
+        "wasmi": {
+          "expected": "3f800002",
+          "observed": "3f800002",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "fuel consumed: 77, fuel remaining: 9923\n1065353218\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 1065353218
+          }
+        }
+      },
+      "oracle": {
+        "exit": 0,
+        "stdout": "3f800001 33800000 3f800002\n",
+        "stderr": ""
+      },
+      "hand_check": {
+        "expected": "3f800002",
+        "observed": "3f800002",
+        "status": "match"
+      },
+      "i32_args": [
+        1065353217,
+        864026624
+      ],
+      "status": "match"
+    },
+    {
+      "name": "two-subnormals",
+      "left": "00000001",
+      "right": "00000001",
+      "engines": {
+        "cranelift": {
+          "expected": "00000002",
+          "observed": "00000002",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "2\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 2
+          }
+        },
+        "winch": {
+          "expected": "00000002",
+          "observed": "00000002",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "2\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 2
+          }
+        },
+        "wasmi": {
+          "expected": "00000002",
+          "observed": "00000002",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "fuel consumed: 77, fuel remaining: 9923\n2\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 2
+          }
+        }
+      },
+      "oracle": {
+        "exit": 0,
+        "stdout": "00000001 00000001 00000002\n",
+        "stderr": ""
+      },
+      "hand_check": {
+        "expected": "00000002",
+        "observed": "00000002",
+        "status": "match"
+      },
+      "i32_args": [
+        1,
+        1
+      ],
+      "status": "match"
+    },
+    {
+      "name": "finite-overflow",
+      "left": "7f7fffff",
+      "right": "7f7fffff",
+      "engines": {
+        "cranelift": {
+          "expected": "7f800000",
+          "observed": "7f800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "2139095040\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 2139095040
+          }
+        },
+        "winch": {
+          "expected": "7f800000",
+          "observed": "7f800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "2139095040\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 2139095040
+          }
+        },
+        "wasmi": {
+          "expected": "7f800000",
+          "observed": "7f800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "fuel consumed: 77, fuel remaining: 9923\n2139095040\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 2139095040
+          }
+        }
+      },
+      "oracle": {
+        "exit": 0,
+        "stdout": "7f7fffff 7f7fffff 7f800000\n",
+        "stderr": ""
+      },
+      "hand_check": {
+        "expected": "7f800000",
+        "observed": "7f800000",
+        "status": "match"
+      },
+      "i32_args": [
+        2139095039,
+        2139095039
+      ],
+      "status": "match"
+    },
+    {
+      "name": "subnormal-to-normal",
+      "left": "007fffff",
+      "right": "00000001",
+      "engines": {
+        "cranelift": {
+          "expected": "00800000",
+          "observed": "00800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "8388608\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 8388608
+          }
+        },
+        "winch": {
+          "expected": "00800000",
+          "observed": "00800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "8388608\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 8388608
+          }
+        },
+        "wasmi": {
+          "expected": "00800000",
+          "observed": "00800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "fuel consumed: 77, fuel remaining: 9923\n8388608\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 8388608
+          }
+        }
+      },
+      "oracle": {
+        "exit": 0,
+        "stdout": "007fffff 00000001 00800000\n",
+        "stderr": ""
+      },
+      "i32_args": [
+        8388607,
+        1
+      ],
+      "status": "match"
+    },
+    {
+      "name": "cancellation",
+      "left": "bf800000",
+      "right": "3f800000",
+      "engines": {
+        "cranelift": {
+          "expected": "00000000",
+          "observed": "00000000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "winch": {
+          "expected": "00000000",
+          "observed": "00000000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "wasmi": {
+          "expected": "00000000",
+          "observed": "00000000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "fuel consumed: 77, fuel remaining: 9923\n0\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 0
+          }
+        }
+      },
+      "oracle": {
+        "exit": 0,
+        "stdout": "bf800000 3f800000 00000000\n",
+        "stderr": ""
+      },
+      "i32_args": [
+        -1082130432,
+        1065353216
+      ],
+      "status": "match"
+    },
+    {
+      "name": "negative-infinities",
+      "left": "ff800000",
+      "right": "ff800000",
+      "engines": {
+        "cranelift": {
+          "expected": "ff800000",
+          "observed": "ff800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "-8388608\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 4286578688
+          }
+        },
+        "winch": {
+          "expected": "ff800000",
+          "observed": "ff800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "-8388608\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 4286578688
+          }
+        },
+        "wasmi": {
+          "expected": "ff800000",
+          "observed": "ff800000",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "fuel consumed: 77, fuel remaining: 9923\n-8388608\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 4286578688
+          }
+        }
+      },
+      "oracle": {
+        "exit": 0,
+        "stdout": "ff800000 ff800000 ff800000\n",
+        "stderr": ""
+      },
+      "i32_args": [
+        -8388608,
+        -8388608
+      ],
+      "status": "match"
+    },
+    {
+      "name": "different-exponents",
+      "left": "c0529a31",
+      "right": "37ac4b3d",
+      "engines": {
+        "cranelift": {
+          "expected": "c05299db",
+          "observed": "c05299db",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "-1068328485\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 3226638811
+          }
+        },
+        "winch": {
+          "expected": "c05299db",
+          "observed": "c05299db",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "-1068328485\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 3226638811
+          }
+        },
+        "wasmi": {
+          "expected": "c05299db",
+          "observed": "c05299db",
+          "status": "match",
+          "process": {
+            "exit": 0,
+            "stdout": "fuel consumed: 77, fuel remaining: 9923\n-1068328485\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 3226638811
+          }
+        }
+      },
+      "oracle": {
+        "exit": 0,
+        "stdout": "c0529a31 37ac4b3d c05299db\n",
+        "stderr": ""
+      },
+      "i32_args": [
+        -1068328399,
+        934038333
+      ],
+      "status": "match"
+    },
+    {
+      "name": "quiet-nan-left",
+      "left": "7fc00001",
+      "right": "3f800000",
+      "engines": {},
+      "status": "unsupported",
+      "reason": "NaN operand"
+    },
+    {
+      "name": "signaling-nan-right",
+      "left": "00000001",
+      "right": "7f800001",
+      "engines": {},
+      "status": "unsupported",
+      "reason": "NaN operand"
+    },
+    {
+      "name": "opposite-infinities",
+      "left": "7f800000",
+      "right": "ff800000",
+      "engines": {},
+      "status": "unsupported",
+      "reason": "opposite infinities"
+    }
+  ],
+  "identity": {
+    "engines": [
+      "cranelift",
+      "winch",
+      "wasmi"
+    ],
+    "tools": {
+      "wasm-tools": {
+        "version": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
+        "sha256": "b89204b6c3b3e909b2d40003347307c98a6c23c3ff828a6ee669d872f903f3cb"
+      },
+      "wasmtime": {
+        "version": "wasmtime 51.0.0 (32656dc48 2026-11-20)",
+        "sha256": "e14e404d8238ae24edad2955ea3cf978537fa34427ec764762414975a9872917"
+      },
+      "wasmi": {
+        "version": "wasmi 2.0.2",
+        "sha256": "f0b38aee5889234a4258171cee3d9daa454d379e3a86c14e9b5cda40da4d6190"
+      }
+    },
+    "fuel": 10000,
+    "export": "add_bits",
+    "oracle": {
+      "recipe": {
+        "release": "3e",
+        "url": "https://www.jhauser.us/arithmetic/SoftFloat-3e.zip",
+        "archive_sha256": "21130ce885d35c1fe73fc1e1bf2244178167e05c6747cad5f450cc991714c746",
+        "specialization": "8086-SSE",
+        "platform": "build/Linux-x86_64-GCC",
+        "flags": [
+          "-std=c11",
+          "-O2",
+          "-DSOFTFLOAT_FAST_INT64",
+          "-DINLINE_LEVEL=5",
+          "-Ibuild/Linux-x86_64-GCC",
+          "-Isource/8086-SSE",
+          "-Isource/include"
+        ],
+        "sources": [
+          "source/f32_add.c",
+          "source/s_addMagsF32.c",
+          "source/s_subMagsF32.c",
+          "source/s_normRoundPackToF32.c",
+          "source/s_roundPackToF32.c",
+          "source/s_shiftRightJam32.c",
+          "source/softfloat_state.c",
+          "source/8086-SSE/s_propagateNaNF32UI.c",
+          "source/8086-SSE/softfloat_raiseFlags.c"
+        ],
+        "rounding": "softfloat_round_near_even",
+        "driver_sha256": "8f508a8ebdf323026b8ba3861bc4ce7ecc1913cb2640a42fad2fb50d9855474f"
+      },
+      "cc": {
+        "version": "clang version 21.1.8",
+        "sha256": "3c7c4adf62a892c612c843fc924fee4d8a2206602cdaccbbb121fd50f0b12453"
+      },
+      "executable_sha256": "620ae1c4fb447d6a8924d55fc25a7ab8b061c2516ce4af1887593388b138d0d5"
+    },
+    "corpus": {
+      "sha256": "44cabfb193d62c2ad168553b4b8ec15e7cef21d1ed5bd42d1b43e87edc057028",
+      "vectors": [
+        {
+          "name": "negative-zero",
+          "left": "80000000",
+          "right": "80000000",
+          "hand": "80000000"
+        },
+        {
+          "name": "halfway-even-lower",
+          "left": "3f800000",
+          "right": "33800000",
+          "hand": "3f800000"
+        },
+        {
+          "name": "halfway-even-upper",
+          "left": "3f800001",
+          "right": "33800000",
+          "hand": "3f800002"
+        },
+        {
+          "name": "two-subnormals",
+          "left": "00000001",
+          "right": "00000001",
+          "hand": "00000002"
+        },
+        {
+          "name": "finite-overflow",
+          "left": "7f7fffff",
+          "right": "7f7fffff",
+          "hand": "7f800000"
+        },
+        {
+          "name": "subnormal-to-normal",
+          "left": "007fffff",
+          "right": "00000001"
+        },
+        {
+          "name": "cancellation",
+          "left": "bf800000",
+          "right": "3f800000"
+        },
+        {
+          "name": "negative-infinities",
+          "left": "ff800000",
+          "right": "ff800000"
+        },
+        {
+          "name": "different-exponents",
+          "left": "c0529a31",
+          "right": "37ac4b3d"
+        },
+        {
+          "name": "quiet-nan-left",
+          "left": "7fc00001",
+          "right": "3f800000",
+          "unsupported": "NaN operand"
+        },
+        {
+          "name": "signaling-nan-right",
+          "left": "00000001",
+          "right": "7f800001",
+          "unsupported": "NaN operand"
+        },
+        {
+          "name": "opposite-infinities",
+          "left": "7f800000",
+          "right": "ff800000",
+          "unsupported": "opposite infinities"
+        }
+      ]
+    },
+    "module": {
+      "sha256": "5c4316a31423303ebeab53c2318729083d11028d9899c7cdd01032f887c49224",
+      "wasm_hex": "0061736d0100000001070160027f7f017f03020100070c01086164645f6269747300000a0c010a002000be2001be92bc0b"
+    }
+  },
+  "counts": {
+    "match": 9,
+    "unsupported": 3
+  },
+  "controls": {
+    "flush-subnormal": {
+      "row": "two-subnormals",
+      "engine": "cranelift",
+      "original": "00000002",
+      "expected": "00000002",
+      "observed": "00000000",
+      "status": "mismatch"
+    },
+    "clear-zero-sign": {
+      "row": "negative-zero",
+      "engine": "cranelift",
+      "original": "80000000",
+      "expected": "80000000",
+      "observed": "00000000",
+      "status": "mismatch"
+    }
+  },
+  "status": "pass"
+}
