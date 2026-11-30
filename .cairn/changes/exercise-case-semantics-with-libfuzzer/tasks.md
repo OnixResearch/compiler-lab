@@ -8,6 +8,6 @@
 ## Phase 2: Verification
 
 - [x] [serial] Run a fixed corpus and a wrong-result control and replay the saved input. r[case_fuzz.target]
-- [ ] [serial] Verify the local image and record service enrollment separately from the local check. r[case_fuzz.service]
+- [x] [serial] Verify the local image and record service enrollment separately from the local check. r[case_fuzz.service]
 
-A direct libFuzzer build completed 1000 bounded runs without coverage instrumentation. It saved the deliberate wrong-result input. Replay reported row 0, column 0, with actual 131073 and reference 131072. No OSS-Fuzz image check or service run took place.
+The amd64 Ubuntu 24.04 container built the target with AddressSanitizer and ran 1000 bounded runs on the fixed corpus. The wrong-result control saved the seed input. Replay reported row 0, column 0, with actual 131073 and reference 131072. No OSS-Fuzz service record exists.

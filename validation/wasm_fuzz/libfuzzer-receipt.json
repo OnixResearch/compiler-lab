@@ -1,9 +1,10 @@
 {
   "schema": "compiler-lab.case-fuzz-container-receipt/v1",
-  "status": "build-blocked",
+  "status": "local-pass",
   "target": "case_semantics",
   "source": {
     "revision": "f6c957e9",
+    "local_fix": "src/native_candidate/linux.rs line 78 adds OpenOptionsExt. File sha256 ea52d69af0e31e32157d9bdabc9e5d6948d51eb1b1888940a6b0134d5ca1d0e5.",
     "entry": "fuzz/fuzz_targets/case_semantics.rs",
     "oracle": "fuzz/src/reference.rs",
     "seeds": ["fuzz/corpus/case_semantics/scalar.json", "fuzz/corpus/case_semantics/switch.json", "fuzz/corpus/case_semantics/buffer.json"]
@@ -11,77 +12,77 @@
   "runtime": {
     "manager": "apple container CLI version 1.6.1 (build: release, commit: aa8d76b)",
     "image": "docker.io/library/ubuntu:24.04",
-    "image_digest": "sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b",
-    "platform": "linux/arm64",
-    "container_name": "libfuzz-lab",
+    "image_index_digest": "sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b",
+    "image_amd64_digest": "sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a",
+    "platform": "linux/amd64",
+    "container_name": "libfuzz-amd64",
     "cpus": 4,
     "memory": "10G",
     "network_note": "The default resolver 192.168.65.1 did not answer. The run used nameservers 1.1.1.1 and 8.8.8.8 in /etc/resolv.conf. Package and toolchain downloads then worked."
   },
   "packages": {
-    "top_level_file": "validation/wasm_fuzz/libfuzzer-packages.txt",
-    "top_level_sha256": "35b998f2e8c53cdebaa438c3095e652964558bd26d2fc6faf33ce6f5ada91b5c",
-    "full_file": "validation/wasm_fuzz/libfuzzer-packages-all.txt",
-    "full_sha256": "73ab2f95cb9ca4ad8891f536ecac562e8c141730781e38d9c621a50ca02b8d88",
-    "full_count": 163,
-    "install_command": "apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential",
-    "top_level": {
-      "binutils": "2.42-4ubuntu2.11",
-      "build-essential": "12.10ubuntu1",
-      "ca-certificates": "20261130ubuntu0.24.04.1",
-      "curl": "8.5.0-2ubuntu10.16",
-      "g++": "4:13.2.0-7ubuntu1",
-      "gcc": "4:13.2.0-7ubuntu1",
-      "libc6": "2.39-0ubuntu8.12",
-      "make": "4.3-4.1build2"
-    }
+    "file": "validation/wasm_fuzz/libfuzzer-amd64-packages.txt",
+    "sha256": "d0765b0b2897b69ee75168362ecd14159cc0bb1a353687c4949472e8954abfbf",
+    "count": 164,
+    "install_command": "apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential"
   },
   "toolchain": {
     "rustup": "1.28.2 (e4f3ad6f8 2025-04-28)",
-    "stable_requested": "1.99.0",
-    "stable_observed": "rustc 1.99.0 (b940084d7 2026-09-28)",
-    "nightly_used": "nightly-2026-11-14",
-    "nightly_observed": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)",
-    "cargo_fuzz": "0.13.1"
+    "target_build": "nightly-2026-11-14, rustc 1.102.0-nightly (5f4effd57 2026-11-13), host x86_64-unknown-linux-gnu",
+    "cargo_fuzz": "0.13.1",
+    "cargo_fuzz_install_note": "cargo-fuzz 0.13.1 did not compile with nightly because rustix 0.36.5 rejects rustc attributes. The install used stable 1.99.0. The target build used nightly."
   },
-  "attempts": [
-    {
-      "sequence": 1,
-      "command": "cargo fuzz build --sanitizer address --features fuzzing case_semantics",
-      "memory": "6G",
-      "exit": 1,
-      "cause": "SIGKILL during cranelift-codegen. The default profile kept debug assertions and one codegen unit.",
-      "log": "validation/wasm_fuzz/libfuzzer-build-attempt1.log",
-      "log_sha256": "9d89fbcaabe04b21461adc19c2348ff21313da4c62c200435f1ccb1e4b9fd837"
-    },
-    {
-      "sequence": 2,
-      "command": "cargo fuzz build --release --codegen-units 16 --sanitizer address --features fuzzing case_semantics",
-      "memory": "10G",
-      "exit": 1,
-      "cause": "rustc E0599 in compiler-lab.",
-      "log": "validation/wasm_fuzz/libfuzzer-build.log",
-      "log_sha256": "e2d1455dfa66ea105a3bb4cc3c8382934ce32381f5b51e4b00fad3ed203f8efe"
-    }
-  ],
-  "first_unmet_gate": {
-    "kind": "source-compile-error",
-    "crate": "compiler-lab",
-    "profile": "linux/arm64",
-    "code": "E0599",
-    "file": "src/native_candidate/linux.rs",
-    "line": 283,
-    "column": 81,
-    "message": "no method named `mode` found for mutable reference `&mut OpenOptions` in the current scope",
-    "cause": "The module uses OpenOptions::mode. The use list at line 78 omits std::os::unix::fs::OpenOptionsExt.",
-    "scope": "The module compiles only on linux aarch64. The earlier macOS fuzz build did not compile this module."
+  "build": {
+    "command": "cargo fuzz build --release --codegen-units 16 --sanitizer address --target x86_64-unknown-linux-gnu --features fuzzing case_semantics",
+    "exit": 0,
+    "duration": "8m12s",
+    "log": "validation/wasm_fuzz/libfuzzer-amd64-build.log",
+    "log_sha256": "f236d25fcc9c1edd91fd2660e615e2ea9b1521cad66a118ef1f3d8ca565ea24e",
+    "binary": "fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics",
+    "binary_sha256": "fab4080388d4dc6258e883e41f60d429a42ebd59968f1b91f0d2c392b41e934d",
+    "binary_size": 172440552,
+    "deviation": "The project recipe uses one codegen unit. This local run used 16 to bound time and memory."
   },
   "run": {
-    "status": "not-run",
-    "reason": "The fuzz target did not link.",
-    "bounded_runs": 0
+    "status": "pass",
+    "fixed_corpus": {
+      "command": "ASAN_OPTIONS=detect_odr_violation=0 case_semantics /work/run-corpus -runs=1000 -max_len=65536",
+      "seeds": 3,
+      "bounded_runs": 1000,
+      "exit": 0,
+      "result": "Done 1000 runs in 0 second(s)",
+      "log": "validation/wasm_fuzz/libfuzzer-amd64-run.log",
+      "log_sha256": "6788ada9716cbb1071be9b8df13f816ad8cda6dfc086e56f86224bfada93e86a"
+    },
+    "wrong_result_control": {
+      "build_command": "cargo fuzz build --release --codegen-units 16 --sanitizer address --target x86_64-unknown-linux-gnu --features fuzzing,wrong-result-control case_semantics",
+      "build_exit": 0,
+      "build_log": "validation/wasm_fuzz/libfuzzer-amd64-control-build.log",
+      "build_log_sha256": "91d21b81a3d217d8ff635ed128aa14741026ad08bdc4559791455acdf0c64f55",
+      "command": "ASAN_OPTIONS=detect_odr_violation=0 case_semantics /work/control-corpus -runs=1000 -max_len=65536 -artifact_prefix=/work/artifacts/",
+      "exit": 77,
+      "message": "wrong-result-control: target=case_semantics schema=1 seed=1 row=0 column=0 actual=Some(131073) reference=Some(131072)",
+      "log": "validation/wasm_fuzz/libfuzzer-amd64-control.log",
+      "log_sha256": "5bd998389aa7888143efe5480a19420e2cad80808595a0fddbca86e1ce029e07",
+      "replay_command": "ASAN_OPTIONS=detect_odr_violation=0 case_semantics /work/artifacts/crash-71063cbfff0eabcc7b962b6bdda5b3a51865d306 -runs=1 -artifact_prefix=/work/replay-artifacts/",
+      "replay_exit": 77,
+      "replay_message": "wrong-result-control: target=case_semantics schema=1 seed=1 row=0 column=0 actual=Some(131073) reference=Some(131072)",
+      "replay_log": "validation/wasm_fuzz/libfuzzer-amd64-replay.log",
+      "replay_log_sha256": "a5bd15c42df6171634c0408cfb7ec790558e318721e67c7777dcc1273cc07b22"
+    }
   },
-  "saved_input": null,
+  "saved_input": {
+    "file": "validation/wasm_fuzz/libfuzzer-wrong-result-input.json",
+    "sha256": "c48150f02928b1a4867d69adc6475df1a36cfcafdf315c6197501f3adc03c3e7",
+    "size": 142,
+    "identity": "The bytes equal fuzz/corpus/case_semantics/scalar.json. The control changes the return word in memory only.",
+    "libfuzzer_artifact": "crash-71063cbfff0eabcc7b962b6bdda5b3a51865d306"
+  },
+  "arm64_history": {
+    "attempt_1": "6 GiB memory SIGKILL in cranelift-codegen. Log libfuzzer-build-attempt1.log.",
+    "attempt_2": "rustc E0599 at src/native_candidate/linux.rs:283. Main added the OpenOptionsExt import.",
+    "attempt_3": "The fixed crate compiled. The ASan link failed with 10 R_AARCH64_CALL26 or R_AARCH64_JUMP26 relocation overflows. Log libfuzzer-build.log."
+  },
   "service": {
     "record": "absent",
     "checks": [
@@ -90,18 +91,24 @@
       "GitHub issue search for compiler-lab in google/oss-fuzz returned 0 items on 2026-11-30."
     ],
     "enrollment": "none",
-    "claim": "No OSS-Fuzz service coverage claim."
+    "claim": "No OSS-Fuzz service coverage claim. This receipt covers a local container build only."
   },
   "artifacts": [
     "validation/wasm_fuzz/libfuzzer-receipt.json",
+    "validation/wasm_fuzz/libfuzzer-amd64-build.log",
+    "validation/wasm_fuzz/libfuzzer-amd64-run.log",
+    "validation/wasm_fuzz/libfuzzer-amd64-control-build.log",
+    "validation/wasm_fuzz/libfuzzer-amd64-control.log",
+    "validation/wasm_fuzz/libfuzzer-amd64-replay.log",
+    "validation/wasm_fuzz/libfuzzer-amd64-packages.txt",
+    "validation/wasm_fuzz/libfuzzer-wrong-result-input.json",
     "validation/wasm_fuzz/libfuzzer-build.log",
     "validation/wasm_fuzz/libfuzzer-build-attempt1.log",
-    "validation/wasm_fuzz/libfuzzer-packages.txt",
     "validation/wasm_fuzz/libfuzzer-packages-all.txt"
   ],
   "cleanup": {
     "container": "removed",
     "image": "ubuntu:24.04 retained",
-    "host_free_after": "6.4 GiB"
+    "host_free_after": "6.5 GiB"
   }
 }
