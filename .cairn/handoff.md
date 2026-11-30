@@ -33,7 +33,7 @@ The task file is the retained record for each Cairn.
 | [exercise-case-semantics-with-libfuzzer](changes/exercise-case-semantics-with-libfuzzer/tasks.md) | 1 | One bounded local run retains its witness. | OSS-Fuzz image and service enrollment. |
 | [benchmark-held-out-model-candidates](changes/benchmark-held-out-model-candidates/tasks.md) | 2 | Twenty-seven lock, admission, timing, and replay controls pass. | Supervisor, sealed bundle, and private artifacts. |
 | [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit and product controls pass. | Pinned x86-64 Linux tools and a candidate. |
-| [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations and replay identities match. | LLDB entitlement or a capable host. |
+| [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations match. Local and Nix LLDB cannot launch a process. | A working debugger host. |
 | [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
 | [evaluate-inferred-rewrites-on-held-out-cases](changes/evaluate-inferred-rewrites-on-held-out-cases/tasks.md) | 1 | Five controls pass and Alive2 checks two wins. | Pinned Ruler adapter and grammar. |
 | [qualify-octet-compiler-facts-across-rustc-revisions](changes/qualify-octet-compiler-facts-across-rustc-revisions/tasks.md) | 1 | Eleven controls pass. | Octet collector, rustc-dev, and both revisions. |

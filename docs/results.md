@@ -506,7 +506,7 @@ External inputs remain absent:
 - a hosted runner.
 - an eligible Linux AArch64 host.
 - private model artifacts and a qualified supervisor.
-- an LLDB entitlement.
+- a working LLDB for live values.
 - the QEMU user programs and guest closures.
 - the OSS-Fuzz image, the Noble held-out export, the Octet facts, and the OCI registry.
 

@@ -11,4 +11,7 @@
 - [ ] [serial] Check both marked value sets on a capable host. Reject the stale second scalar and distinguish an unreadable local. r[debug_locations.locals]
 
 The [arm64 run](../../../validation/optimized_debugger_locations/receipt.json) retains both sets of static locations. LLDB denied both launches.
+On 2026-11-30, the local LLDB failed to launch `/bin/echo` with `error: executable doesn't exist: '(empty)'`.
+A Nix LLDB 21.1.8 and an ad-hoc entitled copy return process state exited with pid 0 for `/bin/echo`.
+That host cannot supply the live value check.
 The record checks distinguish a stale scalar from an unreadable one. The live value check remains open.
