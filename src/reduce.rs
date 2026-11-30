@@ -1,7 +1,7 @@
 use crate::lab::{self, CaseReport, Observation, Outcome, RunConfig};
 use anyhow::{Context, Result, ensure};
 use compiler_lab::{
-    case::Case,
+    case::{Case, OperationMask},
     engine::{CheckStatus, CompilationProfile},
     evaluator::{Condition, Operand, Step},
     process::{ProcessOutput, ProcessStatus},
@@ -15,7 +15,13 @@ use std::{fs, path::Path, process::Command, time::Duration};
 
 const GUARANTEE: &str = "A complete search reaches a local minimum for the listed transformations. Each accepted change restarts the search. No global minimum is claimed. An evaluation limit can stop the search before a local minimum.";
 const TRANSFORMATIONS: &str = "Contiguous input and step chunks at full, repeated half, and single sizes. Inputs retain one row. Constants decrease to zero, one, half, or one cleared bit. Branches become either scalar arm or a simpler condition. Switches lose arms or become scalar actions. Switch labels and immediates decrease without duplicate labels. Loops become scalar steps or use a smaller limit.";
+const INPUT_TRANSFORMATIONS: &str = "Remove contiguous input rows at repeated half and single sizes. Keep at least one row. Reduce either input word to zero, one, half, or one cleared bit.";
 const UNSUPPORTED: &str = "Reference failures, oracle disagreements, timeouts, invalid output, unavailable tools, unverified compilers, and harness errors are not reduction targets. Compiler failures need a verified panic diagnostic. This reducer does not admit signal exits.";
+
+enum Search<'a> {
+    WholeCase(&'a Case),
+    RetainedInputs(&'a Case),
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct FailureIdentity {
@@ -510,6 +516,9 @@ struct Attempt {
 #[derive(Serialize)]
 struct ReductionReport {
     schema: u32,
+    /// The original mask, even when the reduced case uses fewer operations.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operation_mask: Option<OperationMask>,
     max_evaluations: u32,
     evaluations: u32,
     success: bool,
@@ -562,9 +571,15 @@ fn join_and(names: &[String]) -> String {
 }
 
 impl ReductionReport {
-    fn new(max_evaluations: u32, failure: Option<FailureIdentity>, saved: &CaseReport) -> Self {
+    fn new(
+        max_evaluations: u32,
+        failure: Option<FailureIdentity>,
+        saved: &CaseReport,
+        transformations: &'static str,
+    ) -> Self {
         Self {
             schema: 1,
+            operation_mask: None,
             max_evaluations,
             evaluations: 0,
             success: false,
@@ -572,7 +587,7 @@ impl ReductionReport {
             failure,
             local_minimum: false,
             guarantee: GUARANTEE,
-            transformations: TRANSFORMATIONS,
+            transformations,
             unsupported_failures: UNSUPPORTED,
             accepted_reductions: Vec::new(),
             attempts: Vec::new(),
@@ -594,6 +609,9 @@ impl ReductionReport {
     where
         F: FnMut(&Case) -> Result<CaseReport>,
     {
+        if let Some(mask) = &config.mask {
+            mask.validate_case(case)?;
+        }
         ensure!(
             self.evaluations < self.max_evaluations,
             "The evaluation limit is exhausted"
@@ -632,11 +650,24 @@ fn smaller_integers(value: u64) -> Vec<u64> {
 }
 
 // Return true when the visitor stops the search.
-fn neighbors<F>(case: &Case, mut visit: F) -> Result<bool>
+fn neighbors<F>(case: &Case, fixed_program: Option<&Case>, mut visit: F) -> Result<bool>
 where
     F: FnMut(Case, String) -> Result<bool>,
 {
+    // Every retained input edit uses the original program.
+    let program = fixed_program.unwrap_or(case);
+    let with_inputs = |inputs| Case {
+        schema: program.schema,
+        seed: program.seed,
+        inputs,
+        steps: program.steps.clone(),
+        buffers: program.buffers.clone(),
+        contract: program.contract.clone(),
+    };
     for inputs in [true, false] {
+        if !inputs && fixed_program.is_some() {
+            break;
+        }
         let len = if inputs {
             case.inputs.len()
         } else {
@@ -646,12 +677,16 @@ where
         while chunk != 0 {
             if !inputs || chunk < len {
                 for start in 0..=len - chunk {
-                    let mut candidate = case.clone();
-                    if inputs {
-                        candidate.inputs.drain(start..start + chunk);
+                    let candidate = if inputs {
+                        let rows = case.inputs[..start]
+                            .iter()
+                            .chain(&case.inputs[start + chunk..]);
+                        with_inputs(rows.copied().collect())
                     } else {
+                        let mut candidate = case.clone();
                         candidate.steps.drain(start..start + chunk);
-                    }
+                        candidate
+                    };
                     let name = if inputs { "inputs" } else { "steps" };
                     if visit(
                         candidate,
@@ -667,16 +702,19 @@ where
     for index in 0..case.inputs.len() {
         for column in 0..2 {
             for value in smaller_integers(case.inputs[index][column]) {
-                let mut candidate = case.clone();
-                candidate.inputs[index][column] = value;
+                let mut rows = case.inputs.clone();
+                rows[index][column] = value;
                 if visit(
-                    candidate,
+                    with_inputs(rows),
                     format!("Reduce input {index} column {column} to {value}"),
                 )? {
                     return Ok(true);
                 }
             }
         }
+    }
+    if fixed_program.is_some() {
+        return Ok(false);
     }
     if let Some(buffers) = &case.buffers {
         for index in 0..buffers.input.len() {
@@ -925,7 +963,7 @@ where
 }
 
 fn reduce_with<F>(
-    original: &Case,
+    search: Search<'_>,
     config: &RunConfig,
     saved: &CaseReport,
     max_evaluations: u32,
@@ -938,8 +976,14 @@ where
         max_evaluations != 0,
         "The evaluation limit must be positive"
     );
+    // r[impl reduction.retained_reference]
+    let (original, fixed_program, transformations) = match search {
+        Search::WholeCase(case) => (case, None, TRANSFORMATIONS),
+        Search::RetainedInputs(case) => (case, Some(case), INPUT_TRANSFORMATIONS),
+    };
     let failure = select_failure(original, config, saved);
-    let mut evidence = ReductionReport::new(max_evaluations, failure.clone(), saved);
+    let mut evidence =
+        ReductionReport::new(max_evaluations, failure.clone(), saved, transformations);
     let mut current = original.clone();
     let Some(target) = failure else {
         if saved.schema != 1 {
@@ -967,7 +1011,7 @@ where
         loop {
             let mut accepted = None;
             let mut limited = false;
-            let stopped = neighbors(&current, |candidate, transformation| {
+            let stopped = neighbors(&current, fixed_program, |candidate, transformation| {
                 // Reserve one evaluation for the final reproduction.
                 if evidence.evaluations >= max_evaluations - 1 {
                     limited = true;
@@ -1289,7 +1333,10 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
             bundle.join("config.json").display()
         )
     })?;
+    crate::operation_masks::validate(bundle, &case, config.mask.as_ref())
+        .context("Validate the reduction operation mask identity")?;
     let previous = lab::replay_compilations(bundle, &case, &config)?;
+    let retained = lab::retained_verilog_module(bundle, &case, &config)?;
     lab::reserve_directory(out)?;
     let out = fs::canonicalize(out)?;
     let original = out.join("original");
@@ -1297,6 +1344,9 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     fs::write(original.join("case.json"), case_bytes)?;
     fs::write(original.join("config.json"), config_bytes)?;
     fs::write(original.join("report.json"), report_bytes)?;
+    if let Some(module) = &retained {
+        fs::write(original.join(compiler_lab::verilog::MODULE_FILE), module)?;
+    }
     lab::preserve_compilations(&original, &saved)?;
     for name in [
         "case.rs",
@@ -1331,31 +1381,19 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
             fs::copy(source, original.join(name))?;
         }
     }
+    crate::operation_masks::save(&original, &case, config.mask.as_ref())?;
     let work = out.join("work");
     fs::create_dir(&work)?;
     let mut rust = None;
-    // A retained external candidate keeps its bytes while the witness shrinks.
-    let retained = if config.lane.verilog_reduction() {
-        let path = bundle.join(compiler_lab::verilog::MODULE_FILE);
-        if path.is_file() {
-            Some(fs::read_to_string(&path).with_context(|| {
-                format!(
-                    "Cannot read the retained Verilog candidate {}",
-                    path.display()
-                )
-            })?)
-        } else {
-            None
-        }
-    } else {
-        None
-    };
     let (final_case, mut evidence) = match &retained {
         Some(module) => {
-            let (final_case, mut evidence) =
-                reduce_with(&case, &config, &saved, max_evaluations, |candidate| {
-                    lab::evaluate_retained_verilog(candidate, &config, &work, module)
-                })?;
+            let (final_case, mut evidence) = reduce_with(
+                Search::RetainedInputs(&case),
+                &config,
+                &saved,
+                max_evaluations,
+                |candidate| lab::evaluate_retained_verilog(candidate, &config, &work, module),
+            )?;
             if evidence.failure.is_some() {
                 evidence.rtl = Some(serde_json::json!({
                     "witness_mode": "retained-candidate",
@@ -1373,8 +1411,12 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         }
         None => {
             let mut original_compared = previous.is_empty();
-            let (final_case, mut evidence) =
-                reduce_with(&case, &config, &saved, max_evaluations, |candidate| {
+            let (final_case, mut evidence) = reduce_with(
+                Search::WholeCase(&case),
+                &config,
+                &saved,
+                max_evaluations,
+                |candidate| {
                     let report = lab::evaluate(candidate, &config, &work, &mut rust)?;
                     if !original_compared {
                         lab::write_json(&work.join("report.json"), &report)?;
@@ -1383,7 +1425,8 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
                         original_compared = true;
                     }
                     Ok(report)
-                })?;
+                },
+            )?;
             if config.lane.verilog_reduction() && evidence.failure.is_some() {
                 let module = compiler_lab::verilog::module(&final_case);
                 evidence.rtl = Some(serde_json::json!({
@@ -1413,10 +1456,7 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     lab::save_bundle(&out, &final_case, &config, final_report)?;
     if config.lane.verilog_reduction() {
         // Retain the exact candidate module, so a replay needs no generation step.
-        let module = match &retained {
-            Some(module) => module.clone(),
-            None => compiler_lab::verilog::module(&final_case),
-        };
+        let module = retained.unwrap_or_else(|| compiler_lab::verilog::module(&final_case));
         fs::write(out.join("candidate.v"), module)?;
     }
     let reproduction = match evidence.failure.as_ref() {
@@ -1426,6 +1466,7 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     if let Some(reproduction) = &reproduction {
         evidence.reproduction = Some(reproduction.clone());
     }
+    evidence.operation_mask = config.mask.clone();
     lab::write_json(&out.join("reduction.json"), &evidence)?;
     crate::output::line(format_args!("{}", evidence.status));
     crate::output::line(format_args!(
@@ -1464,7 +1505,7 @@ mod tests {
     #[test]
     fn an_unsupported_reduction_ends_its_cause() {
         let saved = report(&case(), false);
-        let evidence = ReductionReport::new(1, None, &saved);
+        let evidence = ReductionReport::new(1, None, &saved, TRANSFORMATIONS);
         assert!(evidence.status.ends_with('.'), "{}", evidence.status);
         assert!(
             evidence.status.contains("no supported compiler defect"),
@@ -1536,6 +1577,7 @@ mod tests {
             seed: case.seed,
             expected: expected.clone(),
             semantic: None,
+            isolation: None,
             compilations: Default::default(),
             observations: vec![
                 observation("clif-interpreter", expected, Outcome::Pass),
@@ -1572,7 +1614,14 @@ mod tests {
         let config = RunConfig::default();
         let saved = report(&original, true);
         let evaluate = |candidate: &Case| Ok(report(candidate, arithmetic_defect(candidate)));
-        let (reduced, evidence) = reduce_with(&original, &config, &saved, 2_000, evaluate).unwrap();
+        let (reduced, evidence) = reduce_with(
+            Search::WholeCase(&original),
+            &config,
+            &saved,
+            2_000,
+            evaluate,
+        )
+        .unwrap();
         assert!(evidence.success);
         assert!(evidence.local_minimum);
         assert_eq!(reduced.inputs, vec![[9, 0]]);
@@ -1586,7 +1635,14 @@ mod tests {
             }
         ));
         assert!(!evidence.accepted_reductions.is_empty());
-        let (_, repeated) = reduce_with(&original, &config, &saved, 2_000, evaluate).unwrap();
+        let (_, repeated) = reduce_with(
+            Search::WholeCase(&original),
+            &config,
+            &saved,
+            2_000,
+            evaluate,
+        )
+        .unwrap();
         assert_eq!(
             serde_json::to_value(&evidence).unwrap(),
             serde_json::to_value(&repeated).unwrap()
@@ -1651,7 +1707,14 @@ mod tests {
             candidate.validate()?;
             Ok(report(candidate, defect(candidate)))
         };
-        let (reduced, evidence) = reduce_with(&original, &config, &saved, 2_000, evaluate).unwrap();
+        let (reduced, evidence) = reduce_with(
+            Search::WholeCase(&original),
+            &config,
+            &saved,
+            2_000,
+            evaluate,
+        )
+        .unwrap();
         assert!(evidence.success && evidence.local_minimum);
         assert_eq!(reduced.schema, compiler_lab::case::OBSERVED_SCHEMA);
         assert_eq!(reduced.inputs, vec![[9, 0]]);
@@ -1695,8 +1758,14 @@ mod tests {
             Ok(observed)
         };
         let saved = evaluate(&original).unwrap();
-        let (reduced, evidence) =
-            reduce_with(&original, &RunConfig::default(), &saved, 2_000, evaluate).unwrap();
+        let (reduced, evidence) = reduce_with(
+            Search::WholeCase(&original),
+            &RunConfig::default(),
+            &saved,
+            2_000,
+            evaluate,
+        )
+        .unwrap();
         assert!(evidence.success && evidence.local_minimum);
         assert_eq!(reduced.inputs, vec![[7, 0]]);
         assert_eq!(
@@ -1712,9 +1781,13 @@ mod tests {
     fn a_passing_saved_case_does_not_start_reduction() {
         let original = case();
         let saved = report(&original, false);
-        let (_, evidence) = reduce_with(&original, &RunConfig::default(), &saved, 50, |_| {
-            panic!("A passing case cannot need evaluation")
-        })
+        let (_, evidence) = reduce_with(
+            Search::WholeCase(&original),
+            &RunConfig::default(),
+            &saved,
+            50,
+            |_| panic!("A passing case cannot need evaluation"),
+        )
         .unwrap();
         assert!(!evidence.success);
         assert_eq!(evidence.evaluations, 0);
@@ -1724,8 +1797,12 @@ mod tests {
     fn a_changed_failure_type_cannot_replace_a_mismatch() {
         let original = case();
         let saved = report(&original, true);
-        let (_, evidence) =
-            reduce_with(&original, &RunConfig::default(), &saved, 50, |candidate| {
+        let (_, evidence) = reduce_with(
+            Search::WholeCase(&original),
+            &RunConfig::default(),
+            &saved,
+            50,
+            |candidate| {
                 let mut changed = report(candidate, true);
                 let failure = &mut changed.observations[1];
                 failure.outcome = Outcome::CompilerFailure;
@@ -1735,8 +1812,9 @@ mod tests {
                 output.exit_code = Some(101);
                 output.stderr = "thread 'main' panicked at compiler invariant".to_owned();
                 Ok(changed)
-            })
-            .unwrap();
+            },
+        )
+        .unwrap();
         assert!(!evidence.success);
         assert_eq!(evidence.evaluations, 1);
         assert!(evidence.accepted_reductions.is_empty());
@@ -1747,16 +1825,21 @@ mod tests {
         let original = case();
         let saved = report(&original, true);
         for disagreement in [false, true] {
-            let (_, evidence) =
-                reduce_with(&original, &RunConfig::default(), &saved, 50, |candidate| {
+            let (_, evidence) = reduce_with(
+                Search::WholeCase(&original),
+                &RunConfig::default(),
+                &saved,
+                50,
+                |candidate| {
                     let mut changed = report(candidate, true);
                     changed.observations[0].values.as_mut().unwrap()[0] ^= 2;
                     if disagreement {
                         changed.observations[0].outcome = Outcome::OracleDisagreement;
                     }
                     Ok(changed)
-                })
-                .unwrap();
+                },
+            )
+            .unwrap();
             assert!(!evidence.success);
             assert_eq!(evidence.evaluations, 1);
         }
@@ -1766,13 +1849,18 @@ mod tests {
     fn a_missing_reference_cannot_validate_a_mismatch() {
         let original = case();
         let saved = report(&original, true);
-        let (_, evidence) =
-            reduce_with(&original, &RunConfig::default(), &saved, 50, |candidate| {
+        let (_, evidence) = reduce_with(
+            Search::WholeCase(&original),
+            &RunConfig::default(),
+            &saved,
+            50,
+            |candidate| {
                 let mut changed = report(candidate, true);
                 changed.observations.remove(0);
                 Ok(changed)
-            })
-            .unwrap();
+            },
+        )
+        .unwrap();
         assert!(!evidence.success);
         assert_eq!(evidence.evaluations, 1);
     }
@@ -1786,13 +1874,18 @@ mod tests {
             Outcome::Unverified,
             Outcome::HarnessError,
         ] {
-            let (_, evidence) =
-                reduce_with(&original, &RunConfig::default(), &saved, 50, |candidate| {
+            let (_, evidence) = reduce_with(
+                Search::WholeCase(&original),
+                &RunConfig::default(),
+                &saved,
+                50,
+                |candidate| {
                     let mut changed = report(candidate, true);
                     changed.observations[1].outcome = outcome;
                     Ok(changed)
-                })
-                .unwrap();
+                },
+            )
+            .unwrap();
             assert!(!evidence.success);
         }
     }
@@ -1838,10 +1931,16 @@ mod tests {
         let original = case();
         let saved = report(&original, true);
         let mut calls = 0;
-        let (_, evidence) = reduce_with(&original, &RunConfig::default(), &saved, 3, |candidate| {
-            calls += 1;
-            Ok(report(candidate, calls < 3))
-        })
+        let (_, evidence) = reduce_with(
+            Search::WholeCase(&original),
+            &RunConfig::default(),
+            &saved,
+            3,
+            |candidate| {
+                calls += 1;
+                Ok(report(candidate, calls < 3))
+            },
+        )
         .unwrap();
         assert!(!evidence.success);
         assert_eq!(evidence.evaluations, 3);
@@ -1856,7 +1955,7 @@ mod tests {
         for limit in [1, 2, 3, 9] {
             let mut calls = 0;
             let (_, evidence) = reduce_with(
-                &original,
+                Search::WholeCase(&original),
                 &RunConfig::default(),
                 &saved,
                 limit,
@@ -1879,7 +1978,7 @@ mod tests {
         original.inputs = vec![[0, 0]];
         original.steps = vec![Step::branch(Condition::Equal, 0, Op::Mul, Op::Mul, 0)];
         let mut scalar_seen = false;
-        neighbors(&original, |candidate, _| {
+        neighbors(&original, None, |candidate, _| {
             scalar_seen |= matches!(
                 candidate.steps.as_slice(),
                 [Step::Scalar {
@@ -1894,7 +1993,7 @@ mod tests {
         assert!(scalar_seen);
         original.steps = vec![Step::repeat(4, Op::Mul, 0)];
         let mut limits = Vec::new();
-        neighbors(&original, |candidate, _| {
+        neighbors(&original, None, |candidate, _| {
             if let [Step::Loop { limit, .. }] = candidate.steps.as_slice() {
                 limits.push(*limit);
             }
@@ -2149,6 +2248,7 @@ mod tests {
             schema: 1,
             seed: case.seed,
             semantic: None,
+            isolation: None,
             compilations: Default::default(),
             observations: VERILOG_BACKENDS
                 .iter()
@@ -2259,6 +2359,7 @@ mod tests {
         assert!(!supported(&original, &config, &saved));
     }
 
+    // r[verify reduction.retained_reference]
     #[test]
     #[cfg(unix)]
     fn verilog_retained_candidate_reduces_the_witness_and_keeps_its_bytes() {
@@ -2312,16 +2413,36 @@ mod tests {
         assert!(!reduction["attempts"].as_array().unwrap().is_empty());
         let minimized: Case =
             serde_json::from_slice(&fs::read(out.join("case.json")).unwrap()).unwrap();
-        assert!(minimized.inputs.len() <= original.inputs.len());
+        assert!(minimized.inputs.len() < original.inputs.len());
+        let reference = Case {
+            inputs: minimized.inputs.clone(),
+            ..original.clone()
+        };
+        assert_eq!(minimized, reference);
         let minimized_report: CaseReport =
             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
         assert_eq!(
-            select_failure(&minimized, &config, &minimized_report)
+            select_failure(&reference, &config, &minimized_report)
                 .unwrap()
                 .backend,
             "verilog-simulators"
         );
         assert_eq!(fs::read_to_string(out.join("candidate.v")).unwrap(), module);
+        assert_eq!(
+            fs::read_to_string(out.join("original/generated.v")).unwrap(),
+            module
+        );
+        fs::write(
+            out.join("candidate.v"),
+            compiler_lab::verilog::module(&minimized),
+        )
+        .unwrap();
+        let error = lab::replay(&out, &root.path().join("changed")).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("differs from the reduction digest")
+        );
     }
 
     /// A repaired candidate cannot reuse the retained violation.

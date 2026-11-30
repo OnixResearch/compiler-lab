@@ -5,7 +5,7 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use compiler_lab::{
-    case::{self, Case, GenerationProfile},
+    case::{self, Case, GenerationProfile, OperationMask},
     coverage_map::HitSet,
     coverage_runtime::CounterTimings,
     process::{ProcessOutput, ProcessStatus, run_command_with_budget},
@@ -75,6 +75,9 @@ pub struct Settings {
     pub seed: u64,
     pub size: usize,
     pub generation: GenerationProfile,
+    /// The frozen operation subset for this campaign.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mask: Option<OperationMask>,
     pub timeout_ms: u64,
     pub max_reduction_evaluations: u32,
     pub storage_limits: StorageLimits,
@@ -132,6 +135,12 @@ struct Decision {
     parent: Option<u32>,
     reason: String,
     observation_blake3: String,
+    /// The mask digest for this decision, when a mask is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mask_digest: Option<String>,
+    /// The trial identity that joins the mask and the case bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trial_blake3: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     adapter_outcome: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -150,6 +159,8 @@ struct DecisionLog {
     policy: Policy,
     feature_version: String,
     policy_blake3: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mask: Option<OperationMask>,
     #[serde(default)]
     policy_actions_blake3: Option<String>,
     #[serde(default)]
@@ -212,6 +223,9 @@ struct Trial {
 #[derive(Default, Serialize)]
 struct Report {
     schema: u32,
+    /// The frozen operation subset for this campaign.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operation_mask: Option<OperationMask>,
     requested_cases: u32,
     completed_cases: u32,
     passed_cases: u32,
@@ -779,11 +793,18 @@ fn replay_decision(
     policy: Policy,
     seed: u64,
     corpus: &[CorpusCase],
+    mask: Option<&OperationMask>,
 ) -> Result<Choice> {
     let decision = decisions
         .iter()
         .find(|decision| decision.trial == trial)
         .with_context(|| format!("The retained decision log has no trial {trial}"))?;
+    if let Some(mask) = mask {
+        ensure!(
+            decision.mask_digest.as_deref() == Some(mask.digest()),
+            "The retained decision operation mask differs at trial {trial}"
+        );
+    }
     let observation_blake3 = observation_hash(policy, trial, seed, corpus)?;
     ensure!(
         decision.observation_blake3 == observation_blake3,
@@ -835,6 +856,7 @@ fn copy_bundle(source: &Path, destination: &Path) -> Result<()> {
     for name in [
         "case.json",
         "config.json",
+        "operation-mask.json",
         "case.rs",
         "case.clif",
         "case.c",
@@ -906,6 +928,9 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         settings.policy_adapter.is_none() || settings.policy_actions.is_none(),
         "The policy actions and adapter are exclusive"
     );
+    if let Some(mask) = &settings.mask {
+        mask.validate_profile(settings.generation)?;
+    }
     if let Some(fault) = &settings.compiler_fault {
         ensure!(
             fault.is_file(),
@@ -934,6 +959,21 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 )?,
             "The retained decision policy digest differs"
         );
+        let selected_digest = settings.mask.as_ref().map(|mask| mask.digest().to_owned());
+        match (selected_digest.as_deref(), log.mask.as_ref()) {
+            (Some(selected), Some(recorded)) => ensure!(
+                selected == recorded.digest(),
+                "The retained decision operation mask differs"
+            ),
+            (None, Some(recorded)) => settings.mask = Some(recorded.clone()),
+            (Some(_), None) => {
+                anyhow::bail!("The retained decision log has no operation mask")
+            }
+            (None, None) => {}
+        }
+        if let Some(mask) = &settings.mask {
+            mask.validate_profile(settings.generation)?;
+        }
         settings.policy = log.policy;
         (
             Some(log.decisions),
@@ -1029,10 +1069,15 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             host_arch: std::env::consts::ARCH,
         },
     )?;
-    let config = lab::RunConfig {
+    let mut config = lab::RunConfig {
         timeout_ms: settings.timeout_ms,
+        mask: settings.mask.clone(),
         ..Default::default()
     };
+    // A mask needs the matching scalar-v2 profile in the saved replay bundle.
+    if settings.mask.is_some() {
+        config.generation = settings.generation;
+    }
     let timeout = Duration::from_millis(settings.timeout_ms)
         .saturating_mul(5)
         .saturating_add(Duration::from_secs(5));
@@ -1042,6 +1087,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     let mut compiler = None;
     let mut report = Report {
         schema: 6,
+        operation_mask: settings.mask.clone(),
         requested_cases: settings.cases,
         outcome: lab::Outcome::Unverified,
         storage_limits: settings.storage_limits,
@@ -1085,7 +1131,14 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             let seed = settings.seed.wrapping_add(u64::from(index));
             let mut adapter_run = None;
             let choice = if let Some(decisions) = &replay_decisions {
-                replay_decision(decisions, index, settings.policy, settings.seed, &corpus)?
+                replay_decision(
+                    decisions,
+                    index,
+                    settings.policy,
+                    settings.seed,
+                    &corpus,
+                    settings.mask.as_ref(),
+                )?
             } else {
                 if let Some(program) = &settings.policy_adapter
                     && !index.is_multiple_of(4)
@@ -1132,19 +1185,41 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                         .iter()
                         .find(|entry| entry.index == parent)
                         .context("The chosen parent is absent from the corpus")?;
-                    (case::mutate(&entry.case, seed)?, Some(parent))
+                    (
+                        crate::operation_masks::mutate_case(
+                            &entry.case,
+                            seed,
+                            settings.mask.as_ref(),
+                        )?,
+                        Some(parent),
+                    )
                 }
                 None => (
-                    case::generate_with_profile(seed, settings.size, settings.generation),
+                    crate::operation_masks::generate(
+                        seed,
+                        settings.size,
+                        settings.generation,
+                        settings.mask.as_ref(),
+                    )?,
                     None,
                 ),
             };
+            if let Some(mask) = &settings.mask {
+                mask.validate_case(&case)?;
+            }
+            let binding = settings
+                .mask
+                .as_ref()
+                .map(|mask| crate::operation_masks::bind(&case, mask))
+                .transpose()?;
             decisions.push(Decision {
                 trial: index,
                 action,
                 parent,
                 reason,
                 observation_blake3,
+                mask_digest: binding.as_ref().map(|binding| binding.mask_sha256().to_owned()),
+                trial_blake3: binding.as_ref().map(|binding| binding.trial_blake3().to_owned()),
                 adapter_outcome: adapter_run.as_ref().map(|run| run.outcome.clone()),
                 adapter_ms: adapter_run.as_ref().and_then(|run| run.elapsed_ms),
                 adapter_detail: adapter_run.as_ref().and_then(|run| run.detail.clone()),
@@ -1451,6 +1526,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             policy: settings.policy,
             feature_version: FEATURE_VERSION.to_owned(),
             policy_blake3,
+            mask: settings.mask.clone(),
             policy_actions_blake3: actions_blake3.clone(),
             policy_adapter_blake3: adapter_blake3.clone(),
             decisions,
@@ -1911,12 +1987,15 @@ fn a_decision_replay_rejects_a_changed_corpus() {
         Policy::NoveltyPerCost,
         1,
         &corpus,
+        None,
     )
     .expect("The decision replays");
     assert_eq!(replay.parent, Some(20));
     let mut changed = corpus.clone();
     changed[1].new_regions = 0;
-    assert!(replay_decision(&[decision], 1, Policy::NoveltyPerCost, 1, &changed).is_err());
+    assert!(
+        replay_decision(&[decision], 1, Policy::NoveltyPerCost, 1, &changed, None).is_err()
+    );
 }
 
 #[cfg(test)]
@@ -1986,6 +2065,7 @@ mod tests {
                 seed: 1,
                 size: 8,
                 generation: GenerationProfile::Scalar,
+                mask: None,
                 timeout_ms: 10_000,
                 max_reduction_evaluations: 1,
                 storage_limits: StorageLimits {
@@ -2025,6 +2105,7 @@ mod tests {
                 seed: 1,
                 size: 8,
                 generation: GenerationProfile::Scalar,
+                mask: None,
                 timeout_ms: 10_000,
                 max_reduction_evaluations: 1,
                 storage_limits: StorageLimits {
@@ -2071,6 +2152,7 @@ mod tests {
                         seed: 1,
                         size: 8,
                         generation: GenerationProfile::Scalar,
+                        mask: None,
                         timeout_ms: 10_000,
                         max_reduction_evaluations: 1,
                         storage_limits: StorageLimits {
@@ -2222,6 +2304,41 @@ mod tests {
             )
         );
         assert_eq!(report_detail(&Report::default()), None);
+    }
+
+    #[test]
+    fn a_retained_decision_rejects_another_mask_or_parent() {
+        let mask = OperationMask::from_names(["xor"]).unwrap();
+        let observation = observation_hash(Policy::RoundRobin, 0, 1, &[]).unwrap();
+        let mut decision = Decision {
+            trial: 0,
+            action: "fresh".to_owned(),
+            reason: "fresh".to_owned(),
+            observation_blake3: observation,
+            mask_digest: Some("0".repeat(64)),
+            ..Default::default()
+        };
+        assert!(replay_decision(
+            &[decision.clone()],
+            0,
+            Policy::RoundRobin,
+            1,
+            &[],
+            Some(&mask)
+        )
+        .is_err());
+        decision.mask_digest = Some(mask.digest().to_owned());
+        decision.action = "mutate".to_owned();
+        decision.parent = Some(9);
+        assert!(replay_decision(
+            &[decision],
+            0,
+            Policy::RoundRobin,
+            1,
+            &[],
+            Some(&mask)
+        )
+        .is_err());
     }
 
     #[test]

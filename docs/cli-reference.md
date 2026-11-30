@@ -17,6 +17,7 @@ For adapter-specific options, use the topic guide and the selected command's `--
 - [Replay configuration](#replay-configuration).
 - [Machine-readable evidence](#machine-readable-evidence).
 - [Capability matrix](#capability-matrix).
+- [Core and validation profiles](#core-and-validation-profiles).
 - [Host lane doctor](#host-lane-doctor).
 - [Native feedback and score options](#native-feedback-and-score-options).
 
@@ -63,6 +64,9 @@ Other commands can use the same option names with different defaults.
 | `--lane` | `clif` | See [compiler lanes](../README.md#compiler-lanes), including `both`, `native`, and `all`. |
 | `--clif-profile` | `ordinary` | Comma-separated `ordinary` and `checked` profiles. Checked compilation needs a CLIF lane. |
 | `--generation` | `scalar-v2` | `scalar-v2` emits case schema 2: a checksum over every step, operand kinds, save slots, narrow steps, and more operations. `scalar` keeps the schema 1 seed mapping. `bounded-buffers` adds valid load and store operations with bounded input and output buffers. `switch` holds one fixed switch shape |
+| `--operations` | None | Comma-separated operation names from the version 1 catalogue. A set needs `scalar-v2` and excludes `--mask-seed` |
+| `--mask-seed` | None | Unsigned 64-bit seed for one operation draw. It needs `--mask-count` |
+| `--mask-count` | None | Operation count for the draw, `1` through `22`. It needs `--mask-seed` |
 | `--semantic-budget` | `0` | Witness-search budget for the semantic trace. `0` turns the profile off |
 | `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane. A lane without Rust rejects the option |
 | `--c-compiler` | `cc` | C compiler program name or path. A lane that generates no C rejects the option |
@@ -100,6 +104,18 @@ A supplied tool option needs a consumer, even when its value equals the default.
 Ordinary runs that omit these options keep their normal defaults.
 Saved replay bundles keep materialized defaults for inactive tools.
 
+`generate`, `run`, and `guided` accept `--operations`, `--mask-seed`, and `--mask-count`.
+Select one explicit list or one seeded draw.
+The CLI rejects an empty list, a duplicate name, an unknown name, a partial draw, and a profile other than `scalar-v2`.
+The rejection occurs before the first trial.
+A mask freezes one operation set for the campaign.
+The report records the mask and the trial identity.
+Each retained bundle with a mask holds `operation-mask.json`.
+The binding records the policy version, the mask digest, and the case bytes.
+`replay` and `reduce` reject changed case bytes, a changed mask, or a binding from another mask.
+A reduced case keeps the original mask even when it uses fewer operations.
+An absent mask field in an old configuration or bundle decodes as no mask.
+
 
 `generate`, `coverage`, `guided`, and `self-test` also accept `--seed` and `--size`.
 `generate`, `guided`, `run`, and `generator-metrics` accept `--generation`.
@@ -109,6 +125,7 @@ Saved replay bundles keep materialized defaults for inactive tools.
 
 `generator-metrics` measures how well generated cases expose single-step miscompiles.
 It defaults to 120 cases and accepts the bounds of `run`.
+With `--generation bounded-buffers`, it reports [omitted store outcomes](development.md#omitted-stores-in-bounded-buffer-cases) instead of scalar fault rates.
 See [generator detection](development.md#measure-generator-detection).
 
 `benchmark` uses workload lists instead of `--cases`.
@@ -196,6 +213,8 @@ Read the [source-mutation contract](validation.md#source-mutations) before you i
 `replay` and `reduce` use the saved `case.json` and `config.json`.
 They do not accept `--lane`, `--seed`, `--size`, or `--timeout-ms` overrides.
 Saved language tool selections and compiler-matrix settings also remain in effect.
+A masked bundle also checks `operation-mask.json` against the saved mask and the case bytes.
+A changed or absent binding needs a new bundle.
 A bundle can still need external tools and original workspace evidence.
 See [replay bundles](results.md#replay-bundles) for input files and portability limits.
 
@@ -283,6 +302,46 @@ The example reports an execution lane that supports no reduction as `unsupported
 It reports an absent tool as `unavailable`, not as success.
 It rejects a matrix that claims a tool run or verified evidence.
 It needs only Python's standard library.
+
+## Core and validation profiles
+
+The default Cargo features compile `spacewasm`, `validation-schema`, and `validation-verus`.
+A core build disables these features with `--no-default-features`.
+Core keeps `generate`, the `run` comparison, `reduce`, and `replay`.
+Core also keeps the CLIF, Rust, C, C++, Zig, and Wasm lanes.
+
+`compiler-lab validate --help` lists the compiled checks.
+When an optional check is absent, the help ends with a "Checks not compiled in this binary" block.
+Each line names the check and its feature.
+
+`compiler-lab capabilities` reports the same split.
+`profiles` lists the compiled checks.
+`disabled_profiles` lists each absent check and its `required_feature`.
+`disabled_wasm_mode` names the absent SpaceWasm strategy and its feature.
+These entries describe compiled support only.
+They do not show that a check ran.
+
+A disabled check exits with code `2` and prints this line to standard error:
+
+```text
+error: validate repair is not compiled. Build with --features validation-verus.
+```
+
+The CLI rejects the command before it reads the remaining arguments.
+No disabled check writes a report or a partial bundle.
+
+A schema `1` replay bundle keeps its lane, configuration, and result meaning under both profiles.
+Core replays a supported lane and keeps the saved report schema.
+Core does not rewrite the bundle.
+A bundle that needs an absent optional check stays optional evidence.
+The inventory marks that directory as optional and does not invent a command.
+A Wasm bundle replays the compiled strategies.
+The SpaceWasm strategy reports `unavailable` when `spacewasm` is absent.
+A core bundle replays under the default profile with the same schema and result semantics.
+
+The [validation inventory](../nix/validation-inventory.py) joins this help, the capability matrix, and the tracked `validation/` directories.
+It records a blocked receipt as optional evidence.
+It rejects a missing row, an invented command, and a mismatched feature.
 
 ## Host lane doctor
 
