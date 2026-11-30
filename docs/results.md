@@ -476,8 +476,8 @@ See [compiler validation](validation.md), [formal verification](formal-verificat
 The local `main` branch holds the current delivery.
 Code HEAD is `fe74d287 Run the pinned Ruler adapter on the frozen split`.
 The snapshot is 87 commits ahead of `origin/main`.
-Twelve Cairns have an open task.
-The open task count is 20.
+Eleven Cairns have an open task.
+The open task count is 19.
 
 All other Cairns have a closed task list and a merged implementation.
 The open tasks need an external host, a private input, or a paired release measurement.
@@ -497,6 +497,7 @@ The local controls pass:
 - A missing checker returns unverified and names the absent tool.
 - The pinned Ruler adapter produces two checked wins and one tie.
 - A sealed held-out bundle replays the accepted source and one retained failure.
+- Thirty matched timing pairs give intervals that exclude one for both positions.
 - The split default release takes 205 s and 62 MB. The core release takes 146 s and 46 MB.
 - The pre-split baseline does not compile.
 
@@ -512,7 +513,7 @@ The delivery handoff in `.cairn/handoff.md` records each open Cairn, its local e
 External inputs remain absent:
 - hosted Actions billing for the private repository.
 - an eligible Linux AArch64 host.
-- an independent timing supervisor receipt.
+- third-party custody for the local timing supervisor.
 - a working LLDB for live values.
 - the QEMU user programs and guest closures.
 - the OSS-Fuzz image, the Noble held-out export, the Octet facts, and the OCI registry.
