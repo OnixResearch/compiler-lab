@@ -14,6 +14,7 @@ class NobleQuality(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.graph = self.store('held', (FIXTURE / 'artifacts/foldable.graph').read_bytes())
+        self.module = self.store('original.ll', b'synthetic original module')
         self.source = self.store('source', b'source')
         self.contract = {
             'kind': run.KIND, 'target': run.TARGET, 'budget': run.BUDGET,
