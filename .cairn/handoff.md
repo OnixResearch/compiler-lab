@@ -1,8 +1,8 @@
 # Delivery handoff
 
 Snapshot: 2026-11-30 15:45 EST.
-Code HEAD: `fe74d287 Run the pinned Ruler adapter on the frozen split`.
-The snapshot holds 87 commits ahead of `origin/main`.
+Code HEAD: `3c378a5f Record the full container isolation control`.
+The snapshot holds 103 commits ahead of `origin/main`.
 This record adds one documentation commit.
 All source and Cairn changes from this session are in HEAD.
 The worktree holds this record and `docs/results.md`.
@@ -10,8 +10,8 @@ No source change is uncommitted.
 
 ## Summary
 
-- Ten Cairns have an open task.
-- The open task count is 18.
+- Eight Cairns have an open task.
+- The open task count is 13.
 - All other Cairns have a closed task list and a merged implementation.
 - The open tasks need an external host, a private input, or a paired release measurement.
 
@@ -27,9 +27,7 @@ The task file is the retained record for each Cairn.
 | [isolate-linux-campaign-workers](changes/isolate-linux-campaign-workers/tasks.md) | 2 | Three worker tests pass. | Native and JIT worker controls on Linux. |
 | [admit-linux-model-targets](changes/admit-linux-model-targets/tasks.md) | 1 | Eight Linux target tests pass. | Live AAPCS64 and SysV AMD64 calls on Linux. |
 | [publish-verified-cli-deliveries](changes/publish-verified-cli-deliveries/tasks.md) | 3 | Local delivery and OCI pin checks pass. PR 286 check run 46511295016 failed before step 1. | Hosted Actions billing for the private repository. |
-| [separate-core-and-validation-profiles](changes/separate-core-and-validation-profiles/tasks.md) | 2 | Split default: 205 s, 1.32 GB, 62 MB. Core: 146 s, 929 MB, 46 MB. Baseline fails to compile. | A compile-clean baseline and repeated samples. |
 | [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. PR 286 package jobs failed before step 1. | Hosted Actions billing for the private repository. |
-| [execute-target-cases-with-qemu](changes/execute-target-cases-with-qemu/tasks.md) | 3 | Six local target checks pass. | Three pinned QEMU user programs and guests. |
 | [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit and product controls pass. | Pinned x86-64 Linux tools and a candidate. |
 | [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations match. Local and Nix LLDB cannot launch a process. | A working debugger host. |
 | [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
@@ -40,7 +38,7 @@ The session closed the unsafe audit and the leaked package selector.
 It merged the dependency policy and the downstream Action.
 It merged the campaign journal, the packet exporter, and the mask integration.
 It merged the public witness reply, the core profile, and explicit SIMD.
-It merged the pinned Lattice traces, the scalar library measurement, the qualified Octet facts, the learned replay pair, the Ruler rewrite run, the timed held-out board, and the local amd64 fuzz image.
+It merged the pinned Lattice traces, the scalar library measurement, the qualified Octet facts, the learned replay pair, the Ruler rewrite run, the timed held-out board, the local amd64 fuzz image, the QEMU target adapter, and the three-sample profile measurement.
 It also merged the finished research and validation records.
 
 The full list is:
@@ -85,7 +83,8 @@ d412164e Close the public witness reply checks
 | Ruler rewrite | Five tests pass. Two checked wins and one tie. |
 | Held-out board | 27 tests pass. Sealed replay and 30 timed pairs match. |
 | Local fuzz image | 1000 runs pass. Wrong-result replay exits 77. Service absent. |
-| Core release sample | 205 s and 62 MB default, 146 s and 46 MB core |
+| QEMU target adapter | 25 of 25 stages pass on three emulated guests. |
+| Core release median | 205.930 s and 62.2 MB default, 148.410 s and 46.0 MB core |
 | Linux target controls | 8 passed, 1 ignored |
 | Bisect controls | 8 passed |
 | Dependency controls | 12 passed |
@@ -110,7 +109,6 @@ A Linux AArch64 isolation host is not available here.
 The timed board uses a local independent supervisor, not third-party custody.
 An LLDB entitlement is not available here.
 
-The three QEMU user programs and guest closures are absent.
 The Noble held-out export is absent.
 The OCI registry is absent.
 The pinned Lattice and scalar producer runs completed here.

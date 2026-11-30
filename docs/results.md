@@ -474,10 +474,10 @@ See [compiler validation](validation.md), [formal verification](formal-verificat
 ## Current delivery gates
 
 The local `main` branch holds the current delivery.
-Code HEAD is `fe74d287 Run the pinned Ruler adapter on the frozen split`.
-The snapshot is 87 commits ahead of `origin/main`.
-Ten Cairns have an open task.
-The open task count is 18.
+Code HEAD is `3c378a5f Record the full container isolation control`.
+The snapshot is 103 commits ahead of `origin/main`.
+Eight Cairns have an open task.
+The open task count is 13.
 
 All other Cairns have a closed task list and a merged implementation.
 The open tasks need an external host, a private input, or a paired release measurement.
@@ -499,8 +499,9 @@ The local controls pass:
 - A sealed held-out bundle replays the accepted source and one retained failure.
 - Thirty matched timing pairs give intervals that exclude one for both positions.
 - The amd64 fuzz image passes 1000 runs and replays the wrong result.
-- The split default release takes 205 s and 62 MB. The core release takes 146 s and 46 MB.
-- The pre-split baseline does not compile.
+- The QEMU target adapter passes 25 of 25 stages on three emulated guests.
+- The split default median is 205.930 s, 1.32 GB, and 62.2 MB. The core median is 148.410 s, 929 MB, and 46.0 MB.
+- The reconstructed pre-split baseline matches the split default size. The historical baseline does not compile.
 
 The default and core binaries both build.
 The core binary passes six lanes and cross-profile replay.
@@ -516,7 +517,6 @@ External inputs remain absent:
 - an eligible Linux AArch64 host.
 - third-party custody for the local timing supervisor.
 - a working LLDB for live values.
-- the QEMU user programs and guest closures.
 - the Noble held-out export and the OCI registry.
 
 The pinned Lattice and scalar producer runs completed here.
