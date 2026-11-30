@@ -5114,3 +5114,17 @@ Linux validation-gcc runs every matrix check through cg-gcc.
 
 The flake exposes `checks.<system>.lifecycle`, `checks.<system>.cache-protocol`, and `checks.<system>.repair-protocol` for installed CLI checks.
 Run installed isolation controls outside the Nix build sandbox.
+
+## Check guarded tensor rewrites
+
+The [tensor rewrite driver](../validation/shape_guarded_tensor_rewrites/run.py) checks two rules for bounded matrices of wrapping `u32` words.
+Use Python 3 and a native C11 compiler. Select the compiler with `--cc` if necessary.
+
+```sh
+TENSOR_RUN="$(mktemp -d)"
+python3 validation/shape_guarded_tensor_rewrites/run.py --out "$TENSOR_RUN/check"
+```
+
+Read `report.json` for the source and extracted plans, index checks, costs, and outcomes.
+The driver compares every logical result and physical output word, including padding.
+A plan receives a cost result only after its output matches the independent reference.
