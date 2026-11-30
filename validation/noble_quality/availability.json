@@ -1,0 +1,24 @@
+{
+  "kind": "compiler-lab-noble-held-out-quality/v1",
+  "status": "source-unavailable",
+  "source": {
+    "repository": "https://github.com/OnixResearch/noble-lang",
+    "retained_control_commit": "62bc01091fea653e2f9e6df7572e7989944c71c6",
+    "inspected_quality_commit": "49042340b26f8dfcf75dab7772f0109a9137650c",
+    "supported_rule": "fold-add-constants",
+    "quality_inventory": "verification/ngraph/rewrite-quality-v2.txt",
+    "old_export": "verification/llvm-lowering/bundle.json"
+  },
+  "missing": [
+    "Noble export for the same held-out two-input I64 graphs under both frozen strategies and equal limits.",
+    "Exact certificate and lowering evidence for each strategy. The scalar inferred XOR rule is outside the checked Noble certificate profile.",
+    "Independent LLVM and native evidence for the held-out pairs. The retained #107 bundle is a control, not a held-out comparison."
+  ],
+  "commands": {
+    "noble_retained_control_export": "cargo test -p noble-ngraph --test cert_differential -- --ignored write_the_artifacts",
+    "noble_retained_control_replay": "node verification/llvm-lowering/replay.mjs",
+    "lab_retained_control_on_x86_64_linux": "./target/debug/compiler-lab validate optimization-pilot --contract src/validation/optimization_pilot/noble-i64.json --bundle tests/fixtures/optimization-pilot/noble/bundle.json --alive-tv .tools/llvm-translation/bin/alive-tv --opt .tools/llvm-translation/bin/opt --llc .tools/llvm-translation/bin/llc --clang .tools/llvm-translation/bin/clang --out runs/noble-quality-control",
+    "held_out_archive_replay": "python3 -m validation.noble_quality.run --root EVIDENCE_DIR --contract contract.json --contract-sha256 CONTRACT_SHA256 --evidence comparison.json --evidence-sha256 COMPARISON_SHA256"
+  },
+  "trust": "The archive consumer requires independently trusted contract and comparison digests. It does not obtain those pins from producer claims or rerun the checkers."
+}
