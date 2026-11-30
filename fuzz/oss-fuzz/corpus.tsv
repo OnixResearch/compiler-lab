@@ -1,0 +1,4 @@
+# File	SPDX license	Origin
+scalar.json	MIT OR Apache-2.0	Original compiler-lab fixture. Schema 1 arithmetic and wrap.
+switch.json	MIT OR Apache-2.0	Original compiler-lab fixture. Schema 1 matching and default arms.
+buffer.json	MIT OR Apache-2.0	Original compiler-lab fixture. Schema 2 load, store, narrow, and saved operands.

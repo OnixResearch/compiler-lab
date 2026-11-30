@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "seed": 3,
+  "inputs": [[42, 3], [1, 65]],
+  "buffers": {"input": [128, 18446744073709551615], "output_len": 3},
+  "steps": [
+    {"kind": "store", "index": 0},
+    {"kind": "load", "index": 0},
+    {"kind": "save", "slot": 1},
+    {"kind": "narrow", "op": "signed_shr", "bits": 8, "signed": true, "immediate": 0, "operand": "input"},
+    {"kind": "store", "index": 1},
+    {"kind": "scalar", "op": "add", "immediate": 0, "operand": {"saved": 1}}
+  ]
+}

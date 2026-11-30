@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "seed": 2,
+  "inputs": [[3, 1], [7, 2], [9, 5]],
+  "steps": [{"kind": "switch", "cases": [[3, "mul", 3], [7, "sub", 0]], "default": ["xor", 13]}]
+}

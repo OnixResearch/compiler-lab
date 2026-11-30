@@ -1,0 +1,30 @@
+[package]
+name = "compiler-lab-fuzz"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[features]
+fuzzing = ["dep:libfuzzer-sys"]
+wrong-result-control = []
+
+[dependencies]
+compiler-lab = { path = "..", default-features = false }
+libfuzzer-sys = { version = "0.4", optional = true }
+serde_json = "1"
+
+[[bin]]
+name = "case_semantics"
+path = "fuzz_targets/case_semantics.rs"
+required-features = ["fuzzing"]
+test = false
+doc = false
+bench = false
