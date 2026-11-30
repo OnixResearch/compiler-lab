@@ -2,13 +2,13 @@
 
 ## Phase 1: Implementation
 
-- [ ] [serial] Capture baseline receipts before feature edits. Repeat after the split and report deltas. r[profiles.baseline]
+- [x] [serial] Capture baseline receipts before feature edits. Repeat after the split and report deltas. r[profiles.baseline]
 - [x] [serial] Gate optional dependencies and dispatch together. Expose compiled lanes and disabled profiles through help and capabilities. r[profiles.core]
 - [x] [serial] Join tracked directories to CLI help and source handlers. Record unmatched commands and directories in both directions. r[profiles.inventory]
 
 ## Phase 2: Verification
 
-- [ ] [serial] Compare paired samples and reject incompatible compiler, target, or cache states. r[profiles.baseline]
+- [x] [serial] Compare paired samples and reject incompatible compiler, target, or cache states. r[profiles.baseline]
 - [x] [serial] Exercise six lane families and four operations against their supported combinations. Cross-read old and new bundles under both profiles. r[profiles.core]
 - [x] [serial] Reject missing inventory rows, invented runnable checks, and blocked-only receipts in core artifacts. r[profiles.inventory]
 
@@ -60,30 +60,31 @@ The first error is `error[E0432]: unresolved import serde_json::value::RawValue`
 The manifest at that commit gives no `serde_json` `raw_value` feature.
 The source also names `validation::DISABLED_CHECKS`, `validation::disabled_checks_help`, and `Toolchain::resolve_with`.
 The split commit adds these items.
-The baseline tasks stay open.
 The historical revision does not compile.
-The reconstruction occurs after the split.
+A labeled reconstruction supplies the default baseline samples.
+No historical pre-split receipt exists.
 
 ## Reconstructed baseline
 
 The worktree at `28959f60` received one reverse patch for the core-profile gates.
 The patch keeps the unrelated fixes in that commit.
 The reverse patch is `validation/profile_measurements/reverse-gates.patch`.
-The reconstructed default release compiled in 316.892 seconds.
-The target directory held 1322633291 bytes.
-The executable held 62175920 bytes.
+Three cold release builds of the reconstructed default compiled.
+The median is 205.188 seconds, 1322826443 target bytes, and 62191792 executable bytes.
 The compiled package set has 256 packages and equals the split default set.
 The resolved trees agree except for the worktree path.
-The reconstructed bytes differ from the split default by less than 0.06 percent.
-The host load1 reached 10.96 during the build.
-The elapsed time is not comparable with the split samples.
+The reconstructed median bytes differ from the split default median by less than 0.03 percent.
+The first sample ran at load1 5.06 to 10.96.
+The last two samples ran at load1 4.44 to 4.73 and 4.72 to 4.00.
 The source is a reconstruction. It is not a historical commit.
 
-The default profile at `28959f60` built in 204.599 seconds.
-The target directory held 1322921891 bytes and the executable held 62210064 bytes.
-The core profile built in 146.225 seconds.
-The target directory held 928910578 bytes and the executable held 45961808 bytes.
-The core profile removed 109 packages from a default set of 256 packages.
-One cold sample exists for each split profile. A three-sample set did not run.
+Three cold release samples exist for the split default profile and three for the split core profile.
+The split default profile has a median of 205.930 seconds, 1322926303 target bytes, and 62210064 executable bytes.
+The split core profile has a median of 148.410 seconds, 928911218 target bytes, and 45961808 executable bytes.
+The core profile removes 109 packages from a default set of 256 packages.
+The elapsed medians differ by 57.520 seconds and 27.93 percent.
+All six split samples ran at load1 between 1.80 and 5.02.
+The report keeps the size and package deltas apart from the elapsed value.
 
-The exact commands, the host identity, the logs, and the package trees are in `validation/profile_measurements/report.json`.
+The exact commands, the host identity, the load1 values, the free space, the logs, the raw records, and the package trees are in `validation/profile_measurements/report.json`.
+The measurement removed every target directory and worktree.

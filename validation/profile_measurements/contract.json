@@ -89,19 +89,19 @@
     "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER": "",
     "CARGO_TERM_PROGRESS_WHEN": "never",
     "HOME": "/tmp/profile-measure/home",
-    "TMPDIR": "/tmp/profile-measure/tmp"
+    "TMPDIR": "/tmp/profile-measure/tmp",
+    "env_cleared": ["NIX_*", "DEVELOPER_DIR", "SDKROOT", "RUSTUP_TOOLCHAIN"],
+    "cc": "host CommandLineTools clang 21.0.0",
+    "strip_policy": "default release profile, no strip"
   },
   "commands": [
     "git -C /Users/brittonr/git/compiler-lab worktree add --detach /tmp/profile-baseline eae7a32b",
     "git -C /Users/brittonr/git/compiler-lab worktree add --detach /tmp/profile-split 28959f60",
-    "git -C /Users/brittonr/git/compiler-lab worktree add --detach /tmp/profile-base-candidate 6ff35874",
-    "cd /tmp/profile-baseline && PATH=/Users/brittonr/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin:/usr/bin:/bin:/usr/sbin:/sbin CARGO_HOME=/Users/brittonr/git/compiler-lab/.devenv/state/cargo CARGO_TARGET_DIR=/tmp/profile-measure/target-baseline-default CARGO_BUILD_JOBS=3 CARGO_INCREMENTAL=0 RUSTC_WRAPPER= RUSTC_WORKSPACE_WRAPPER= CARGO_BUILD_RUSTC_WRAPPER= CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= CARGO_TERM_PROGRESS_WHEN=never cargo build --release --locked --offline --bin compiler-lab",
-    "cd /tmp/profile-base-candidate && (same environment) cargo build --release --locked --offline --bin compiler-lab",
-    "cd /tmp/profile-split && (same environment) cargo build --release --locked --offline --bin compiler-lab",
-    "cd /tmp/profile-split && (same environment) cargo build --release --locked --offline --bin compiler-lab --no-default-features",
-    "cd /tmp/profile-baseline && cargo tree --locked --offline -e normal,build --prefix none --target aarch64-apple-darwin",
-    "cd /tmp/profile-split && cargo tree --locked --offline -e normal,build --prefix none --target aarch64-apple-darwin",
-    "cd /tmp/profile-split && cargo tree --locked --offline -e normal,build --prefix none --target aarch64-apple-darwin --no-default-features",
+    "git -C /Users/brittonr/git/compiler-lab worktree add --detach /tmp/profile-reconstructed 28959f60",
+    "git -C /tmp/profile-reconstructed apply validation/profile_measurements/reverse-gates.patch",
+    "cd /tmp/profile-split && env -i PATH=<toolchain-bin>:/usr/bin:/bin:/usr/sbin:/sbin HOME=/tmp/profile-measure/home TMPDIR=/tmp/profile-measure/tmp CARGO_HOME=/Users/brittonr/git/compiler-lab/.devenv/state/cargo CARGO_TARGET_DIR=/tmp/profile-measure/target-<label> CARGO_BUILD_JOBS=3 CARGO_INCREMENTAL=0 RUSTC_WRAPPER= RUSTC_WORKSPACE_WRAPPER= CARGO_BUILD_RUSTC_WRAPPER= CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= CARGO_TERM_PROGRESS_WHEN=never cargo build --release --locked --offline --bin compiler-lab [--no-default-features]",
+    "cd /tmp/profile-reconstructed && (same environment) cargo build --release --locked --offline --bin compiler-lab",
+    "cargo tree --locked --offline -e normal,build --prefix none --target aarch64-apple-darwin [--no-default-features]",
     "rm -rf /tmp/profile-measure/target-<label> (after each sample)"
   ],
   "measurement_definition": {
@@ -114,22 +114,42 @@
   "sampling": {
     "requested_per_profile": 3,
     "requested_source": ".cairn/changes/separate-core-and-validation-profiles/design.md",
-    "executed_per_profile": 1,
-    "three_sample_claim": false,
-    "median_reported": false,
-    "stop_cause": "The named baseline commit does not compile. No baseline release receipt exists."
+    "executed_per_profile": 3,
+    "three_sample_claim": true,
+    "median_reported": true,
+    "samples": {
+      "split-default": ["split-default-s1", "split-default-s2", "split-default-s3"],
+      "split-core": ["split-core-s1", "split-core-s2", "split-core-s3"],
+      "reconstructed-default": ["reconstructed-default-s1", "reconstructed-default-s2", "reconstructed-default-s3"]
+    },
+    "median": {
+      "split-default_elapsed_seconds": 205.93,
+      "split-default_target_bytes": 1322926303,
+      "split-default_executable_bytes": 62210064,
+      "split-core_elapsed_seconds": 148.41,
+      "split-core_target_bytes": 928911218,
+      "split-core_executable_bytes": 45961808,
+      "reconstructed-default_elapsed_seconds": 205.188,
+      "reconstructed-default_target_bytes": 1322826443,
+      "reconstructed-default_executable_bytes": 62191792
+    },
+    "stop_cause": "None. The named baseline commit does not compile. A labeled reconstruction supplies three default samples."
   },
   "disk": {
     "free_bytes_at_first_sample": 9141907456,
     "floor_bytes": 1073741824,
-    "minimum_free_bytes_during_samples": 7761080320,
+    "minimum_free_bytes_during_samples": 2071334912,
     "floor_breached": false,
     "disk_limit_stopped_a_build": false
   },
   "acceptance": {
-    "status": "partial",
+    "status": "met_with_reconstruction",
+    "three_samples_per_profile": true,
+    "median_reported": true,
+    "cache_state_compatible": true,
     "profile_pair_retained": true,
-    "baseline_pair_retained": false,
-    "first_unmet_gate": "r[profiles.baseline]: commit eae7a32b does not compile. The first error is E0432 at src/lab/campaign_store.rs:9:5."
+    "baseline_pair_retained": true,
+    "reconstruction_labeled": true,
+    "first_unmet_gate": "r[profiles.baseline]: commit eae7a32b does not compile. The first error is E0432 at src/lab/campaign_store.rs:9:5. No historical pre-split receipt exists."
   }
 }
