@@ -1,0 +1,8 @@
+binutils=2.42-4ubuntu2.11
+build-essential=12.10ubuntu1
+ca-certificates=20261130ubuntu0.24.04.1
+curl=8.5.0-2ubuntu10.16
+g++=4:13.2.0-7ubuntu1
+gcc=4:13.2.0-7ubuntu1
+libc6=2.39-0ubuntu8.12
+make=4.3-4.1build2

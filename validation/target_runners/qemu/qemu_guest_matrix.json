@@ -1,0 +1,325 @@
+{
+  "schema": 1,
+  "kind": "qemu_guest_matrix",
+  "native_hardware_proof": false,
+  "adapter_ran": false,
+  "adapter_blocker": "No compiler-lab binary from HEAD f6c957e9 for Linux. The only Linux ELF binary, /nix/store/2lh8yrzfizwnjaws27kfzjwqyy7pszlh-compiler-lab-0.1.0 (deriver /nix/store/7afhkmi47krcpkmbpy7sg4zxrp4hiq7r-compiler-lab-0.1.0.drv), has no saved-case CLI strings (target-manifest.json, saved-target.rs). The worktree binary target/release/compiler-lab is Mach-O arm64. The assignment forbids building the crate.",
+  "host": {
+    "os": "macOS 26.5.2",
+    "arch": "arm64",
+    "container_cli": "container CLI version 1.6.1 (build: release, commit: aa8d76b)"
+  },
+  "container": {
+    "image": "docker.io/library/ubuntu:24.04",
+    "index_digest": "sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b",
+    "platform": "linux/arm64",
+    "guest_uname_m": "aarch64"
+  },
+  "pins": {
+    "qemu": "8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
+    "rustc": "1.99.0 (b940084d7 2026-09-28), host aarch64-unknown-linux-gnu, LLVM 23.1.1",
+    "gcc": "13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1)",
+    "guest_tarballs": {
+      "riscv64": "ubuntu-base-24.04.5-base-riscv64.tar.gz sha256 651c516f291259ec913caa1efd0cfff738cd223adfc6617c884f07af487f08cf",
+      "s390x": "ubuntu-base-24.04.5-base-s390x.tar.gz sha256 ff7b80afc4b92608c4580be7a7a69b0042c276c6c6d6095fc6b84bb2ce9d2bb8"
+    },
+    "loaders": {
+      "aarch64": "sha256 124e3f166bdc0be365eaa6dc59e415b876b0841a40463edd1b0e084b518bb7cd",
+      "riscv64": "sha256 8cb83cd270c8d8990822f278333f7b2bc1b03c8ab23cd7888728a4dc825dca85",
+      "s390x": "sha256 908d4eb2ccb67649acb7f6b6c5ff6ee7028b3cbd4b01e7074ff37045a5bc5634"
+    }
+  },
+  "case": {
+    "schema": 1,
+    "seed": 42,
+    "inputs": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        18446744073709551615,
+        17
+      ],
+      [
+        9223372036854775808,
+        18446744073709551615
+      ],
+      [
+        81985529216486895,
+        18364758544493064720
+      ]
+    ],
+    "steps": [
+      {
+        "kind": "scalar",
+        "op": "add",
+        "immediate": 11400714819323198485
+      },
+      {
+        "kind": "scalar",
+        "op": "mul",
+        "immediate": 15485907386658061715
+      },
+      {
+        "kind": "scalar",
+        "op": "xor",
+        "immediate": 11936128518282651045
+      }
+    ]
+  },
+  "oracle_rows": [
+    16766776186756310186,
+    3527323263477589055,
+    818679659929228594,
+    7462184850241543965,
+    990161358886204368
+  ],
+  "profiles": [
+    {
+      "target": "aarch64-unknown-linux-gnu",
+      "runner": "qemu-aarch64-static",
+      "cpu": "cortex-a72",
+      "endian": "little",
+      "interpreter": "/lib/ld-linux-aarch64.so.1",
+      "guest_root": "/",
+      "witness_expected": 1732584193,
+      "artifacts": [
+        {
+          "role": "reference",
+          "opt_level": 0,
+          "sha256": "ac724369820f72c1073547c41c09dcc989b5f2dd47e24c9b3c99838a7415a26b",
+          "exit_status": 0,
+          "elf_machine": "AArch64",
+          "elf_data": "2's complement, little endian",
+          "elf_interpreter": "/lib/ld-linux-aarch64.so.1",
+          "observed": {
+            "rows": [
+              16766776186756310186,
+              3527323263477589055,
+              818679659929228594,
+              7462184850241543965,
+              990161358886204368
+            ],
+            "witness": 1732584193
+          },
+          "rows_match_oracle": true,
+          "witness_match": true
+        },
+        {
+          "role": "candidate",
+          "opt_level": 2,
+          "sha256": "478f7e5e430e5da092faf4a7aca9c6460475f0cf6329fc11b7ef4650e7c96927",
+          "exit_status": 0,
+          "elf_machine": "AArch64",
+          "elf_data": "2's complement, little endian",
+          "elf_interpreter": "/lib/ld-linux-aarch64.so.1",
+          "observed": {
+            "rows": [
+              16766776186756310186,
+              3527323263477589055,
+              818679659929228594,
+              7462184850241543965,
+              990161358886204368
+            ],
+            "witness": 1732584193
+          },
+          "rows_match_oracle": true,
+          "witness_match": true
+        }
+      ]
+    },
+    {
+      "target": "riscv64gc-unknown-linux-gnu",
+      "runner": "qemu-riscv64-static",
+      "cpu": "rv64",
+      "endian": "little",
+      "interpreter": "/lib/ld-linux-riscv64-lp64d.so.1",
+      "guest_root": "/opt/guest/riscv64",
+      "witness_expected": 1732584193,
+      "artifacts": [
+        {
+          "role": "reference",
+          "opt_level": 0,
+          "sha256": "34d2297a8ca1d28fe24fa2062eb6b73c8165fac4ab6f6a2ca8f9cf04be61015e",
+          "exit_status": 0,
+          "elf_machine": "RISC-V",
+          "elf_data": "2's complement, little endian",
+          "elf_interpreter": "/lib/ld-linux-riscv64-lp64d.so.1",
+          "observed": {
+            "rows": [
+              16766776186756310186,
+              3527323263477589055,
+              818679659929228594,
+              7462184850241543965,
+              990161358886204368
+            ],
+            "witness": 1732584193
+          },
+          "rows_match_oracle": true,
+          "witness_match": true
+        },
+        {
+          "role": "candidate",
+          "opt_level": 2,
+          "sha256": "f12a1b2b50ae96bb5201fde065e45138172d7f93aac1a998ecc424ad6acdbdb8",
+          "exit_status": 0,
+          "elf_machine": "RISC-V",
+          "elf_data": "2's complement, little endian",
+          "elf_interpreter": "/lib/ld-linux-riscv64-lp64d.so.1",
+          "observed": {
+            "rows": [
+              16766776186756310186,
+              3527323263477589055,
+              818679659929228594,
+              7462184850241543965,
+              990161358886204368
+            ],
+            "witness": 1732584193
+          },
+          "rows_match_oracle": true,
+          "witness_match": true
+        }
+      ]
+    },
+    {
+      "target": "s390x-unknown-linux-gnu",
+      "runner": "qemu-s390x-static",
+      "cpu": "max",
+      "endian": "big",
+      "interpreter": "/lib/ld64.so.1",
+      "guest_root": "/opt/guest/s390x",
+      "witness_expected": 19088743,
+      "artifacts": [
+        {
+          "role": "reference",
+          "opt_level": 0,
+          "sha256": "507d8af5a1946046fb5f2c3a84004b93ddd2e6ee2edc05e15c4665a056bcde08",
+          "exit_status": 0,
+          "elf_machine": "IBM S/390",
+          "elf_data": "2's complement, big endian",
+          "elf_interpreter": "/lib/ld64.so.1",
+          "observed": {
+            "rows": [
+              16766776186756310186,
+              3527323263477589055,
+              818679659929228594,
+              7462184850241543965,
+              990161358886204368
+            ],
+            "witness": 19088743
+          },
+          "rows_match_oracle": true,
+          "witness_match": true
+        },
+        {
+          "role": "candidate",
+          "opt_level": 2,
+          "sha256": "b6d2af6307621d00d56b8f2b1f0b9aec20fa72dd017306348c3f2d3c818c6c39",
+          "exit_status": 0,
+          "elf_machine": "IBM S/390",
+          "elf_data": "2's complement, big endian",
+          "elf_interpreter": "/lib/ld64.so.1",
+          "observed": {
+            "rows": [
+              16766776186756310186,
+              3527323263477589055,
+              818679659929228594,
+              7462184850241543965,
+              990161358886204368
+            ],
+            "witness": 19088743
+          },
+          "rows_match_oracle": true,
+          "witness_match": true
+        }
+      ]
+    }
+  ],
+  "controls": {
+    "compile_only": {
+      "executed": false,
+      "binaries_built": true,
+      "observation": "Two artifacts per target linked. No guest run requested. Execution stays unproved."
+    },
+    "wrong_output": {
+      "artifacts": [
+        {
+          "role": "reference",
+          "opt_level": 0,
+          "sha256": "d59630dca3fdbc9c6f63540b0166619e1b85de61451483d34164afd15097eb68",
+          "exit_status": 0,
+          "observed": {
+            "rows": [
+              16766776186756310187,
+              3527323263477589055,
+              818679659929228594,
+              7462184850241543965,
+              990161358886204368
+            ],
+            "witness": 1732584193
+          }
+        },
+        {
+          "role": "candidate",
+          "opt_level": 2,
+          "sha256": "d27e51ba42ac89833f53bb19721934f2db7a115ab5be2d38bd1316756760a9bf",
+          "exit_status": 0,
+          "observed": {
+            "rows": [
+              16766776186756310187,
+              3527323263477589055,
+              818679659929228594,
+              7462184850241543965,
+              990161358886204368
+            ],
+            "witness": 1732584193
+          }
+        }
+      ],
+      "same_target_agreement": true,
+      "rows_match_oracle": false,
+      "first_row_expected": 16766776186756310186,
+      "first_row_observed": 16766776186756310187,
+      "outcome": "fail_as_designed"
+    },
+    "absent_runner": {
+      "exit_status": 127,
+      "stderr": "/work/run.sh: 8: /work/out/qemu-absent-runner: not found",
+      "outcome": "unavailable"
+    },
+    "timeout": {
+      "exit_status": 124,
+      "decoded_output": null,
+      "outcome": "timeout"
+    },
+    "endian_negative": {
+      "artifact_hash": "285f8fafc09970d75c69a992e0d7759a3757b2e2facf938dbfee7f998e577b97",
+      "exit_status": 0,
+      "observed": {
+        "rows": [
+          16766776186756310186,
+          3527323263477589055,
+          818679659929228594,
+          7462184850241543965,
+          990161358886204368
+        ],
+        "witness": 1732584193
+      },
+      "rows_match_oracle": true,
+      "witness_expected": 19088743,
+      "witness_observed": 1732584193,
+      "outcome": "endian_fail_as_designed"
+    }
+  },
+  "outcome": "pass",
+  "limitations": [
+    "Emulated guest execution only. No native hardware evidence.",
+    "The adapter did not run. No adapter receipt exists.",
+    "The guest root for aarch64 is the container root filesystem."
+  ]
+}
