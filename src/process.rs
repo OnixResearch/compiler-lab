@@ -11,6 +11,48 @@ use std::sync::{
 };
 use std::time::Duration;
 
+#[cfg(unix)]
+struct RequestControl {
+    check: Box<dyn Fn() -> Result<()>>,
+    budget: StorageBudget,
+}
+
+#[cfg(unix)]
+thread_local! {
+    static REQUEST_CONTROL: std::cell::RefCell<Option<RequestControl>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Limit process work on this thread for the duration of one local request.
+#[cfg(unix)]
+pub fn with_request_control<T>(
+    check: impl Fn() -> Result<()> + 'static,
+    budget: StorageBudget,
+    run: impl FnOnce() -> T,
+) -> T {
+    struct Restore(Option<RequestControl>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            REQUEST_CONTROL.with(|slot| slot.replace(self.0.take()));
+        }
+    }
+    let saved = REQUEST_CONTROL.with(|slot| {
+        slot.replace(Some(RequestControl {
+            check: Box::new(check),
+            budget,
+        }))
+    });
+    let _scope = Restore(saved);
+    run()
+}
+
+#[cfg(unix)]
+fn check_request() -> Result<()> {
+    REQUEST_CONTROL.with(|slot| match slot.borrow().as_ref() {
+        Some(control) => (control.check)(),
+        None => Ok(()),
+    })
+}
+
 /// A program that cannot start because its file is absent.
 ///
 /// The type keeps the advice text and the `NotFound` meaning without an OS tail.
@@ -894,6 +936,10 @@ mod unix {
         sample_group_rss: bool,
         mut capture: Option<&mut CaptureBudget<'_>>,
     ) -> Result<ProcessOutput> {
+        let request_budget = REQUEST_CONTROL.with(|slot| {
+            slot.borrow().as_ref().map(|control| control.budget.clone())
+        });
+        let budget = budget.or(request_budget.as_ref());
         let start = Instant::now();
         if let Some(cause) = storage_cause(budget)? {
             sink.emit(|| ProcessEvent::PrecheckBlocked {});
@@ -928,6 +974,7 @@ mod unix {
             .stdout(stdout_file.map(Stdio::from).unwrap_or_else(Stdio::piped))
             .stderr(Stdio::piped());
         command.process_group(0);
+        check_request()?;
         let child = command.spawn().map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 MissingProgram {
@@ -973,6 +1020,7 @@ mod unix {
         let mut storage_limit = None;
         let mut next_storage_check = Instant::now() + STORAGE_CHECK_INTERVAL;
         let exit = loop {
+            check_request()?;
             if let Some(stdout) = &mut stdout {
                 stdout.drain(process.sink, &mut capture, || ProcessEvent::StdoutClosed {})?;
             }

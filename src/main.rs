@@ -10,6 +10,8 @@ mod lab;
 mod output;
 mod panic_probe;
 mod reduce;
+#[cfg(unix)]
+mod research_rpc;
 mod self_probe;
 mod self_test;
 
@@ -52,6 +54,9 @@ enum Commands {
     Capabilities(capability::Options),
     /// Discover lane tools or run an explicit fixed fixture.
     Doctor(doctor::Options),
+    /// Serve versioned research requests over a local Unix socket.
+    #[cfg(unix)]
+    ServeLocalResearch(research_rpc::Options),
     /// Export teacher artifacts and disjoint feedback and scored inputs.
     Dataset(compiler_lab::dataset::Options),
     /// Check feedback or score retained external assembly in isolation.
@@ -514,6 +519,8 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         Commands::Benchmark(options) => benchmark::run(*options),
         Commands::Capabilities(options) => capability::run(options),
         Commands::Doctor(options) => doctor::run(options),
+        #[cfg(unix)]
+        Commands::ServeLocalResearch(options) => research_rpc::run(options),
         Commands::Dataset(options) => compiler_lab::dataset::run(options),
         Commands::NativeCandidate(options) => compiler_lab::native_candidate::run(options),
         Commands::BenchmarkWorker(options) => benchmark::worker(options),

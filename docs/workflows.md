@@ -870,3 +870,4 @@ The separate learned-model consumer keeps weights, trainers, sampler policy, and
 An inference result does not establish trainer support.
 Released, adapted, reasoning-mode, and diffusion-canvas conditions need separate evidence.
 
+## Serve local research requests
