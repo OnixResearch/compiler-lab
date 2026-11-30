@@ -10,8 +10,8 @@ No source change is uncommitted.
 
 ## Summary
 
-- Eleven Cairns have an open task.
-- The open task count is 19.
+- Ten Cairns have an open task.
+- The open task count is 18.
 - All other Cairns have a closed task list and a merged implementation.
 - The open tasks need an external host, a private input, or a paired release measurement.
 
@@ -30,7 +30,6 @@ The task file is the retained record for each Cairn.
 | [separate-core-and-validation-profiles](changes/separate-core-and-validation-profiles/tasks.md) | 2 | Split default: 205 s, 1.32 GB, 62 MB. Core: 146 s, 929 MB, 46 MB. Baseline fails to compile. | A compile-clean baseline and repeated samples. |
 | [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. PR 286 package jobs failed before step 1. | Hosted Actions billing for the private repository. |
 | [execute-target-cases-with-qemu](changes/execute-target-cases-with-qemu/tasks.md) | 3 | Six local target checks pass. | Three pinned QEMU user programs and guests. |
-| [exercise-case-semantics-with-libfuzzer](changes/exercise-case-semantics-with-libfuzzer/tasks.md) | 1 | One bounded local run retains its witness. | OSS-Fuzz image and service enrollment. |
 | [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit and product controls pass. | Pinned x86-64 Linux tools and a candidate. |
 | [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations match. Local and Nix LLDB cannot launch a process. | A working debugger host. |
 | [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
@@ -41,7 +40,7 @@ The session closed the unsafe audit and the leaked package selector.
 It merged the dependency policy and the downstream Action.
 It merged the campaign journal, the packet exporter, and the mask integration.
 It merged the public witness reply, the core profile, and explicit SIMD.
-It merged the pinned Lattice traces, the scalar library measurement, the qualified Octet facts, the learned replay pair, the Ruler rewrite run, and the timed held-out board.
+It merged the pinned Lattice traces, the scalar library measurement, the qualified Octet facts, the learned replay pair, the Ruler rewrite run, the timed held-out board, and the local amd64 fuzz image.
 It also merged the finished research and validation records.
 
 The full list is:
@@ -85,6 +84,7 @@ d412164e Close the public witness reply checks
 | Learned replay | Positive proof passes with 33 controls. Negative rejects as malformed assembly. |
 | Ruler rewrite | Five tests pass. Two checked wins and one tie. |
 | Held-out board | 27 tests pass. Sealed replay and 30 timed pairs match. |
+| Local fuzz image | 1000 runs pass. Wrong-result replay exits 77. Service absent. |
 | Core release sample | 205 s and 62 MB default, 146 s and 46 MB core |
 | Linux target controls | 8 passed, 1 ignored |
 | Bisect controls | 8 passed |
@@ -111,7 +111,7 @@ The timed board uses a local independent supervisor, not third-party custody.
 An LLDB entitlement is not available here.
 
 The three QEMU user programs and guest closures are absent.
-The OSS-Fuzz image, the Noble held-out export, and the Octet facts are absent.
+The Noble held-out export is absent.
 The OCI registry is absent.
 The pinned Lattice and scalar producer runs completed here.
 
