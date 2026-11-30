@@ -17,6 +17,7 @@ For adapter-specific options, use the topic guide and the selected command's `--
 - [Replay configuration](#replay-configuration).
 - [Machine-readable evidence](#machine-readable-evidence).
 - [Capability matrix](#capability-matrix).
+- [Host lane doctor](#host-lane-doctor).
 - [Native feedback and score options](#native-feedback-and-score-options).
 
 ## Inspect command help
@@ -282,6 +283,33 @@ The example reports an execution lane that supports no reduction as `unsupported
 It reports an absent tool as `unavailable`, not as success.
 It rejects a matrix that claims a tool run or verified evidence.
 It needs only Python's standard library.
+
+## Host lane doctor
+
+`compiler-lab doctor [--format text|json]` checks for the default tools without execution.
+It lists the C (`cc`), C++ (`c++`), and JavaScript (`node`) probes.
+Use `capabilities` for the full inventory.
+The JSON report uses doctor schema `1`. It does not change the capability schema.
+
+`compiler-lab doctor --probe c --format json` runs one fixed fixture in a private temporary directory.
+Select `c`, `cpp`, or `javascript`. Other known lane names report `disabled`.
+The C and C++ probes need a native compiler, headers, and linker.
+The JavaScript probe needs Node.js. Active probes need Linux or macOS.
+
+Use `--c-compiler`, `--cpp-compiler`, or `--node` to select an installed executable.
+Use only trusted executables. Doctor does not install tools or start network setup.
+
+The probe queries the tool version, builds a native executable where applicable, and checks for the integer `42`.
+Version, build, and execution share a ten-second deadline and a 64 KiB raw capture budget.
+Both formats report the stage, tool path, measured version, expected and actual values, outcome, and applicable remediation.
+The version is `null` if doctor did not get it. A `pass` applies only to this fixture and tool on this host.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | Discovery completed with `unprobed`, `missing`, or discovery `error` rows, or the requested fixture reported `pass`. |
+| `1` | The requested probe reported `missing`, `disabled`, `error`, or `timeout`. |
+| `2` | The CLI rejected the arguments or could not write the report. |
+
 
 ## External compatibility profile
 

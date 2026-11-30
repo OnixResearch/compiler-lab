@@ -491,7 +491,15 @@ pub fn run_command_traced(
         events: Vec::new(),
     };
     #[cfg(unix)]
-    let result = unix::run_with_sink(command, timeout, stdout_path, budget, &mut trace, false);
+    let result = unix::run_with_sink(
+        command,
+        timeout,
+        stdout_path,
+        budget,
+        &mut trace,
+        false,
+        None,
+    );
     #[cfg(not(unix))]
     let result = {
         let _ = (command, timeout, stdout_path, budget);
@@ -512,6 +520,44 @@ pub fn run_command(command: &mut Command, timeout: Duration) -> Result<ProcessOu
         let _ = (command, timeout);
         anyhow::bail!("bounded process execution needs Unix process groups")
     }
+}
+
+/// Share a byte budget across both streams and successive commands.
+/// Return whether this command discarded any bytes. The budget counts raw bytes.
+/// Check the truncation flag before comparing captured output to expected output.
+pub fn run_command_with_capture_budget(
+    command: &mut Command,
+    timeout: Duration,
+    remaining: &mut usize,
+) -> Result<(ProcessOutput, bool)> {
+    #[cfg(unix)]
+    {
+        let mut capture = CaptureBudget {
+            remaining,
+            truncated: false,
+        };
+        let output = unix::run_with_sink(
+            command,
+            timeout,
+            None,
+            None,
+            &mut NoTrace,
+            false,
+            Some(&mut capture),
+        )?;
+        Ok((output, capture.truncated))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (command, timeout, remaining);
+        anyhow::bail!("bounded process execution needs Unix process groups")
+    }
+}
+
+#[cfg(unix)]
+struct CaptureBudget<'a> {
+    remaining: &'a mut usize,
+    truncated: bool,
 }
 
 /// Stream stdout to a file without the pipe capture limit.
@@ -687,6 +733,7 @@ mod unix {
         fn drain<S: EventSink>(
             &mut self,
             sink: &mut S,
+            budget: &mut Option<&mut CaptureBudget<'_>>,
             closed: impl FnOnce() -> ProcessEvent,
         ) -> Result<()> {
             let mut buffer = [0_u8; 8192];
@@ -701,7 +748,14 @@ mod unix {
                         return Ok(());
                     }
                     Ok(count) => {
-                        let retained = count.min(OUTPUT_LIMIT - self.bytes.len());
+                        let retained = if let Some(budget) = budget.as_deref_mut() {
+                            let retained = count.min(*budget.remaining);
+                            *budget.remaining -= retained;
+                            budget.truncated |= retained != count;
+                            retained
+                        } else {
+                            count.min(OUTPUT_LIMIT - self.bytes.len())
+                        };
                         self.bytes.extend_from_slice(&buffer[..retained]);
                         self.truncated |= retained != count;
                     }
@@ -713,7 +767,7 @@ mod unix {
             Ok(())
         }
 
-        fn finish(self) -> (String, Option<bool>, Option<Vec<u8>>) {
+        fn finish(self, annotate_truncation: bool) -> (String, Option<bool>, Option<Vec<u8>>) {
             let (mut output, utf8, raw) = match String::from_utf8(self.bytes) {
                 Ok(text) => (text, Some(true), None),
                 Err(error) => {
@@ -722,7 +776,7 @@ mod unix {
                     (text, Some(false), Some(bytes))
                 }
             };
-            if self.truncated {
+            if self.truncated && annotate_truncation {
                 output.push_str(TRUNCATION_NOTICE);
             }
             (output, utf8, raw)
@@ -754,6 +808,7 @@ mod unix {
             budget,
             &mut NoTrace,
             sample_group_rss,
+            None,
         )
     }
 
@@ -764,6 +819,7 @@ mod unix {
         budget: Option<&StorageBudget>,
         sink: &mut S,
         sample_group_rss: bool,
+        mut capture: Option<&mut CaptureBudget<'_>>,
     ) -> Result<ProcessOutput> {
         let start = Instant::now();
         if let Some(cause) = storage_cause(budget)? {
@@ -846,9 +902,9 @@ mod unix {
         let mut next_storage_check = Instant::now() + STORAGE_CHECK_INTERVAL;
         loop {
             if let Some(stdout) = &mut stdout {
-                stdout.drain(process.sink, || ProcessEvent::StdoutClosed {})?;
+                stdout.drain(process.sink, &mut capture, || ProcessEvent::StdoutClosed {})?;
             }
-            stderr.drain(process.sink, || ProcessEvent::StderrClosed {})?;
+            stderr.drain(process.sink, &mut capture, || ProcessEvent::StderrClosed {})?;
             if exit.is_none() {
                 exit = process
                     .child
@@ -901,9 +957,9 @@ mod unix {
                 }
                 // Drain bytes already in the pipes. Do not wait for detached pipe holders.
                 if let Some(stdout) = &mut stdout {
-                    stdout.drain(process.sink, || ProcessEvent::StdoutClosed {})?;
+                    stdout.drain(process.sink, &mut capture, || ProcessEvent::StdoutClosed {})?;
                 }
-                stderr.drain(process.sink, || ProcessEvent::StderrClosed {})?;
+                stderr.drain(process.sink, &mut capture, || ProcessEvent::StderrClosed {})?;
                 break;
             }
             std::thread::sleep(
@@ -920,9 +976,12 @@ mod unix {
             process.terminate()?;
         }
         let exit = exit.context("child exit status is absent")?;
-        let (stdout, stdout_utf8, stdout_raw) =
-            stdout.map_or_else(|| (String::new(), None, None), Capture::finish);
-        let (mut stderr, stderr_utf8, stderr_raw) = stderr.finish();
+        let annotate_truncation = capture.is_none();
+        let (stdout, stdout_utf8, stdout_raw) = stdout.map_or_else(
+            || (String::new(), None, None),
+            |stdout| stdout.finish(annotate_truncation),
+        );
+        let (mut stderr, stderr_utf8, stderr_raw) = stderr.finish(annotate_truncation);
         if let Some(cause) = &storage_limit {
             if !stderr.is_empty() && !stderr.ends_with('\n') {
                 stderr.push('\n');
