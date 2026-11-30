@@ -12,4 +12,4 @@
 - [ ] [serial] Execute both roles on all three guests. Check compile-only, common wrong output, absent runner, and timeout controls. r[qemu_target.execute]
 - [ ] [serial] Check both endian values. Change only the s390x decoder and verify a witness failure. r[qemu_target.endian]
 
-Six local checks passed for manifest admission, ELF validation, missing loaders, the endian control, and compile-only and timeout results. The live matrix did not run. This host does not supply the three pinned QEMU and guest closures.
+QemuContainer ran the three-guest driver matrix under QEMU 8.2.2. The target adapter did not run. The Linux build of HEAD stopped at `cranelift-codegen` under a 1 GiB memory limit. See `validation/target_runners/attempt-linux-adapter.md`.

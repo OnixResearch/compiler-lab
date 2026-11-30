@@ -102,7 +102,9 @@ TEACHER_EXCLUDED_OK
 
 The shape check confirms six unique rows. Each row has `native_evidence` false. The prerequisite file excludes `Apple-container guest receipts` and `teacher runs`.
 
-The control script did not run the refusal rows, the host control, or the full control. The script needs the `compiler-lab` Linux binary, and this attempt did not build it. The full control also needs the Bubblewrap boundary.
+The control script did not run the refusal rows, the host control, or the full control. The script needs the `compiler-lab` Linux binary, and this attempt did not build it.
+
+QemuLinuxAdapter reported that the shared Linux build stopped at cranelift-codegen under a 1 GiB memory limit. It recorded the build result in `validation/target_runners/attempt-linux-adapter.md`. No Linux `compiler-lab` ELF exists, so I did not wait for a shared binary.
 
 ## Consequence
 
