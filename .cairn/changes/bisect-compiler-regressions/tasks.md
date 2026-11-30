@@ -8,8 +8,8 @@
 
 ## Phase 2: Verification
 
-- [ ] [serial] Check Rust bounds and unavailable tools, a C-family release list and a valid and invalid commit path. r[regression_bisect.adapters]
+- [x] [serial] Check Rust bounds and unavailable tools, a C-family release list and a valid and invalid commit path. r[regression_bisect.adapters]
 - [x] [serial] Test valid, reversed, both-good and unrelated-failure endpoints. r[regression_bisect.predicate]
 - [x] [serial] Use a known transition, incompatible builds, a flaky midpoint, exhausted limits and a nonmonotonic trace. r[regression_bisect.interval]
 
-Eight C-family controls passed. The existing Rust adapter did not change. The Rust bounds and missing-tool checks remain open.
+Eight C-family controls passed. The Rust bisect arguments and missing-tool control are unit tested. The live Rust search still needs cargo-bisect-rustc and network access.
