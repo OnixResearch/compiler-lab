@@ -146,11 +146,11 @@
     "stderr": [
       "Checking with toolchain `nightly-2026-08-20-aarch64-apple-darwin`",
       "    Checking dylint-effect-fixture v0.1.0 (/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture)",
-      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.71s"
+      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.67s"
     ]
   },
   "storage": {
-    "bytes": 172763245,
+    "bytes": 172764299,
     "limit_mib": 4096,
     "within": true
   },
@@ -175,7 +175,7 @@
       "stderr": [
         "Checking with toolchain `nightly-2026-08-20-aarch64-apple-darwin`",
         "    Checking dylint-effect-fixture v0.1.0 (/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture)",
-        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.14s"
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.12s"
       ]
     },
     "compile": {
@@ -406,11 +406,12 @@
     "crash": true,
     "storage": {
       "limit_mib": 1,
-      "bytes": 172763245,
+      "bytes": 172764299,
       "outcome": "storage-limit"
     }
   },
   "proposal_gate": {
+    "source_sha256": "ecdd648c399c3182996805ab400ed99c9854d38b9dc0b575466af736797aad06",
     "original_exit": 0,
     "original_output": "42",
     "suggestion": "42",
@@ -426,10 +427,49 @@
       "eligible": true
     },
     "source_fuzz_accepted": true,
+    "stale_error": "stale-source",
+    "stale_sha256": "5ecb6334df1a3c922115640f5ddfb703c39095ab3d3efcad3010533ff625ec96",
     "stale_rejected": true,
     "ambiguous_rejected": true,
     "unicode_source": true,
     "status": "pass"
+  },
+  "rustc_gate": {
+    "status": "pass",
+    "command": [
+      "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustup",
+      "run",
+      "nightly-2026-08-20",
+      "rustc",
+      "--error-format=json",
+      "e0384.rs",
+      "-o",
+      "answer"
+    ],
+    "source_sha256": "c8abb7c735fbdff0b875d3e6e3629e45b7fbe9f71329f00a8e6a150b1ad3de71",
+    "source": "fn main() {\n    /* caf\u00e9 */ let n = 41;\n    n += 1;\n    println!(\"{n}\");\n}\n",
+    "original_exit": 1,
+    "diagnostic": "{\"$message_type\":\"diagnostic\",\"message\":\"cannot assign twice to immutable variable `n`\",\"code\":{\"code\":\"E0384\",\"explanation\":\"An immutable variable was reassigned.\\n\\nErroneous code example:\\n\\n```compile_fail,E0384\\nfn main() {\\n    let x = 3;\\n    x = 5; // error, reassignment of immutable variable\\n}\\n```\\n\\nBy default, variables in Rust are immutable. To fix this error, add the keyword\\n`mut` after the keyword `let` when declaring the variable. For example:\\n\\n```\\nfn main() {\\n    let mut x = 3;\\n    x = 5;\\n}\\n```\\n\\nAlternatively, you might consider initializing a new variable: either with a new\\nbound name or (by [shadowing]) with the bound name of your existing variable.\\nFor example:\\n\\n[shadowing]: https://doc.rust-lang.org/book/ch03-01-variables-and-mutability.html#shadowing\\n\\n```\\nfn main() {\\n    let x = 3;\\n    let x = 5;\\n}\\n```\\n\"},\"level\":\"error\",\"spans\":[{\"file_name\":\"e0384.rs\",\"byte_start\":32,\"byte_end\":33,\"line_start\":2,\"line_end\":2,\"column_start\":20,\"column_end\":21,\"is_primary\":false,\"text\":[{\"text\":\"    /* caf\u00e9 */ let n = 41;\",\"highlight_start\":20,\"highlight_end\":21}],\"label\":\"first assignment to `n`\",\"suggested_replacement\":null,\"suggestion_applicability\":null,\"expansion\":null},{\"file_name\":\"e0384.rs\",\"byte_start\":44,\"byte_end\":50,\"line_start\":3,\"line_end\":3,\"column_start\":5,\"column_end\":11,\"is_primary\":true,\"text\":[{\"text\":\"    n += 1;\",\"highlight_start\":5,\"highlight_end\":11}],\"label\":\"cannot assign twice to immutable variable\",\"suggested_replacement\":null,\"suggestion_applicability\":null,\"expansion\":null}],\"children\":[{\"message\":\"consider making this binding mutable\",\"code\":null,\"level\":\"help\",\"spans\":[{\"file_name\":\"e0384.rs\",\"byte_start\":32,\"byte_end\":32,\"line_start\":2,\"line_end\":2,\"column_start\":20,\"column_end\":20,\"is_primary\":true,\"text\":[{\"text\":\"    /* caf\u00e9 */ let n = 41;\",\"highlight_start\":20,\"highlight_end\":20}],\"label\":null,\"suggested_replacement\":\"mut \",\"suggestion_applicability\":\"MachineApplicable\",\"expansion\":null}],\"children\":[],\"rendered\":null}],\"rendered\":\"error[E0384]: cannot assign twice to immutable variable `n`\\n --> e0384.rs:3:5\\n  |\\n2 |     /* caf\u00e9 */ let n = 41;\\n  |                    - first assignment to `n`\\n3 |     n += 1;\\n  |     ^^^^^^ cannot assign twice to immutable variable\\n  |\\nhelp: consider making this binding mutable\\n  |\\n2 |     /* caf\u00e9 */ let mut n = 41;\\n  |                    +++\\n\\n\"}\n{\"$message_type\":\"diagnostic\",\"message\":\"aborting due to 1 previous error\",\"code\":null,\"level\":\"error\",\"spans\":[],\"children\":[],\"rendered\":\"error: aborting due to 1 previous error\\n\\n\"}\n{\"$message_type\":\"diagnostic\",\"message\":\"For more information about this error, try `rustc --explain E0384`.\",\"code\":null,\"level\":\"failure-note\",\"spans\":[],\"children\":[],\"rendered\":\"For more information about this error, try `rustc --explain E0384`.\\n\"}\n",
+    "diagnostic_sha256": "6d4350151320f9c07b6b495416e6e5e65097396e2b3c8c8232ed8e4a73b2c4bf",
+    "selected_edit": {
+      "replacement": "mut ",
+      "applicability": "MachineApplicable",
+      "span": {
+        "byte_start": 32,
+        "byte_end": 32,
+        "line_start": 2,
+        "line_end": 2,
+        "file_name": "e0384.rs"
+      }
+    },
+    "stale_sha256": "558375791fe9e0ccd3b4506ceefa508f43c7a5b3146aca6eb35675241a5bc776",
+    "stale_error": "stale-source",
+    "stale_rejected": true,
+    "edited_sha256": "db2b187e181ecc227d08320b68f51494e09a2cab6b23d1f4b0157362d3c093b7",
+    "edited_exit": 0,
+    "program_exit": 0,
+    "stdout_hex": "34320a",
+    "stdout_sha256": "084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0"
   },
   "summary": {
     "main_accepted": true,
@@ -443,6 +483,7 @@
     "crash_rejected": true,
     "storage_rejected": true,
     "gate": "pass",
+    "rustc_gate": "pass",
     "status": "pass"
   },
   "limits": [

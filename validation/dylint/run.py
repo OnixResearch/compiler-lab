@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SCHEMA = "compiler-lab.dylint-receipt/v1"
@@ -23,15 +24,20 @@ def dir_size(path):
     return sum(entry.stat().st_size for entry in Path(path).rglob("*") if entry.is_file())
 
 
-def parse_findings(stdout):
+def parse_findings(stdout, *, rustc=False):
     findings = []
     for line in stdout.splitlines():
         if not line.startswith("{"):
             continue
         record = json.loads(line)
-        if record.get("reason") != "compiler-message":
-            continue
-        message = record.get("message") or {}
+        if rustc:
+            if record.get("$message_type") != "diagnostic":
+                continue
+            message = record
+        else:
+            if record.get("reason") != "compiler-message":
+                continue
+            message = record.get("message") or {}
         code = (message.get("code") or {}).get("code")
         spans = message.get("spans") or []
         primary = next((span for span in spans if span.get("is_primary")), spans[0] if spans else {})
@@ -77,25 +83,37 @@ def parse_findings(stdout):
     return findings
 
 
-def apply_suggestion(source, finding):
+def apply_suggestion(data, finding, expected_sha256, file_name):
+    """Return UTF-8 text only for the exact diagnostic input and one usable edit."""
+    if hashlib.sha256(data).hexdigest() != expected_sha256:
+        return None, "stale-source"
     suggestions = finding.get("suggestions") or []
+    if not suggestions:
+        return None, "missing"
     if len(suggestions) != 1:
         return None, "ambiguous"
     edit = suggestions[0]
     span = edit.get("span") or {}
+    if span.get("file_name") != file_name:
+        return None, "wrong-file"
+    if edit.get("applicability") != "MachineApplicable":
+        return None, "not-machine-applicable"
     start = span.get("byte_start")
     end = span.get("byte_end")
     replacement = edit.get("replacement")
-    if not isinstance(start, int) or not isinstance(end, int) or replacement is None:
+    if type(start) is not int or type(end) is not int or not isinstance(replacement, str):
         return None, "unmappable"
-    data = source.encode()
     if start < 0 or end < start or end > len(data):
         return None, "unmappable"
     try:
-        replacement_bytes = replacement.encode()
-    except UnicodeEncodeError:
-        return None, "unmappable"
-    return (data[:start] + replacement_bytes + data[end:]).decode(), None
+        # Decode each slice so neither endpoint can split a UTF-8 character.
+        before = data[:start].decode()
+        data[start:end].decode()
+        after = data[end:].decode()
+        replacement.encode()
+    except UnicodeError:
+        return None, "invalid-utf8"
+    return before + replacement + after, None
 
 
 def run_dylint(cargo, fixture, lint_path, pattern, env, timeout, out_dir, label):
@@ -169,23 +187,86 @@ def cargo_run(cargo, fixture, env, timeout):
     return result.returncode, result.stdout.strip()
 
 
+def rustc_control(rustup, toolchain, timeout):
+    fixture = Path(__file__).with_name("e0384.rs")
+    file_name = fixture.name
+    command = [rustup, "run", toolchain, "rustc", "--error-format=json", file_name, "-o", "answer"]
+    report = {"status": "fail", "command": command}
+    with tempfile.TemporaryDirectory(prefix="dylint-e0384-") as tmp:
+        root = Path(tmp)
+        original = root / file_name
+        shutil.copyfile(fixture, original)
+        expected = digest(original)
+        report["source_sha256"] = expected
+        report["source"] = original.read_bytes().decode()
+        try:
+            failed = subprocess.run(command, cwd=root, capture_output=True, timeout=timeout)
+            raw = failed.stderr.decode()
+            report.update(original_exit=failed.returncode, diagnostic=raw,
+                          diagnostic_sha256=hashlib.sha256(failed.stderr).hexdigest())
+            errors = [f for f in parse_findings(raw, rustc=True) if f["code"] == "E0384" and f["level"] == "error"]
+            if failed.returncode != 1 or len(errors) != 1:
+                report["error"] = "expected one E0384 error and rustc exit 1"
+                return report
+            finding = errors[0]
+            copy_dir = root / "edited"
+            copy_dir.mkdir()
+            candidate = copy_dir / file_name
+            shutil.copyfile(original, candidate)
+            data = candidate.read_bytes()
+            text, error = apply_suggestion(data, finding, expected, file_name)
+            if error:
+                report["error"] = error
+                return report
+            edit = finding["suggestions"][0]
+            report["selected_edit"] = edit
+            if edit["span"]["byte_start"] != edit["span"]["byte_end"] or edit["replacement"] != "mut ":
+                report["error"] = "expected mut insertion"
+                return report
+            stale = data + b"// stale\n"
+            rejected, error = apply_suggestion(stale, finding, expected, file_name)
+            report.update(stale_sha256=hashlib.sha256(stale).hexdigest(), stale_error=error,
+                          stale_rejected=rejected is None and error == "stale-source")
+            candidate.write_bytes(text.encode())
+            report["edited_sha256"] = digest(candidate)
+            built = subprocess.run(command, cwd=copy_dir, capture_output=True, timeout=timeout)
+            report["edited_exit"] = built.returncode
+            if built.returncode != 0:
+                report["error"] = built.stderr.decode()
+                return report
+            result = subprocess.run([str(copy_dir / "answer")], cwd=copy_dir, capture_output=True, timeout=timeout)
+            report.update(program_exit=result.returncode, stdout_hex=result.stdout.hex(),
+                          stdout_sha256=hashlib.sha256(result.stdout).hexdigest())
+            if result.returncode == 0 and result.stdout == b"42\n" and report["stale_rejected"]:
+                report["status"] = "pass"
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            report["error"] = str(exc)
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dylint-root", default=".tools/dylint")
     parser.add_argument("--compiler-lab", default="target/debug/compiler-lab")
-    parser.add_argument("--out", default="validation/dylint/receipt.json")
+    parser.add_argument("--out")
+    parser.add_argument("--rustc-only", action="store_true", help="run only the pinned E0384 proposal gate")
     parser.add_argument("--timeout", type=float, default=300)
     parser.add_argument("--replay", default="")
     parser.add_argument("--max-storage-mib", type=int, default=4096)
     args = parser.parse_args()
 
     lane = Path(__file__).resolve().parent
-    out = Path(args.out)
-    if not out.is_absolute():
-        out = ROOT / out
+    default_out = "runs/dylint/e0384.json" if args.rustc_only else "validation/dylint/receipt.json"
+    out = ROOT / (args.out or default_out)
     profile = json.loads((lane / "profile.json").read_text())
     if profile.get("schema") != PROFILE_SCHEMA:
         sys.exit("unexpected profile schema")
+    if args.rustc_only:
+        report = rustc_control("rustup", profile["toolchain"], args.timeout)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, indent=2) + "\n")
+        print(f"E0384: {report['status']}, report: {out}")
+        sys.exit(0 if report["status"] == "pass" else 1)
     dylint_root = Path(args.dylint_root)
     if not dylint_root.is_absolute():
         dylint_root = ROOT / dylint_root
@@ -233,11 +314,16 @@ def main():
     shutil.copytree(lane / "fixtures", template)
     cargo_target = work / "cargo-target"
     env = os.environ.copy()
+    # Let each fixture select its declared toolchain, including the absent-tool control.
+    env.pop("RUSTUP_TOOLCHAIN", None)
+    env["RUSTUP_AUTO_INSTALL"] = "0"
     env["PATH"] = str(dylint_root / "bin") + os.pathsep + env.get("PATH", "")
     env["CARGO_TARGET_DIR"] = str(cargo_target)
     lints = lane / "lints"
     empty_lints = lints / "empty_lint"
 
+    source_name = "src/main.rs"
+    expected_sha256 = digest(template / source_name)
     main_result = run_dylint(
         cargo,
         template,
@@ -414,19 +500,23 @@ def main():
         crash_result["outcome"] != "complete" and bool(crash_result["findings"])
     )
 
-    source = (template / "src" / "main.rs").read_text()
+    suggested_fixture = work / "gate" / "suggested"
+    shutil.copytree(template, suggested_fixture)
+    source = (suggested_fixture / source_name).read_bytes()
     original_exit, original_output = cargo_run(cargo, template, env, args.timeout)
-    suggested, suggestion_error = apply_suggestion(source, manual[0]) if manual else (None, "missing")
+    suggested, suggestion_error = (
+        apply_suggestion(source, manual[0], expected_sha256, source_name)
+        if len(manual) == 1 else (None, "ambiguous" if manual else "missing")
+    )
     gate = {
+        "source_sha256": expected_sha256,
         "original_exit": original_exit,
         "original_output": original_output,
         "suggestion": manual_suggestion,
         "suggestion_error": suggestion_error,
     }
     if suggested is not None:
-        suggested_fixture = work / "gate" / "suggested"
-        shutil.copytree(template, suggested_fixture)
-        (suggested_fixture / "src" / "main.rs").write_text(suggested)
+        (suggested_fixture / source_name).write_bytes(suggested.encode())
         suggested_exit, suggested_output = cargo_run(cargo, suggested_fixture, env, args.timeout)
         gate["suggested_exit"] = suggested_exit
         gate["suggested_output"] = suggested_output
@@ -493,15 +583,16 @@ def main():
         gate["source_fuzz_accepted"] = (
             fuzz_result.returncode == 0 and fuzz_outcome == "pass" and eligible
         )
-        stale_source = source + "\n// stale\n"
-        stale_text, stale_error = apply_suggestion(stale_source, manual[0])
-        gate["stale_rejected"] = (
-            stale_text is None
-            or hashlib.sha256(stale_source.encode()).hexdigest() != hashlib.sha256(source.encode()).hexdigest()
+        stale_source = source + b"\n// stale\n"
+        stale_text, stale_error = apply_suggestion(stale_source, manual[0], expected_sha256, source_name)
+        gate["stale_error"] = stale_error
+        gate["stale_sha256"] = hashlib.sha256(stale_source).hexdigest()
+        gate["stale_rejected"] = stale_text is None and stale_error == "stale-source"
+        _, ambiguous_error = (
+            apply_suggestion(source, parts[0], expected_sha256, source_name) if parts else (None, "missing")
         )
-        _, ambiguous_error = apply_suggestion(source, parts[0]) if parts else (None, "missing")
         gate["ambiguous_rejected"] = ambiguous_error == "ambiguous"
-        gate["unicode_source"] = "café" in source
+        gate["unicode_source"] = "café".encode() in source
         gate["status"] = "pass" if (
             gate.get("suggested_accepted")
             and gate.get("wrong_rejected")
@@ -513,6 +604,7 @@ def main():
     else:
         gate["status"] = "fail"
 
+    builtin = rustc_control(rustup, toolchain, args.timeout)
     used = dir_size(work)
     storage = {
         "bytes": used,
@@ -537,6 +629,7 @@ def main():
         "crash_rejected": crash_rejected,
         "storage_rejected": storage_control["outcome"] == "storage-limit",
         "gate": gate["status"],
+        "rustc_gate": builtin["status"],
     }
     summary["status"] = (
         "pass"
@@ -556,6 +649,7 @@ def main():
             )
         )
         and summary["gate"] == "pass"
+        and summary["rustc_gate"] == "pass"
         and storage["within"]
         else "fail"
     )
@@ -591,6 +685,7 @@ def main():
             "storage": storage_control,
         },
         "proposal_gate": gate,
+        "rustc_gate": builtin,
         "summary": summary,
         "limits": profile["limits"],
     }

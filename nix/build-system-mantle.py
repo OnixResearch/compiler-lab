@@ -818,6 +818,30 @@ def admit_interchange(directory, root, report, success):
     return {"request": request, "observation": observed}
 
 
+def workspace_tests_passed(lines):
+    """An empty target is valid only if another target reports a pass."""
+    passed = False
+    running = None
+    for line in lines:
+        if line.startswith("running "):
+            header = re.fullmatch(r"running ([0-9]+) tests?", line.rstrip("\r\n"))
+            if header:
+                if running is not None:
+                    return False
+                running = int(header[1])
+        elif line.startswith("test result:"):
+            counts = re.match(r"test result: ok\. ([0-9]+) passed; 0 failed; "
+                              r"([0-9]+) ignored; ([0-9]+) measured; 0 filtered out;", line)
+            if counts is None:
+                return False
+            successes, ignored, measured = map(int, counts.groups())
+            if running != successes + ignored + measured:
+                return False
+            passed |= successes > 0
+            running = None
+    return passed and running is None
+
+
 def admit(source, profile_path, report_path, interchange, expected_file, state, store, success):
     schema_admit(source, "build-json-report", report_path, profile_path)
     report = load(report_path)
@@ -871,12 +895,12 @@ def admit(source, profile_path, report_path, interchange, expected_file, state, 
             if output["name"] == "out":
                 products.append(str(path))
             else:
-                text = path.read_text()
-                tests_passed = "test result: ok." in text and "test result: FAILED" not in text
+                with path.open() as transcript:
+                    tests_passed = workspace_tests_passed(transcript)
                 shutil.copyfile(path, evidence / "native-tests.txt")
     binding = admit_interchange(interchange, root, report, success)
     if success and not tests_passed:
-        raise ValueError("Mantle test transcript lacks successful tests")
+        raise ValueError("Mantle needs a completed workspace test run with a pass and no failures or filters")
     print(json.dumps({"products": products, "tests_passed": tests_passed, "compiler_execution": execution,
                       "reuse": {"granularity": "whole-workspace-derivation", "counts": counts, "root_cached": root["cached"] if root else False},
                       "interchange": binding}))
