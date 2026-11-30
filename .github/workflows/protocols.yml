@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/verified-nix
       - name: Build the package with its library tests
-        run: nix build .#packages.default --no-link --print-out-paths
+        run: nix build .#compiler-lab --no-link --print-out-paths
 
   protocols:
     permissions:

@@ -75,7 +75,7 @@ nix build .#compiler-lab --no-link --dry-run
 
 A dry run shows planned work, not installed package verification.
 After setup, build with the pinned Rust toolchain, lockfile, source fileset, and library tests.
-The native protocol workflow builds this package on Linux and macOS, so the sandbox tests run in CI.
+The [native protocol workflow](../.github/workflows/protocols.yml) selects `.#compiler-lab` on Linux and macOS. The package step returns the Nix build exit status.
 The recipe leaves an existing `result` link unchanged:
 
 ```sh
