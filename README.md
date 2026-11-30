@@ -181,7 +181,7 @@ See [development checks](docs/development.md) for individual commands, Nix packa
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) for focused changes, defect reports, and review evidence.
 Use the [handoff and release guide](docs/releasing.md) for source delivery, binary records, checks, and distribution limits.
-The package version is `0.1.0`.
+Find the current package version in [Cargo.toml](Cargo.toml).
 The changelog records project changes, not a guarantee that every optional check passes on every host.
 
 ## Scope and limits
