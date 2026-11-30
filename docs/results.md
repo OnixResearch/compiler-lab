@@ -474,10 +474,10 @@ See [compiler validation](validation.md), [formal verification](formal-verificat
 ## Current delivery gates
 
 The local `main` branch holds the current delivery.
-Code HEAD is `8bff4a75 Record the split release measurements in the handoff`.
-The snapshot is 83 commits ahead of `origin/main`.
-Fourteen Cairns have an open task.
-The open task count is 23.
+Code HEAD is `05fee50c Complete the learned positive proof and negative replay`.
+The snapshot is 85 commits ahead of `origin/main`.
+Thirteen Cairns have an open task.
+The open task count is 22.
 
 All other Cairns have a closed task list and a merged implementation.
 The open tasks need an external host, a private input, or a paired release measurement.
@@ -493,7 +493,8 @@ The local controls pass:
 - 11 Lattice controls and 4 normalizer tests.
 - 7 scalar library controls.
 - 11 Octet fact controls and eight facts on both rustc pins.
-- The learned negative replay passes and the positive artifact is admitted.
+- The Qwen positive proof passes with 33 controls. The DiffusionGemma negative rejects as malformed assembly.
+- A missing checker returns unverified and names the absent tool.
 - The split default release takes 205 s and 62 MB. The core release takes 146 s and 46 MB.
 - The pre-split baseline does not compile.
 
@@ -509,7 +510,7 @@ The delivery handoff in `.cairn/handoff.md` records each open Cairn, its local e
 External inputs remain absent:
 - hosted Actions billing for the private repository.
 - an eligible Linux AArch64 host.
-- a complete fresh proof pair and a qualified supervisor.
+- a sealed evaluator bundle and a qualified supervisor.
 - a working LLDB for live values.
 - the QEMU user programs and guest closures.
 - the OSS-Fuzz image, the Noble held-out export, the Octet facts, and the OCI registry.
