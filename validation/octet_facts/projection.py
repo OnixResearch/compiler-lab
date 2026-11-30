@@ -5,6 +5,22 @@ import re
 LAB_MAPPING = "lab-smir-v1/fixture-v1"
 OCTET_MAPPING = "octet-architecture-shard-v2/fixture-v1"
 PLAIN_PATH = re.compile(r"fixture(?:::[A-Za-z_][A-Za-z_0-9]*)+")
+LEGACY_SPAN = re.compile(r"([1-9][0-9]*):([1-9][0-9]*)")
+RANGE_SPAN = re.compile(r"([1-9][0-9]*):([1-9][0-9]*): ([1-9][0-9]*):([1-9][0-9]*)")
+
+
+def span_point(value, source_name):
+    """Read a 1-based terminator point from a two-ended or single span."""
+    prefix = source_name + ":"
+    if value.startswith(prefix):
+        value = value[len(prefix):].lstrip()
+    ranged = RANGE_SPAN.fullmatch(value)
+    if ranged is not None:
+        return [int(ranged[3]), int(ranged[4])]
+    point = LEGACY_SPAN.fullmatch(value)
+    if point is not None:
+        return [int(point[1]), int(point[2])]
+    return None
 
 
 class EvidenceError(ValueError):
@@ -56,12 +72,12 @@ def lab(record, inventory, options, source_name="fixture.rs"):
                     states[key] = "opaque"
         spans = []
         for span in filter(None, item["spans"].split(";")):
-            point = re.fullmatch(r"([1-9][0-9]*):([1-9][0-9]*)", span.removeprefix(source_name + ": "))
+            point = span_point(span, source_name)
             if point is None:
                 supplemental["unsupported_spans"].append([path, span])
                 states[f"mir-terminator-spans:{path}"] = "unsupported"
             else:
-                spans.append([int(point[1]), int(point[2])])
+                spans.append(point)
         key = f"mir-terminator-spans:{path}"
         if spans and key not in states:
             values[key] = sorted(spans)

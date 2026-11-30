@@ -8,6 +8,6 @@
 ## Phase 2: Verification
 
 - [x] [serial] Check the generic instance and module-qualified call identity. Refuse a changed source or MIR phase. r[octet_facts.bound_projection]
-- [ ] [serial] Run the baseline and candidate. Remove the required call, omit a shard, and exercise an unavailable collector. r[octet_facts.upgrade_drift]
+- [x] [serial] Run the baseline and candidate. Remove the required call, omit a shard, and exercise an unavailable collector. r[octet_facts.upgrade_drift]
 
-Eleven controls passed. The pinned Octet schema reports typed HIR facts. It does not supply optimized MIR call edges or concrete instances.
+Eleven controls passed. The pinned Octet schema reports typed HIR facts. It does not supply optimized MIR call edges or concrete instances. A qualified lab pair for rustc 1.99.0 and 1.99.1 is retained at `validation/octet_facts/attempt.md`. The Octet collector is unavailable at the pinned revision because the runner executable is absent.

@@ -1,0 +1,36 @@
+{
+  "binding": {
+    "default_features": false,
+    "dependencies": [],
+    "features": [],
+    "files": {
+      "Cargo.lock": "35f21dcfad0e5ccf8c3d5cb017649d21e2f20e1e690515a4add6a787fe899a0d",
+      "Cargo.toml": "3cd2ccd3bc38e0f91ebce7cd6799424024d6bdab615b0f46e9cb10c01f49e5a3",
+      "fixture.rs": "a6ddfb7f58f6035a0fc5363dc08cb2b40bacd359352238af3963f95b68f62ad2"
+    },
+    "inventory_sha256": "cd7aaf2a14ddc67787553e20c9ac42dd524c0ebc71181787d7ff6fb34949e30d",
+    "target": "aarch64-apple-darwin"
+  },
+  "collector_revision": "49c0d3ec0c3cce50449dfad13800f5ed702e7ee1",
+  "detail": "required Octet executable is unavailable: /private/tmp/octet-git/target/debug/cargo-octet",
+  "outcome": "unavailable",
+  "producer": "octet",
+  "raw_files_sha256": {
+    "octet-rev.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "octet-rev.stdout": "c8f63b86bb7b72f94d78eac0f9a52cf1ab06180c1ae719532bb776fb36826f4a"
+  },
+  "schema": "octet-facts-capture/v1",
+  "tools": {
+    "source": {
+      "argv": [
+        "git",
+        "-C",
+        "/private/tmp/octet-git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "exit": 0,
+      "outcome": "success"
+    }
+  }
+}
