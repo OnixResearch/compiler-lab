@@ -15,7 +15,14 @@
     "reference_reviews_blake3":{"$ref":"#/$defs/hash"},
     "trust_boundary":{"type":"string"},"statement_audit":{"$ref":"#/$defs/outcome"},
     "error":{"type":"string"},"host_os":{"type":"string"},"host_arch":{"type":"string"},
-    "lifecycle_checker":{"type":"object"},"outcome":{"type":"string"},"storage_error":{"type":"string"}
+    "lifecycle_checker":{"type":"object"},"outcome":{"type":"string"},"storage_error":{"type":"string"},
+    "detail":{"type":"string","minLength":1}
+  },
+  "dependentRequired":{"detail":["storage_error","outcome"]},
+  "dependentSchemas":{
+    "storage_error":{
+      "properties":{"passed":{"const":false},"outcome":{"not":{"const":"pass"}}}
+    }
   },
   "$defs": {
     "hash":{"type":"string","pattern":"^[0-9a-f]{64}$"},

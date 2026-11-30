@@ -37,14 +37,16 @@ pub struct Options {
     pub common: CommonOptions,
     #[arg(long, default_value = ".tools/semanteq")]
     pub semanteq_root: PathBuf,
+    /// Select fixtures or the repair corpus. Only fixture audits accept --case and --proofs.
     #[arg(long, value_enum, default_value = "fixtures")]
     pub fragment: Fragment,
+    /// Select a frozen fixture by identifier. Repeat this option for more than one fixture.
     #[arg(long)]
     pub case: Vec<String>,
     /// Audit two supplied proof expressions against one frozen fixture.
     #[arg(long)]
     pub proofs: Option<PathBuf>,
-    /// Select a generated Lean 4.33 case. This profile reports incompatibility.
+    /// Select a generated Lean 4.33 repair corpus case. This profile reports incompatibility.
     #[arg(long, requires = "original_source")]
     pub generated_case: Option<PathBuf>,
     #[arg(long, requires = "generated_case")]
@@ -73,6 +75,22 @@ struct Fixture {
     candidate: String,
     #[serde(default)]
     proofs: Option<[String; 2]>,
+}
+
+impl Fixture {
+    fn blake3(&self) -> Result<blake3::Hash> {
+        let mut hasher = blake3::Hasher::new();
+        serde_json::to_writer(&mut hasher, self)?;
+        Ok(hasher.finalize())
+    }
+
+    fn implication(&self, direction: &str) -> Result<(&str, &str)> {
+        match direction {
+            "ref_to_cand" => Ok((&self.reference, &self.candidate)),
+            "cand_to_ref" => Ok((&self.candidate, &self.reference)),
+            _ => anyhow::bail!("Unknown proof direction: {direction}"),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -137,8 +155,11 @@ struct CaseResult {
 }
 
 pub fn run(options: Options) -> Result<bool> {
-    let mut session = options.common.session()?;
-    session.write("statement-audit-options.json", &options)?;
+    run_session(options.common.session()?, &options)
+}
+
+fn run_session(mut session: Session, options: &Options) -> Result<bool> {
+    session.write("statement-audit-options.json", options)?;
     session.write(
         "frozen-manifest.json",
         &serde_json::from_str::<Value>(MANIFEST)?,
@@ -162,7 +183,7 @@ pub fn run(options: Options) -> Result<bool> {
             "corpus_reference": include_str!("../../tests/fixtures/statement-audit/ArgFree.lean")
         }),
     )?;
-    let result = campaign(&mut session, &options);
+    let result = campaign(&mut session, options);
     match result {
         Ok(results) => {
             let audit_passed = !results.is_empty()
@@ -202,6 +223,10 @@ pub fn run(options: Options) -> Result<bool> {
 
 fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>> {
     if matches!(options.fragment, Fragment::RepairCorpus) || options.generated_case.is_some() {
+        ensure!(
+            options.case.is_empty() && options.proofs.is_none(),
+            "--case and --proofs select fixtures. Do not use either option with --fragment repair-corpus or --generated-case."
+        );
         if let Some(root) = &options.generated_case {
             let original = options
                 .original_source
@@ -228,7 +253,7 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
         "The frozen tool pins differ"
     );
     ensure!(
-        json!(manifest.imports) == protocol::configuration()["imports"],
+        manifest.imports == protocol::DIRECT_IMPORTS,
         "The import profile differs"
     );
     let ids: BTreeSet<_> = manifest.cases.iter().map(|case| case.id.as_str()).collect();
@@ -242,7 +267,12 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
             "Unknown fixture: {id}. Use a case identifier from the statement-audit corpus manifest"
         );
     }
-    let supplied = options
+    let mut cases = manifest
+        .cases
+        .into_iter()
+        .filter(|case| options.case.is_empty() || options.case.contains(&case.id))
+        .peekable();
+    let mut supplied = options
         .proofs
         .as_ref()
         .map(|path| -> Result<Supplied> {
@@ -257,13 +287,28 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
             let supplied: Supplied = serde_json::from_slice(&bytes)
                 .with_context(|| format!("Decode the supplied proofs {}", path.display()))?;
             session.write("supplied-proofs.json", &supplied)?;
+            for (direction, term) in ["ref_to_cand", "cand_to_ref"]
+                .into_iter()
+                .zip(&supplied.proofs)
+            {
+                ensure!(
+                    !term.trim_start().is_empty(),
+                    "Empty supplied proof for {direction} in {}. The term needs a non-whitespace character.",
+                    path.display()
+                );
+            }
             Ok(supplied)
         })
         .transpose()?;
     if let Some(proof) = &supplied {
+        let fixture = cases
+            .peek()
+            .filter(|case| proof.schema == 1 && options.case.len() == 1 && proof.case == case.id)
+            .context("Supplied proofs need one exact selected case")?;
         ensure!(
-            proof.schema == 1 && options.case == [proof.case.clone()],
-            "Supplied proofs need one exact selected case"
+            fixture.blake3()?.to_hex().as_str() == proof.fixture_blake3,
+            "Stale supplied proof identity for {}",
+            proof.case
         );
     }
     let setup_path = options.semanteq_root.join("setup.json");
@@ -283,19 +328,12 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
         .map(|name| format!("import {name}\n"))
         .collect::<String>();
     let mut results = Vec::new();
-    for case in &manifest.cases {
-        if !options.case.is_empty() && !options.case.contains(&case.id) {
-            continue;
-        }
-        let fixture_blake3 = digest(&serde_json::to_vec(case)?);
-        let mut proofs = case.proofs.clone();
-        if let Some(proof) = &supplied {
-            ensure!(
-                proof.case == case.id && proof.fixture_blake3 == fixture_blake3,
-                "Stale supplied proof identity"
-            );
-            proofs = Some(proof.proofs.clone());
-        }
+    for mut case in cases {
+        // A verified submission belongs to the only selected fixture.
+        let (fixture_blake3, proofs) = match supplied.take() {
+            Some(proof) => (proof.fixture_blake3, Some(proof.proofs)),
+            None => (case.blake3()?.to_hex().to_string(), case.proofs.take()),
+        };
         let directory = session.root.join("cases").join(&case.id);
         fs::create_dir_all(&directory)?;
         let mut request = json!({"schema":1,"id":case.id,"header":header,
@@ -350,6 +388,7 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
             evidence_blake3: None,
             reason: None,
         };
+        let mut kernel_rechecks_blake3 = None;
         match process.status {
             ProcessStatus::Timeout => result.statement_audit = AuditOutcome::Timeout,
             ProcessStatus::StorageLimit => result.statement_audit = AuditOutcome::StorageLimit,
@@ -360,71 +399,24 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
             ProcessStatus::Success => {
                 let native = (|| -> Result<_> {
                     ensure!(process.stdout.trim().is_empty(), "Unexpected native stdout");
-                    let output = fs::read_to_string(directory.join("native-output.json"))?;
-                    protocol::parse(&output, &case.id, &input)
+                    let terms = proofs
+                        .as_ref()
+                        .map(|pair| pair.each_ref().map(String::as_str));
+                    protocol::read_case(&directory, &case, &header, &input, terms)
                 })();
                 match native {
                     Ok(native) => {
-                        ensure!(
-                            native.reference_source
-                                == format!(
-                                    "{header}\ntheorem reference : {} := by sorry\n",
-                                    case.reference
-                                ),
-                            "The retained reference source differs"
-                        );
-                        ensure!(
-                            native.candidate_source
-                                == format!(
-                                    "{header}\ntheorem candidate : {} := by sorry\n",
-                                    case.candidate
-                                ),
-                            "The retained candidate source differs"
-                        );
                         let modules = bind_modules(&setup, &native)?;
                         let native_path = format!("cases/{}/native.json", case.id);
                         session.write(&native_path, &native)?;
                         session.write(&format!("cases/{}/modules.json", case.id), &modules)?;
                         result.evidence_blake3 = Some(hash_file(&session.root.join(&native_path))?);
                         result.evidence = Some(native_path);
-                        result.statement_audit = if protocol::equivalent(&native) {
-                            AuditOutcome::RestrictedEquivalence
-                        } else if native.search["verdict"] == "Timeout" {
-                            AuditOutcome::Timeout
-                        } else if native.search["verdict"] == "NotAProposition" {
-                            AuditOutcome::Unsupported
-                        } else if matches!(
-                            native.search["verdict"].as_str(),
-                            Some(
-                                "ReferenceCompileError"
-                                    | "CandidateCompileError"
-                                    | "BothCompileError"
-                                    | "ContextMergeError"
-                                    | "ReferenceNoStatement"
-                                    | "CandidateNoStatement"
-                                    | "MalformedInput"
-                                    | "InternalError"
-                            )
-                        ) {
-                            AuditOutcome::HarnessError
-                        } else if !native.refusals.is_empty()
-                            || native
-                                .directions
-                                .iter()
-                                .any(|direction| direction.verdict.verdict != "PASS")
-                        {
-                            AuditOutcome::Refusal
-                        } else {
-                            AuditOutcome::Inconclusive
-                        };
+                        (result.statement_audit, result.reason) = protocol::assessment(&native)?;
                         if result.statement_audit == AuditOutcome::RestrictedEquivalence {
                             let mut rechecks = Vec::new();
                             for direction in &native.directions {
-                                let (antecedent, goal) = if direction.direction == "ref_to_cand" {
-                                    (&case.reference, &case.candidate)
-                                } else {
-                                    (&case.candidate, &case.reference)
-                                };
+                                let (antecedent, goal) = case.implication(&direction.direction)?;
                                 let closed = directory.join(&direction.direction);
                                 fs::create_dir_all(&closed)?;
                                 let source = format!(
@@ -464,35 +456,18 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
                                 } else {
                                     json!({"outcome":match compiled.status {ProcessStatus::Timeout=>"timeout",ProcessStatus::StorageLimit=>"storage-limit",_=>"proof-failure"},"process":compiled})
                                 };
-                                if recheck["outcome"] != "accepted"
-                                    && result.statement_audit != AuditOutcome::CheckerDisagreement
-                                {
-                                    result.statement_audit = match recheck["outcome"].as_str() {
-                                        Some("checker-disagreement") => {
-                                            AuditOutcome::CheckerDisagreement
-                                        }
-                                        Some("timeout") => AuditOutcome::Timeout,
-                                        Some("storage-limit") => AuditOutcome::StorageLimit,
-                                        Some("unavailable") => AuditOutcome::Unavailable,
-                                        _ => AuditOutcome::Refusal,
-                                    };
-                                    result.reason = Some(format!(
-                                        "Independent Lean replay reports {}",
-                                        recheck["outcome"]
-                                    ));
-                                }
                                 rechecks.push(recheck);
                             }
-                            session.write(
-                                &format!("cases/{}/kernel-rechecks.json", case.id),
-                                &rechecks,
-                            )?;
-                        }
-                        if native.directions.len() != 2 {
-                            result.reason = Some("Both audited implication directions are necessary. No proof does not establish inequivalence.".into());
-                        }
-                        if !native.refusals.is_empty() {
-                            result.reason = Some(serde_json::to_string(&native.refusals)?);
+                            if let Some((index, outcome)) = recheck_failure(&rechecks) {
+                                result.statement_audit = outcome;
+                                result.reason = Some(format!(
+                                    "Independent Lean replay for {} reports {}",
+                                    native.directions[index].direction, rechecks[index]["outcome"]
+                                ));
+                            }
+                            let path = format!("cases/{}/kernel-rechecks.json", case.id);
+                            session.write(&path, &rechecks)?;
+                            kernel_rechecks_blake3 = Some(hash_file(&session.root.join(path))?);
                         }
                     }
                     Err(error) => {
@@ -526,6 +501,7 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
             "command":{"path":command_path,"blake3":hash_file(&command_path)?},
             "process":{"path":process_path,"blake3":hash_file(&process_path)?},
             "native":{"path":result.evidence,"blake3":result.evidence_blake3},
+            "kernel_rechecks_blake3":kernel_rechecks_blake3,
             "modules_blake3":session.root.join(format!("cases/{}/modules.json", case.id)).is_file()
                 .then(|| hash_file(&session.root.join(format!("cases/{}/modules.json", case.id)))).transpose()?,
             "semantic_sources_blake3":hash_file(&session.root.join("semantic-sources.json"))?,
@@ -538,6 +514,31 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
     }
     validate_setup(&setup)?;
     Ok(results)
+}
+
+/// Select a disagreement before an incomplete check, and an incomplete check before a refusal.
+fn recheck_failure(rechecks: &[Value]) -> Option<(usize, AuditOutcome)> {
+    let mut failure = None;
+    for (index, recheck) in rechecks.iter().enumerate() {
+        let outcome = match recheck["outcome"].as_str() {
+            Some("accepted") => continue,
+            Some("checker-disagreement") => {
+                return Some((index, AuditOutcome::CheckerDisagreement));
+            }
+            Some("proof-failure") => AuditOutcome::Refusal,
+            Some("timeout") => AuditOutcome::Timeout,
+            Some("storage-limit") => AuditOutcome::StorageLimit,
+            Some("unavailable") => AuditOutcome::Unavailable,
+            _ => AuditOutcome::HarnessError,
+        };
+        if failure.is_none()
+            || (matches!(failure, Some((_, AuditOutcome::Refusal)))
+                && outcome != AuditOutcome::Refusal)
+        {
+            failure = Some((index, outcome));
+        }
+    }
+    failure
 }
 
 fn validate_setup(setup: &Setup) -> Result<()> {
@@ -678,6 +679,139 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_empty_supplied_term_cannot_satisfy_a_negative_control() -> Result<()> {
+        let work = tempfile::tempdir()?;
+        let manifest: Manifest = serde_json::from_str(MANIFEST)?;
+        let fixture = manifest
+            .cases
+            .iter()
+            .find(|case| case.id == "dead-reference-mention")
+            .context("Missing negative fixture")?;
+        let hash = fixture.blake3()?.to_hex().to_string();
+        let path = work.path().join("proofs.json");
+        let schema: Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/statement-audit/source.schema.json"
+        ))?;
+        let validator = jsonschema::validator_for(&schema)?;
+        let submission = |terms: [&str; 2]| json!({"schema":1, "case":fixture.id, "fixture_blake3":hash, "proofs":terms});
+        assert!(validator.is_valid(&submission([" \tantecedent\n", " (antecedent) "])));
+        for (index, (direction, terms)) in [
+            ("ref_to_cand", ["", "antecedent"]),
+            ("cand_to_ref", ["antecedent", ""]),
+            ("ref_to_cand", [" \t\r\n", "antecedent"]),
+            ("cand_to_ref", ["antecedent", "\u{85}\u{a0}\u{2003}"]),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let value = submission(terms);
+            assert!(!validator.is_valid(&value), "Blank term for {direction}");
+            serde_json::to_writer(fs::File::create(&path)?, &value)?;
+            let out = work.path().join(index.to_string());
+            let record = out.join("report.json");
+            let passed = run(Options {
+                common: CommonOptions {
+                    out,
+                    toolchain: crate::PINNED_RUST.into(),
+                    timeout_ms: 30_000,
+                    max_storage_mib: 64,
+                    min_free_mib: 0,
+                    check_lifecycle: false,
+                },
+                semanteq_root: work.path().join("absent-tools"),
+                fragment: Fragment::Fixtures,
+                case: vec![fixture.id.clone()],
+                proofs: Some(path.clone()),
+                generated_case: None,
+                original_source: None,
+            })?;
+            assert!(!passed);
+            let report: Value = serde_json::from_slice(&fs::read(record)?)?;
+            assert_eq!(report["statement_audit"], "harness_error");
+            assert_ne!(report["controls_passed"], true);
+            let error = report["error"]
+                .as_str()
+                .context("Missing proof input diagnostic")?;
+            assert!(
+                error.contains(direction) && error.contains("proofs.json"),
+                "{error}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "Needs the pinned SemantEq setup and the native sandbox"]
+    fn a_fixture_write_failure_cannot_satisfy_a_negative_control() -> Result<()> {
+        let work = tempfile::tempdir()?;
+        let id = "extra-assumption";
+        let options = Options {
+            common: CommonOptions {
+                out: work.path().join("audit"),
+                toolchain: crate::PINNED_RUST.into(),
+                timeout_ms: 120_000,
+                max_storage_mib: 512,
+                min_free_mib: 128,
+                check_lifecycle: false,
+            },
+            semanteq_root: ".tools/semanteq".into(),
+            fragment: Fragment::Fixtures,
+            case: vec![id.into()],
+            proofs: None,
+            generated_case: None,
+            original_source: None,
+        };
+        let session = options.common.session()?;
+        let directory = session.root.join("cases").join(id);
+        // Reject the forward proof on its merits. Block the reverse fixture write.
+        fs::create_dir_all(directory.join("cand_to_ref.lean"))?;
+        assert!(!run_session(session, &options)?);
+        let report: Value =
+            serde_json::from_reader(fs::File::open(options.common.out.join("report.json"))?)?;
+        let case = &report["cases"][0];
+        assert_eq!(case["id"], id, "{report}");
+        assert_eq!(case["statement_audit"], "harness_error");
+        assert_eq!(case["control_satisfied"], false);
+        assert_eq!(report["controls_passed"], false);
+        let reason = case["reason"]
+            .as_str()
+            .context("Missing write diagnostic")?;
+        assert!(reason.contains("cand_to_ref.lean"), "{reason}");
+        assert!(!directory.join("native-output.json").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn incomplete_rechecks_do_not_qualify_as_proof_refusals() {
+        let failure =
+            |a: &str, b: &str| recheck_failure(&[json!({"outcome":a}), json!({"outcome":b})]);
+        assert_eq!(failure("accepted", "accepted"), None);
+        assert_eq!(
+            failure("accepted", "proof-failure"),
+            Some((1, AuditOutcome::Refusal))
+        );
+        for (label, expected) in [
+            ("timeout", AuditOutcome::Timeout),
+            ("storage-limit", AuditOutcome::StorageLimit),
+            ("unavailable", AuditOutcome::Unavailable),
+            ("invalid-control-failure", AuditOutcome::HarnessError),
+            ("producer-replay-failure", AuditOutcome::HarnessError),
+            ("unknown", AuditOutcome::HarnessError),
+        ] {
+            assert_eq!(failure(label, "proof-failure"), Some((0, expected)));
+            assert_eq!(failure("proof-failure", label), Some((1, expected)));
+        }
+        assert_eq!(
+            failure("timeout", "unavailable"),
+            Some((0, AuditOutcome::Timeout))
+        );
+        assert_eq!(
+            failure("timeout", "checker-disagreement"),
+            Some((1, AuditOutcome::CheckerDisagreement))
+        );
+    }
+
+    #[test]
     fn loaded_artifact_changes_invalidate_identity() {
         let temporary = tempfile::tempdir().unwrap();
         let primary = temporary.path().join("Module.olean");
@@ -701,5 +835,65 @@ mod tests {
                 .values()
                 .all(|path| initial.values().any(|original| original == path))
         );
+    }
+
+    #[test]
+    fn the_result_schema_accepts_a_storage_stop_but_not_a_pass() -> Result<()> {
+        let work = tempfile::tempdir()?;
+        let out = work.path().join("audit");
+        let record = out.join("report.json");
+        let passed = run(Options {
+            common: CommonOptions {
+                out,
+                toolchain: crate::PINNED_RUST.into(),
+                timeout_ms: 30_000,
+                max_storage_mib: 64,
+                // Force the free-space stop without a large file.
+                min_free_mib: u64::MAX / (1024 * 1024),
+                check_lifecycle: false,
+            },
+            semanteq_root: work.path().join("absent-tools"),
+            fragment: Fragment::RepairCorpus,
+            case: Vec::new(),
+            proofs: None,
+            generated_case: None,
+            original_source: None,
+        })?;
+        assert!(!passed);
+        let mut report: Value = serde_json::from_slice(&fs::read(record)?)?;
+        assert_eq!(report["outcome"], "storage_limit");
+        let schema: Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/statement-audit/result.schema.json"
+        ))?;
+        let validator = jsonschema::validator_for(&schema)?;
+        validator
+            .validate(&report)
+            .expect("The native storage report must match the schema");
+
+        let error = report
+            .as_object_mut()
+            .unwrap()
+            .remove("storage_error")
+            .unwrap();
+        assert!(
+            !validator.is_valid(&report),
+            "The storage detail needs its error"
+        );
+        report["storage_error"] = error;
+        let detail = report.as_object_mut().unwrap().remove("detail").unwrap();
+        assert!(detail.is_string());
+        assert!(
+            validator.is_valid(&report),
+            "Schema 1 can omit the storage detail"
+        );
+        report["passed"] = true.into();
+        assert!(!validator.is_valid(&report), "A storage error cannot pass");
+        report["passed"] = false.into();
+        report["outcome"] = "pass".into();
+        assert!(
+            !validator.is_valid(&report),
+            "A storage error cannot report a pass outcome"
+        );
+        Ok(())
     }
 }
