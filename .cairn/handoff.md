@@ -11,7 +11,7 @@ No source change is uncommitted.
 ## Summary
 
 - Twelve Cairns have an open task.
-- The open task count is 21.
+- The open task count is 20.
 - All other Cairns have a closed task list and a merged implementation.
 - The open tasks need an external host, a private input, or a paired release measurement.
 
@@ -31,7 +31,7 @@ The task file is the retained record for each Cairn.
 | [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. PR 286 package jobs failed before step 1. | Hosted Actions billing for the private repository. |
 | [execute-target-cases-with-qemu](changes/execute-target-cases-with-qemu/tasks.md) | 3 | Six local target checks pass. | Three pinned QEMU user programs and guests. |
 | [exercise-case-semantics-with-libfuzzer](changes/exercise-case-semantics-with-libfuzzer/tasks.md) | 1 | One bounded local run retains its witness. | OSS-Fuzz image and service enrollment. |
-| [benchmark-held-out-model-candidates](changes/benchmark-held-out-model-candidates/tasks.md) | 2 | Twenty-seven lock, admission, timing, and replay controls pass. | Supervisor, sealed bundle, and private artifacts. |
+| [benchmark-held-out-model-candidates](changes/benchmark-held-out-model-candidates/tasks.md) | 1 | Twenty-seven controls pass. A 360 KB sealed bundle replays the accepted source and one failure. | An independent timing supervisor receipt. |
 | [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit and product controls pass. | Pinned x86-64 Linux tools and a candidate. |
 | [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations match. Local and Nix LLDB cannot launch a process. | A working debugger host. |
 | [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
@@ -85,6 +85,7 @@ d412164e Close the public witness reply checks
 | Octet facts | 11 controls and eight facts on both rustc pins |
 | Learned replay | Positive proof passes with 33 controls. Negative rejects as malformed assembly. |
 | Ruler rewrite | Five tests pass. Two checked wins and one tie. |
+| Held-out board | 27 tests pass. Sealed replay matches its report. |
 | Core release sample | 205 s and 62 MB default, 146 s and 46 MB core |
 | Linux target controls | 8 passed, 1 ignored |
 | Bisect controls | 8 passed |
@@ -107,7 +108,7 @@ A disabled command exits 2 and names its feature.
 
 Hosted Actions billing for the private repository is unavailable here.
 A Linux AArch64 isolation host is not available here.
-A sealed evaluator bundle and a qualified supervisor are not available here.
+An independent timing supervisor receipt is not available here.
 An LLDB entitlement is not available here.
 
 The three QEMU user programs and guest closures are absent.
