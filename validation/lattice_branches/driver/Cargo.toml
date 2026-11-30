@@ -1,0 +1,17 @@
+[package]
+name = "lattice-branch-driver"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+resolver = "3"
+
+# run.py replaces __LATTICE_SRC__ with the checkout path.
+[dependencies]
+lattice = { path = "__LATTICE_SRC__" }
+choregraph-choreography = { git = "https://seed.radicle.garden/zL2ncTUeASVYwcoGkEXv9JKgGbAF.git", rev = "0b2000edaf86d5a7a8601246afbc0d526f4a2a07" }
+serde_json = "1.0.149"
+blake3 = "1.8.3"
+
+[patch.crates-io]
+nickel-lang-core = { path = "__LATTICE_SRC__/vendor-cargo-deps/nickel-lang-core-0.18.0" }

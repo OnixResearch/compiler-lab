@@ -1,0 +1,50 @@
+{
+  "executor": {
+    "branches": {
+      "left": {
+        "events": 10,
+        "status": "match",
+        "terminal": {
+          "cursors": {
+            "A": "end",
+            "B": "end",
+            "C": "end"
+          },
+          "owners": {
+            "x": "C",
+            "y": "C"
+          }
+        }
+      },
+      "right": {
+        "events": 10,
+        "status": "match",
+        "terminal": {
+          "cursors": {
+            "A": "end",
+            "B": "end",
+            "C": "end"
+          },
+          "owners": {
+            "x": "B",
+            "y": "B"
+          }
+        }
+      }
+    },
+    "driver_sha256": "0a3bda39d17b21f70b62abd78df86d4030d7a34cf56ecf4a4724f17311033c39",
+    "status": "unverified"
+  },
+  "intake": {
+    "reported": "accepted",
+    "status": "unverified"
+  },
+  "model": {
+    "branches": [
+      "left",
+      "right"
+    ],
+    "manifest_sha256": "d6539f105041796d17d508aa15f3230ee969a81382bf13daaaa1e6c5b2b001be",
+    "status": "snapshot_match"
+  }
+}
