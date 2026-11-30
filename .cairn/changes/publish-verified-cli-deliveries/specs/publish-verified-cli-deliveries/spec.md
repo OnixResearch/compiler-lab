@@ -45,7 +45,8 @@ Publish a linux/amd64 OCI image by digest with pinned base, compiler inputs, CLI
 
 - GIVEN a clean Docker host.
 - WHEN it pulls the digest and runs offline smoke fixtures.
-- THEN CLIF, Rust, C, C++, Zig, and Wasm produce expected outputs.
+- THEN the C, C++, and JavaScript probes produce the expected `42` result on this image.
+- AND the Rust, Zig, CLIF, and Wasm lanes stay host prerequisites.
 
 #### Scenario: Refusal control
 

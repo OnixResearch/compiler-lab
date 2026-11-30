@@ -188,8 +188,108 @@ The [architecture limits](architecture.md#claims-and-limits) remain part of the 
 ## Verify CI delivery artifacts
 
 The [delivery workflow](../.github/workflows/publish-verified-cli-deliveries.yml) tests the minimum Rust version and stable separately.
-Dispatch on the default branch for native archives and the Linux image. The workflow does not publish a release.
+Dispatch on the default branch for native archives and the Linux image.
+The workflow does not publish a release.
 
-Use the archive for the named target. Check its checksum and keep the build receipt.
-Fresh jobs check Linux x86-64 on Ubuntu 22.04 and macOS arm64 on macOS 15. The image checks the C, C++, and JavaScript probes without host mounts.
-Use only artifacts from the run whose clean verification jobs pass.
+### Hosted-runner gates
+
+| Job | Event gate | Runner | Output |
+| --- | --- | --- | --- |
+| `rust-minimum` | pull request or dispatch | Ubuntu 24.04 | Locked build, test, and receipt for Rust 1.99.0 |
+| `rust-stable` | pull request or dispatch | Ubuntu 24.04 | Locked build, test, and receipt for stable |
+| `build-linux` | dispatch on `main`, after both compiler jobs | Ubuntu 22.04 | `x86_64-unknown-linux-gnu` archive and digest |
+| `verify-linux` | after `build-linux` | Ubuntu 22.04 | Clean-host receipt for the Linux bytes |
+| `build-macos` | dispatch on `main`, after both compiler jobs | macOS 15 | `aarch64-apple-darwin` archive and digest |
+| `verify-macos` | after `build-macos` | macOS 15 | Clean-host receipt for the macOS bytes |
+| `build-image` | after `build-linux` and `verify-linux` | Ubuntu 24.04 | OCI archive, manifest digest, and archive digest |
+| `verify-image` | after `build-image` | Ubuntu 24.04 | Offline probe evidence |
+
+The verify jobs need no checkout and no Nix installation.
+They download the artifact of the same run and check the original bytes.
+No hosted run of these jobs is recorded in this repository.
+A local control result is not a hosted result.
+
+### Target archive contents
+
+`nix/delivery-native.py pack` writes one archive for each named target.
+The archive name is `compiler-lab-<version>-<target>-<revision>.tar.gz`.
+The archive holds these members and no other member:
+
+| Member | Purpose |
+| --- | --- |
+| `bin/compiler-lab` | Release-profile executable, mode `0755` |
+| `INSTALL.txt` | Target, minimum runtime, revision, and first-run commands |
+| `LICENSE-MIT`, `LICENSE-APACHE` | Distribution notices |
+| `core/case.json`, `core/config.json` | CLIF core fixture with seed 42 |
+| `delivery.json` | Schema `1` build and host identity |
+
+`delivery.json` records the schema, revision, target, run, version, profile, minimum runtime, OS, architecture, build host, executable SHA-256, `Cargo.lock` SHA-256, `rustc -Vv` output, loader evidence, and required external compilers.
+
+The target sets the minimum runtime.
+`x86_64-unknown-linux-gnu` needs Ubuntu 22.04 and glibc 2.35.
+`aarch64-apple-darwin` needs macOS 15.
+
+### Checksum manifest
+
+The same output directory holds `SHA256SUMS`.
+`SHA256SUMS` has exactly one line: the lowercase archive SHA-256, two spaces, and the archive name.
+`nix/delivery-native.py` also copies itself into that directory, so the check needs no checkout.
+
+The extraction gate reads only the seven declared members.
+It refuses an unexpected member, a duplicate member, and a missing member.
+It refuses a wrong archive name, a missing `SHA256SUMS`, a wrong archive digest, and a digest that differs from the build output.
+The controls run before the extraction gate and do not change the archive.
+
+### Base image digest policy
+
+`nix/delivery-image/pins.json` pins the two base images by tag, index digest, platform manifest digest, config digest, and tool version.
+`nix/delivery-image/Dockerfile` must name each image as `docker.io/library/<name>:<tag>@<manifest>` in the pin order.
+
+`nix/delivery-image/verify.py pins` checks these facts against the registry:
+
+- The index digest resolves to one `linux/amd64` manifest.
+- The manifest names the pinned config digest.
+- The config names `linux/amd64` and the pinned tool version.
+
+A floating tag alone is not a pin.
+A base image change needs a new `pins.json` entry with all four digests.
+The image receipt records the final manifest and config digests.
+The probe evidence records the version, the tool closure, and each probed lane.
+
+The OCI archive gate accepts one `linux/amd64` image.
+It checks the `org.opencontainers.image.revision` and `org.opencontainers.image.version` labels, each layer digest and size, the expected manifest digest, and the archive SHA-256.
+`nix/delivery-image/verify.py probes` runs the C, C++, and JavaScript probes with no network, a read-only root, a bounded `/tmp`, no added capabilities, and user `65532:65532`.
+A version line alone does not pass a probe.
+The Rust, Zig, CLIF, and Wasm lanes stay host prerequisites for this image.
+The image claim covers the probed lanes only.
+
+### Lock drift
+
+The compiler receipt comes from `nix/delivery-locked.sh`.
+The script compares the worktree `Cargo.lock` bytes with `git show HEAD:Cargo.lock` before the build.
+It writes `Cargo.lock.sha256` into the receipt.
+An exit trap writes `Cargo.lock.after.sha256` and requires the same digest.
+A lock change fails the job, so a receipt cannot describe a different resolution.
+
+The script keeps `revision.txt`, `rustc.txt`, `cargo.txt`, and `version.txt`.
+`version.txt` comes from `cargo metadata --locked --no-deps`.
+The test mode rejects a `rust-version` other than `1.99` and a channel other than `1.99.0`.
+Both compiler jobs use `--locked`.
+
+### Clean-host check list
+
+The verification jobs run these checks on a fresh runner for the named target:
+
+- The archive name and `SHA256SUMS` line match the requested target, version, and revision.
+- The archive digest matches the build output digest.
+- Only the seven declared members are present, and every one is present.
+- The `delivery.json` identity fields match the request.
+- The executable SHA-256 matches `binary_sha256`.
+- The host meets the declared floor: Ubuntu 22.04 with glibc 2.35, or macOS 15.
+- Every loader path is a system path, and no library is absent.
+- `compiler-lab --version` prints `compiler-lab <version>`.
+- `replay core` prints `[42]` for four CLIF observations and reports `pass`.
+
+Use only artifacts from a run whose clean verification job passes.
+An archive from a different run, an absent receipt, or a failed control blocks the target claim.
+

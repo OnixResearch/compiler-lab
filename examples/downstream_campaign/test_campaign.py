@@ -25,6 +25,7 @@ PUBLISH = WORKFLOW["jobs"]["publish"]
 SCRIPT = PUBLISH["steps"][0]["run"].split("\n", 1)[1].rsplit("\nPY", 1)[0]
 writer = {"__name__": "publisher_test"}
 exec(compile(SCRIPT, "nightly.yml:publish", "exec"), writer)
+TRIAGE_SCRIPT = WORKFLOW["jobs"]["triage"]["steps"][0]["run"].split("\n", 1)[1].rsplit("\nPY", 1)[0]
 
 
 def projection(seed, values):
@@ -117,11 +118,47 @@ class CampaignTest(unittest.TestCase):
             with self.subTest(overrides=overrides):
                 self.assertEqual(writer["decide"](dict(env, **overrides)), [])
 
+    def test_triage_decisions_for_each_outcome(self):
+        groups = json.dumps(["a" * 64])
+        cases = [
+            ("schedule", "1", "mismatch", groups, "publish"),
+            ("schedule", "1", "pass", "[]", "none"),
+            ("schedule", "1", "unavailable", "[]", "unavailable"),
+            ("schedule", "1", "incomplete", "[]", "partial"),
+            ("schedule", "", "mismatch", groups, "partial"),
+            ("schedule", "1", "mismatch", "", "partial"),
+            ("schedule", "1", "mismatch", json.dumps(["A" * 64]), "partial"),
+            ("schedule", "1", "mismatch", json.dumps(["a" * 64, "a" * 64]), "partial"),
+            ("schedule", "1", "mismatch", json.dumps(["a" * 64] * 101), "partial"),
+            ("pull_request", "1", "mismatch", groups, "read-only"),
+            ("workflow_dispatch", "1", "mismatch", groups, "read-only"),
+        ]
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / "output"
+            summary = Path(tmp) / "summary"
+            for event, schema, outcome, group_list, expected in cases:
+                with self.subTest(event=event, schema=schema, outcome=outcome, groups=group_list):
+                    output.write_text("")
+                    summary.write_text("")
+                    result = subprocess.run(
+                        [sys.executable, "-I", "-c", TRIAGE_SCRIPT],
+                        env=dict(os.environ, EVENT=event, RESULT_SCHEMA=schema,
+                                 RESULT_OUTCOME=outcome, GROUPS_JSON=group_list,
+                                 GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=str(summary)),
+                        capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(output.read_text(), f"decision={expected}\n")
+                    self.assertNotIn("a" * 64, result.stdout)
+                    self.assertIn(expected, summary.read_text())
+
     def test_hosted_example_permissions(self):
         self.assertEqual(WORKFLOW["permissions"], {})
         self.assertEqual(WORKFLOW["jobs"]["campaign"]["permissions"], {"contents": "read"})
+        self.assertEqual(WORKFLOW["jobs"]["triage"]["permissions"], {})
         self.assertEqual(PUBLISH["permissions"], {"issues": "write"})
+        self.assertEqual(PUBLISH["needs"], ["campaign", "triage"])
         self.assertTrue(all("uses" not in step for step in PUBLISH["steps"]))
+        self.assertTrue(all("uses" not in step for step in WORKFLOW["jobs"]["triage"]["steps"]))
         self.assertEqual(set(WORKFLOW["jobs"]["campaign"]["outputs"]), {"outcome", "schema", "groups"})
 
 

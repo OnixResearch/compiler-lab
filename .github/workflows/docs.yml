@@ -33,4 +33,4 @@ jobs:
       - name: Check the documented CLI contracts
         # A table edit is the change that these tests guard.
         run: |
-          nix develop --command cargo test --locked --bin compiler-lab documented_
+          nix develop --command cargo test --locked --bin compiler-lab --test docs_cli_contract documented_

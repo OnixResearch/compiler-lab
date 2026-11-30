@@ -1,5 +1,5 @@
 name: Compiler campaign v1
-description: Run a bounded C or C++ campaign with trusted local executables.
+description: Run a bounded C or C++ campaign with trusted local executables. This action runs compilers only and publishes no issue.
 inputs:
   lab-source:
     description: Local Git repository that contains the pinned lab commit.
@@ -52,7 +52,10 @@ outputs:
     description: Absolute path to campaign-result.json.
     value: ${{ steps.run.outputs.report }}
   outcome:
-    description: pass, mismatch, unavailable, or incomplete.
+    description: >-
+      pass, mismatch, unavailable, or incomplete. A consumer triage publishes a
+      mismatch with verified groups only. The other outcomes keep evidence and
+      publish nothing. A non-schedule event is read-only.
     value: ${{ steps.run.outputs.outcome }}
   schema:
     description: Result and group projection schema version.

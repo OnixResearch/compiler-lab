@@ -1,5 +1,9 @@
 name: Dependencies
 
+# The job names below are the required checks on main.
+# See .github/ci/branch-protection.json for the exact review and check settings.
+# Dependabot proposes updates. A human approves them. Auto-merge stays off.
+
 on:
   pull_request:
   schedule:
@@ -62,6 +66,23 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-yaml
       - name: Check committed Cargo and GitHub Actions references
         run: /usr/bin/python3 nix/check-dependency-advisories.py pins
+
+  policy:
+    name: Dependency update policy
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install the YAML parser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-yaml
+      - name: Check the update schedule, review rules, and required checks
+        run: /usr/bin/python3 nix/check-dependency-advisories.py policy --controls
 
   locked-build:
     name: Locked build and test (${{ matrix.toolchain }})

@@ -7,6 +7,15 @@
 # Disable publication if an issue marker is lost. Restore the index before publication resumes.
 # Use this as the only writer for this index and concurrency group.
 
+# Triage decides one class for each run, in this order:
+# - A non-schedule event is read-only. Keep the evidence and publish nothing.
+# - A missing schema, an incomplete result, or a short group list is partial. Publish nothing.
+# - An unavailable lane or tool publishes nothing.
+# - A mismatch with verified unique groups reaches the publisher.
+# - A pass publishes nothing.
+# The publisher creates one issue for a new group and comments on an existing group.
+# Compiler execution and issue publication stay in separate jobs.
+
 name: Downstream compiler campaign
 on:
   schedule:
@@ -96,9 +105,70 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  publish:
+  triage:
     needs: campaign
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      decision: ${{ steps.decide.outputs.decision }}
+    steps:
+      - name: Classify the campaign outcome
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          RESULT_SCHEMA: ${{ needs.campaign.outputs.schema }}
+          RESULT_OUTCOME: ${{ needs.campaign.outputs.outcome }}
+          GROUPS_JSON: ${{ needs.campaign.outputs.groups }}
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          import re
+
+          GROUP = re.compile(r"[a-f0-9]{64}")
+
+          def triage(env):
+              # A read-only event keeps the evidence and publishes nothing.
+              if env.get("EVENT") != "schedule":
+                  return "read-only"
+              if env.get("RESULT_SCHEMA") != "1":
+                  return "partial"
+              outcome = env.get("RESULT_OUTCOME")
+              if outcome == "unavailable":
+                  return "unavailable"
+              if outcome == "incomplete":
+                  return "partial"
+              if outcome == "pass":
+                  return "none"
+              if outcome != "mismatch":
+                  return "partial"
+              try:
+                  raw = env.get("GROUPS_JSON", "")
+                  groups = json.loads(raw) if len(raw) <= 7000 else None
+              except ValueError:
+                  return "partial"
+              if (not isinstance(groups, list) or not 1 <= len(groups) <= 100
+                      or not all(isinstance(group, str) and GROUP.fullmatch(group) for group in groups)
+                      or len(groups) != len(set(groups))):
+                  return "partial"
+              return "publish"
+
+          decision = triage(os.environ)
+          print(f"Triage decision: {decision}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+              print(f"decision={decision}", file=stream)
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a") as stream:
+                  print(f"Campaign triage: {decision}", file=stream)
+          PY
+
+  publish:
+    needs: [campaign, triage]
     if: >-
+      needs.triage.outputs.decision == 'publish' &&
       github.event_name == 'schedule' &&
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       format('{0}', github.repository_id) == vars.CAMPAIGN_PUBLISH_REPOSITORY_ID &&

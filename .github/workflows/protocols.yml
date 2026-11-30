@@ -28,6 +28,8 @@ jobs:
     permissions:
       contents: read
     # The sandbox build proves the fileset and the library tests, which a dev shell does not.
+    # Both runners are native. ubuntu-24.04 selects x86_64-linux and macos-15 selects aarch64-darwin.
+    # The package step returns the Nix exit status. A failed package check fails this job.
     strategy:
       fail-fast: false
       matrix:
@@ -39,7 +41,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/verified-nix
-      - name: Build the package with its library tests
+      - name: Build .#compiler-lab on ${{ matrix.os }} with its library tests
         run: nix build .#compiler-lab --no-link --print-out-paths
 
   protocols:
@@ -64,9 +66,9 @@ jobs:
         run: |
           nix develop --command ./target/debug/compiler-lab run \
             --lane native --cases 2 --timeout-ms 120000 --out runs/protocols-native
-      - name: Check the CLI unit suite without the instrumented builds
+      - name: Check the CLI unit and contract suites without the instrumented builds
         # The two real-build tests need cargo-llvm-cov inputs that this job does not prepare.
-        run: nix develop --command cargo test --locked --bin compiler-lab -- --skip real_
+        run: nix develop --command cargo test --locked --bin compiler-lab --test docs_cli_contract -- --skip real_
       - name: Check language integer boundaries
         run: nix develop --command cargo test --locked --test source_languages -- --ignored
       - name: Check the extension suites and the external evidence consumer
@@ -74,6 +76,10 @@ jobs:
           nix develop --command python3 -m unittest discover -s tests -p "test_*.py"
           nix develop --command python3 examples/consume.py smoke \
             --lab ./target/debug/compiler-lab --out runs/protocols-consumer
+      - name: Check the validation inventory and compiled profiles
+        run: |
+          nix develop --command python3 nix/test-validation-inventory.py
+          nix develop --command python3 nix/validation-inventory.py target/debug/compiler-lab
       - name: Check larger actor bound
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |

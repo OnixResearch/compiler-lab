@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Audit the committed application lockfile and check dependency pins."""
+"""Audit the committed application lockfile, check dependency pins, and check the update policy."""
 
 import argparse
+from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 import hashlib
 import json
@@ -17,6 +18,17 @@ from urllib.parse import parse_qsl, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ".github/ci/dependency-exceptions.json"
+DEPENDABOT = ".github/dependabot.yml"
+PROTECTION = ".github/ci/branch-protection.json"
+DEPENDENCY_WORKFLOW = ".github/workflows/dependencies.yml"
+ECOSYSTEMS = {"cargo", "github-actions"}
+FORBIDDEN_UPDATES = {"automerge", "auto-merge", "target-branch"}
+PROTECTION_FIELDS = {
+    "required_status_checks", "enforce_admins", "required_pull_request_reviews", "restrictions",
+    "required_linear_history", "allow_force_pushes", "allow_deletions", "block_creations",
+    "required_conversation_resolution", "lock_branch", "allow_fork_syncing",
+}
+MATRIX_TOKEN = re.compile(r"\$\{\{\s*matrix\.(\w+)\s*\}\}")
 DATABASE = "https://github.com/RustSec/advisory-db.git"
 SCANNER_VERSION = "cargo-audit 0.23.0"
 MINIMUM = "1.99.0"
@@ -287,6 +299,162 @@ def check_pins(root):
         raise GateError("\n".join(errors))
 
 
+def required_checks(root):
+    """Return the check names of every dependency workflow job."""
+    import yaml
+
+    document = yaml.load((root / DEPENDENCY_WORKFLOW).read_text(), Loader=yaml.BaseLoader)
+    names = []
+    for job_name, job in document["jobs"].items():
+        label = job.get("name")
+        if not isinstance(label, str) or not label.strip():
+            raise GateError(f"{job_name}: the job needs a stable name for a required check")
+        keys = set(MATRIX_TOKEN.findall(label))
+        if not keys:
+            names.append(label)
+            continue
+        if len(keys) != 1:
+            raise GateError(f"{job_name}: the check name uses more than one matrix value")
+        key = keys.pop()
+        values = job.get("strategy", {}).get("matrix", {}).get(key)
+        if not isinstance(values, list) or not values:
+            raise GateError(f"{job_name}: the check name needs a matrix list for {key}")
+        names.extend(MATRIX_TOKEN.sub(lambda match, value=value: value, label) for value in values)
+    return sorted(names)
+
+
+def check_dependabot(document):
+    if not isinstance(document, dict) or set(document) != {"version", "updates"}:
+        raise GateError("Dependabot config needs version and updates only")
+    if document["version"] != "2" or not isinstance(document["updates"], list):
+        raise GateError("Dependabot config needs version 2 and an updates list")
+    seen = set()
+    for entry in document["updates"]:
+        ecosystem = entry.get("package-ecosystem")
+        if ecosystem not in ECOSYSTEMS:
+            raise GateError(f"Unsupported update ecosystem: {ecosystem}")
+        if ecosystem in seen:
+            raise GateError(f"Duplicate update entry: {ecosystem}")
+        seen.add(ecosystem)
+        if entry.get("directory") != "/":
+            raise GateError(f"{ecosystem}: updates need the repository root")
+        schedule = entry.get("schedule")
+        if not isinstance(schedule, dict) or schedule.get("interval") != "weekly":
+            raise GateError(f"{ecosystem}: updates must run weekly")
+        if not re.fullmatch(r"[1-9][0-9]*", str(entry.get("open-pull-requests-limit", ""))):
+            raise GateError(f"{ecosystem}: updates need a positive pull request limit")
+        forbidden = FORBIDDEN_UPDATES & set(entry)
+        if forbidden:
+            raise GateError(f"{ecosystem}: updates must not set {sorted(forbidden)}")
+        execution = entry.get("insecure-external-code-execution")
+        if execution not in (None, "deny"):
+            raise GateError(f"{ecosystem}: updates must deny external code execution")
+    if seen != ECOSYSTEMS:
+        raise GateError("Dependabot must update cargo and github-actions")
+
+
+def check_protection(policy, checks):
+    if set(policy) != {"branch", "repository", "branch_protection", "apply"}:
+        raise GateError("Branch protection policy needs branch, repository, branch_protection and apply")
+    if policy["branch"] != "main":
+        raise GateError("Branch protection policy must name the main branch")
+    apply = policy["apply"]
+    if (not isinstance(apply, list) or len(apply) != 2
+            or not all(isinstance(line, str) and line.strip() for line in apply)):
+        raise GateError("Branch protection policy needs the two apply commands")
+    repository = policy["repository"]
+    if repository.get("allow_auto_merge") is not False:
+        raise GateError("The repository must disable auto-merge")
+    protection = policy["branch_protection"]
+    unknown = set(protection) - PROTECTION_FIELDS
+    if unknown:
+        raise GateError(f"Unknown branch protection fields: {sorted(unknown)}")
+    missing = PROTECTION_FIELDS - set(protection)
+    if missing:
+        raise GateError(f"Missing branch protection fields: {sorted(missing)}")
+    status = protection["required_status_checks"]
+    if status.get("strict") is not True:
+        raise GateError("Required checks must pass on the current base")
+    if sorted(status.get("contexts") or []) != checks:
+        raise GateError("Required checks must name every dependency job and no other check")
+    reviews = protection["required_pull_request_reviews"]
+    count = reviews.get("required_approving_review_count")
+    if type(count) is not int or count < 1:
+        raise GateError("A dependency change needs one approving review")
+    for field in ("dismiss_stale_reviews", "require_last_push_approval"):
+        if reviews.get(field) is not True:
+            raise GateError(f"Required review setting must be true: {field}")
+    allowances = reviews.get("bypass_pull_request_allowances")
+    if not isinstance(allowances, dict) or set(allowances) != {"users", "teams", "apps"}:
+        raise GateError("Bypass allowances need users, teams and apps lists")
+    if any(allowances[kind] for kind in ("users", "teams", "apps")):
+        raise GateError("No user, team, or app may bypass review")
+    if protection["enforce_admins"] is not True:
+        raise GateError("Admins must not bypass branch protection")
+    for field in ("allow_force_pushes", "allow_deletions", "block_creations",
+                  "lock_branch", "allow_fork_syncing"):
+        if protection[field] is not False:
+            raise GateError(f"Branch protection field must be false: {field}")
+    for field in ("required_linear_history", "required_conversation_resolution"):
+        if protection[field] is not True:
+            raise GateError(f"Branch protection field must be true: {field}")
+    if protection["restrictions"] is not None:
+        raise GateError("The push restriction list must stay empty")
+
+
+def load_update_policy(root):
+    import yaml
+
+    dependabot = yaml.load((root / DEPENDABOT).read_text(), Loader=yaml.BaseLoader)
+    return dependabot, json.loads((root / PROTECTION).read_text())
+
+
+def check_update_policy(root=ROOT):
+    dependabot, protection = load_update_policy(root)
+    checks = required_checks(root)
+    check_dependabot(dependabot)
+    check_protection(protection, checks)
+    return checks
+
+
+def update_policy_controls(root=ROOT):
+    dependabot, protection = load_update_policy(root)
+    checks = required_checks(root)
+    check_dependabot(dependabot)
+    check_protection(protection, checks)
+
+    def refusals(check, document, cases):
+        for label, change in cases:
+            variant = deepcopy(document)
+            change(variant)
+            try:
+                check(variant)
+            except GateError as error:
+                print(f"Accepted refusal: {label}: {error}")
+            else:
+                raise GateError(f"missing refusal: {label}")
+
+    refusals(check_dependabot, dependabot, [
+        ("one ecosystem", lambda data: data["updates"].pop()),
+        ("daily schedule", lambda data: data["updates"][0]["schedule"].update(interval="daily")),
+        ("unattended merge", lambda data: data["updates"][0].update(automerge="true")),
+        ("external code execution",
+         lambda data: data["updates"][0].update({"insecure-external-code-execution": "allow"})),
+    ])
+    refusals(lambda data: check_protection(data, checks), protection, [
+        ("no approval", lambda data: data["branch_protection"]["required_pull_request_reviews"]
+         .update(required_approving_review_count=0)),
+        ("stale approval", lambda data: data["branch_protection"]["required_pull_request_reviews"]
+         .update(dismiss_stale_reviews=False)),
+        ("app bypass", lambda data: data["branch_protection"]["required_pull_request_reviews"]
+         ["bypass_pull_request_allowances"].update(apps=["dependabot"])),
+        ("admin bypass", lambda data: data["branch_protection"].update(enforce_admins=False)),
+        ("auto merge", lambda data: data["repository"].update(allow_auto_merge=True)),
+        ("missing check", lambda data: data["branch_protection"]["required_status_checks"]
+         ["contexts"].pop()),
+    ])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -295,11 +463,19 @@ def main():
     audit.add_argument("--report", type=Path, required=True)
     audit.add_argument("--pull-request", action="store_true")
     commands.add_parser("pins")
+    policy = commands.add_parser("policy")
+    policy.add_argument("--controls", action="store_true")
     args = parser.parse_args()
     try:
         if args.command == "pins":
             check_pins(ROOT)
             print("Cargo and GitHub Actions pins pass")
+            return 0
+        if args.command == "policy":
+            checks = check_update_policy(ROOT)
+            if args.controls:
+                update_policy_controls(ROOT)
+            print(f"Dependency update policy passes: {len(checks)} required checks")
             return 0
         report = scan_lockfile(ROOT, str(args.scanner.absolute()), pull_request=args.pull_request)
         args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")

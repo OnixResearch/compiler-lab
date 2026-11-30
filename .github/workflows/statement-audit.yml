@@ -31,6 +31,10 @@ jobs:
           nix develop .#statement-audit --command python3 nix/setup-semanteq.py \
             --root .tools/semanteq --min-free-mib 256 \
             2>&1 | tee runs/statement-audit-setup/setup.log
+      - name: Check a native evidence write failure
+        run: |
+          nix develop .#statement-audit --command cargo test --locked --lib \
+            validation::statement_audit::tests::a_fixture_write_failure_cannot_satisfy_a_negative_control -- --ignored --exact
       - name: Execute real logical and integer controls
         timeout-minutes: 25
         run: |

@@ -15,3 +15,23 @@ Nix exited 0. The library suite reported 1040 passed, 0 failed, and 17 ignored.
 
 The package step runs the Nix command directly. Neither hosted runner ran in this check.
 The Linux dry run listed 2537 derivations. Direct SSH access to the configured Linux builder failed authentication.
+
+## Workflow text check
+
+The package job in `.github/workflows/protocols.yml` selects `.#compiler-lab`.
+The step name names the matrix value: `Build .#compiler-lab on ${{ matrix.os }} with its library tests`.
+The matrix holds `ubuntu-24.04` and `macos-15`. Both runners are native.
+A comment states the selector, both native runner conditions, and the Nix exit status.
+
+The job has no later step that can mask a failed build.
+The job holds no write permission. The timeout is 60 minutes.
+
+## Later verification
+
+```sh
+nix build .#compiler-lab --no-link --print-out-paths
+```
+
+Run that command on each native runner.
+The hosted package job in `.github/workflows/protocols.yml` remains the acceptance check.
+No hosted package run happened here.

@@ -1,5 +1,9 @@
 name: Verified CLI deliveries
 
+# The build jobs produce an archive and a digest for one named target.
+# The verify jobs check the bytes of the same run on a clean host with no checkout and no Nix.
+# docs/releasing.md records the receipt fields, the clean-host list, and the gates.
+
 on:
   pull_request:
   workflow_dispatch:
@@ -53,6 +57,7 @@ jobs:
           retention-days: 14
 
   build-linux:
+    # This gate runs only for a dispatch on the default branch. A pull request never builds a candidate.
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     needs: [rust-minimum, rust-stable]
     runs-on: ubuntu-22.04
@@ -91,6 +96,7 @@ jobs:
           retention-days: 14
 
   build-macos:
+    # This gate runs only for a dispatch on the default branch. A pull request never builds a candidate.
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     needs: [rust-minimum, rust-stable]
     runs-on: macos-15
@@ -130,8 +136,10 @@ jobs:
           retention-days: 14
 
   verify-linux:
+    # This gate checks the artifact of the same run. It uses no checkout, no Nix, and no token.
     needs: build-linux
     runs-on: ubuntu-22.04
+    permissions: {}
     timeout-minutes: 15
     env:
       ARTIFACT: ${{ needs.build-linux.outputs.artifact }}
@@ -165,8 +173,10 @@ jobs:
           retention-days: 14
 
   verify-macos:
+    # This gate checks the artifact of the same run. It uses no checkout, no Nix, and no token.
     needs: build-macos
     runs-on: macos-15
+    permissions: {}
     timeout-minutes: 15
     env:
       ARTIFACT: ${{ needs.build-macos.outputs.artifact }}
@@ -260,8 +270,10 @@ jobs:
           retention-days: 14
 
   verify-image:
+    # This gate checks the image archive of the same run. It uses no checkout and no token.
     needs: build-image
     runs-on: ubuntu-24.04
+    permissions: {}
     timeout-minutes: 30
     env:
       ARTIFACT: ${{ needs.build-image.outputs.artifact }}
