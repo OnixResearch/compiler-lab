@@ -1,6 +1,6 @@
 //! Exercise the generator-neutral repair submission action through the binary.
 
-#![cfg(unix)]
+#![cfg(all(unix, feature = "validation-verus"))]
 
 use serde_json::Value;
 use std::{

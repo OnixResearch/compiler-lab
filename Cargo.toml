@@ -5,10 +5,14 @@ edition = "2024"
 rust-version = "1.99"
 description = "Differential tests for scalar integer compilers and runtimes"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/brittonr/compiler-lab"
+readme = "README.md"
 
 [features]
-default = ["spacewasm"]
+default = ["spacewasm", "validation-schema", "validation-verus"]
 spacewasm = ["dep:spacewasm", "dep:spacewasm_util"]
+validation-schema = ["dep:typify", "dep:jsonschema", "dep:schemars"]
+validation-verus = ["dep:verus_syn", "validation-schema"]
 
 [dependencies]
 anyhow = "1"
@@ -28,7 +32,7 @@ proc-macro2 = "1"
 quote = "1"
 regalloc2 = { version = "=0.15.2", features = ["checker"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
 spacewasm = { git = "https://github.com/nasa/spacewasm", rev = "778a37dd52c37af1a12179f9f7c4aa296c2e60c6", optional = true }
 spacewasm_util = { git = "https://github.com/nasa/spacewasm", rev = "778a37dd52c37af1a12179f9f7c4aa296c2e60c6", optional = true }
@@ -37,12 +41,12 @@ syn = { version = "2", features = ["full", "visit", "visit-mut", "extra-traits"]
 toml = "0.9"
 tar = { version = "0.4", default-features = false }
 target-lexicon = "=0.13.5"
-verus_syn = { version = "=0.0.0-2026-09-06-0133", features = ["full", "visit-mut", "extra-traits"] }
+verus_syn = { version = "=0.0.0-2026-09-06-0133", features = ["full", "visit-mut", "extra-traits"], optional = true }
 wasm-encoder = "=0.261.0"
 wasmtime = { version = "=50.0.0", default-features = false, features = ["std", "runtime", "cranelift", "winch"] }
-typify = "0.10.1"
-jsonschema = "0.33"
-schemars = "0.8.22"
+typify = { version = "0.10.1", optional = true }
+jsonschema = { version = "0.33", optional = true }
+schemars = { version = "0.8.22", optional = true }
 
 [dev-dependencies]
 tempfile = "3"

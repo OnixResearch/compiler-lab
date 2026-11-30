@@ -130,6 +130,16 @@ struct Matrix {
     backends: Vec<Backend>,
     benchmark_families: Vec<BenchmarkFamily>,
     profiles: Vec<Profile>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    disabled_profiles: Vec<DisabledProfile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    disabled_wasm_mode: Option<DisabledProfile>,
+}
+
+#[derive(Debug, Serialize)]
+struct DisabledProfile {
+    id: &'static str,
+    required_feature: &'static str,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1742,7 +1752,12 @@ fn backend(fact: &BackendFact) -> Backend {
         tools: fact.tools.to_vec(),
         case_features: CASE_FEATURES.to_vec(),
         contract: "accepted_ignored",
-        modes: fact.modes.to_vec(),
+        modes: fact
+            .modes
+            .iter()
+            .copied()
+            .filter(|mode| *mode != "wasm-spacewasm" || cfg!(feature = "spacewasm"))
+            .collect(),
         compilation_profiles: if fact.id == "clif" {
             vec!["ordinary", "checked"]
         } else {
@@ -1832,6 +1847,11 @@ fn matrix() -> Matrix {
             .collect(),
         profiles: PROFILES
             .iter()
+            .filter(|fact| {
+                !compiler_lab::validation::DISABLED_CHECKS
+                    .iter()
+                    .any(|(id, _)| *id == fact.id)
+            })
             .map(|fact| Profile {
                 id: fact.id,
                 purpose: fact.purpose,
@@ -1846,6 +1866,17 @@ fn matrix() -> Matrix {
                 },
             })
             .collect(),
+        disabled_profiles: compiler_lab::validation::DISABLED_CHECKS
+            .iter()
+            .map(|&(id, required_feature)| DisabledProfile {
+                id,
+                required_feature,
+            })
+            .collect(),
+        disabled_wasm_mode: (!cfg!(feature = "spacewasm")).then_some(DisabledProfile {
+            id: "wasm-spacewasm",
+            required_feature: "spacewasm",
+        }),
     }
 }
 
@@ -2062,6 +2093,11 @@ mod tests {
     #[test]
     fn the_profile_table_lists_every_validation_subcommand() {
         let mut expected = validation_subcommands();
+        expected.extend(
+            compiler_lab::validation::DISABLED_CHECKS
+                .iter()
+                .map(|(name, _)| (*name).to_owned()),
+        );
         expected.sort();
         let mut actual: Vec<String> = PROFILES.iter().map(|fact| fact.id.to_owned()).collect();
         actual.sort();
@@ -2271,6 +2307,9 @@ mod tests {
         let value = serde_json::to_value(matrix()).expect("The matrix serializes");
         assert_eq!(value["schema"], SCHEMA);
         assert_eq!(value["backends"].as_array().unwrap().len(), BACKENDS.len());
-        assert_eq!(value["profiles"].as_array().unwrap().len(), PROFILES.len());
+        assert_eq!(
+            value["profiles"].as_array().unwrap().len(),
+            validation_subcommands().len()
+        );
     }
 }

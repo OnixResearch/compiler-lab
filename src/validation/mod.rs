@@ -18,6 +18,7 @@ pub mod hardware;
 pub mod hermetic_llvm;
 pub mod incremental;
 pub mod isolation;
+#[cfg(feature = "validation-schema")]
 pub mod json_schema;
 pub mod jvm;
 pub mod kani;
@@ -31,6 +32,7 @@ pub mod memory;
 pub mod mir;
 pub mod mm0_certificate;
 pub mod optimization_pilot;
+#[cfg(feature = "validation-verus")]
 pub mod oracle_matrix;
 pub mod pipeline;
 pub mod process_net;
@@ -39,11 +41,15 @@ pub mod regression;
 pub mod relax;
 pub mod relax_live;
 pub mod relibc;
+#[cfg(feature = "validation-verus")]
 pub mod repair;
+#[cfg(feature = "validation-verus")]
 mod repair_audit;
 mod repair_checker;
+#[cfg(feature = "validation-verus")]
 mod repair_contract;
 pub mod repair_protocol;
+#[cfg(feature = "validation-verus")]
 mod repair_provenance;
 pub mod repair_semantics;
 mod repair_support;
@@ -59,10 +65,12 @@ pub mod semantic;
 pub mod snapshots;
 pub mod source_fuzz;
 pub mod sql_rust;
+#[cfg(feature = "validation-verus")]
 pub mod statement_audit;
 pub mod target;
 pub mod terrane;
 pub mod tools;
+#[cfg(feature = "validation-verus")]
 pub mod verus_artifact;
 pub mod wasm2c;
 pub mod wasm_proof;
@@ -128,8 +136,10 @@ pub enum Checks {
     Ecosystem(ecosystem::Options),
     /// Attribute front-end drift across two toolchain cells.
     Provenance(provenance::Options),
+    #[cfg(feature = "validation-verus")]
     /// Ask runtime, Verus, and Lean about each generated mutant.
     OracleMatrix(oracle_matrix::Options),
+    #[cfg(feature = "validation-verus")]
     /// Run external proof repair and recheck each candidate.
     Repair(repair::Options),
     /// Check repair acceptance models and recorded verifier events.
@@ -138,10 +148,12 @@ pub enum Checks {
     RepairSemantics(repair_semantics::Options),
     /// Compare optional Rust build systems with direct Cargo products.
     BuildSystem(build_system::Options),
+    #[cfg(feature = "validation-verus")]
     /// Audit frozen Lean statements with isolated SemantEq checks.
     StatementAudit(statement_audit::Options),
     /// Check final AArch64 bytes with a fresh HOL kernel.
     AssemblyProof(assembly_proof::Options),
+    #[cfg(feature = "validation-verus")]
     /// Connect a checked Verus function to exact rustc bytes and HOL proofs.
     VerusArtifact(verus_artifact::Options),
     /// Check exact RISC-V bytes with the pinned Sail Lean model.
@@ -193,6 +205,7 @@ pub enum Checks {
     Incremental(incremental::Options),
     /// Compare generated Rust query rows with SQLite.
     SqlRust(sql_rust::Options),
+    #[cfg(feature = "validation-schema")]
     /// Compare generated Rust deserialization with an independent JSON Schema validator.
     JsonSchema(json_schema::Options),
     /// Compare the native Rust reference with the pinned JVM codegen backend.
@@ -201,6 +214,39 @@ pub enum Checks {
     HermeticLlvm(hermetic_llvm::Options),
     /// Compile and execute an explicit target through a named runner.
     Target(target::Options),
+}
+
+pub const DISABLED_CHECKS: &[(&str, &str)] = &[
+    #[cfg(not(feature = "validation-schema"))]
+    ("json-schema", "validation-schema"),
+    #[cfg(not(feature = "validation-verus"))]
+    ("oracle-matrix", "validation-verus"),
+    #[cfg(not(feature = "validation-verus"))]
+    ("repair", "validation-verus"),
+    #[cfg(not(feature = "validation-verus"))]
+    ("statement-audit", "validation-verus"),
+    #[cfg(not(feature = "validation-verus"))]
+    ("verus-artifact", "validation-verus"),
+];
+
+pub const fn disabled_checks_help() -> &'static str {
+    macro_rules! help {
+        ($schema:literal) => {
+            concat!(
+                "Checks not compiled in this binary:\n",
+                $schema,
+                "  oracle-matrix: build with --features validation-verus\n",
+                "  repair: build with --features validation-verus\n",
+                "  statement-audit: build with --features validation-verus\n",
+                "  verus-artifact: build with --features validation-verus",
+            )
+        };
+    }
+    if cfg!(feature = "validation-schema") {
+        help!("")
+    } else {
+        help!("  json-schema: build with --features validation-schema\n")
+    }
 }
 
 pub fn execute(check: Checks) -> Result<bool> {
@@ -225,12 +271,15 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Tools(options) => tools::run(options),
         Checks::Ecosystem(options) => ecosystem::run(options),
         Checks::Provenance(options) => provenance::run(options),
+        #[cfg(feature = "validation-verus")]
         Checks::OracleMatrix(options) => oracle_matrix::run(options),
+        #[cfg(feature = "validation-verus")]
         Checks::Repair(options) => repair::run(options),
         Checks::RepairProtocol(options) => repair_protocol::run(options),
         Checks::RepairSemantics(options) => repair_semantics::run(options),
         Checks::BinaryProof(options) => binary_proof::run(options),
         Checks::AssemblyProof(options) => assembly_proof::run(options),
+        #[cfg(feature = "validation-verus")]
         Checks::VerusArtifact(options) => verus_artifact::run(options),
         Checks::RiscvProof(options) => riscv_proof::run(options),
         Checks::RtlEquivalence(options) => rtl_equivalence::run(options),
@@ -246,6 +295,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::LlvmTranslation(options) => llvm_translation::run(options),
         Checks::OptimizationPilot(options) => optimization_pilot::run(options),
         Checks::BuildSystem(options) => build_system::run(options),
+        #[cfg(feature = "validation-verus")]
         Checks::StatementAudit(options) => statement_audit::run(options),
         Checks::Lifecycle(options) => lifecycle::run(options),
         Checks::Isolation(options) => isolation::run(options),
@@ -258,6 +308,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Hardware(options) => hardware::run(options),
         Checks::Incremental(options) => incremental::run(options),
         Checks::SqlRust(options) => sql_rust::run(options),
+        #[cfg(feature = "validation-schema")]
         Checks::JsonSchema(options) => json_schema::run(options),
         Checks::Jvm(options) => jvm::run(options),
         Checks::HermeticLlvm(options) => hermetic_llvm::run(options),
@@ -568,31 +619,48 @@ impl Session {
             serde_json::Value::String(std::env::consts::ARCH.into()),
         );
         self.write("report.json", &value)?;
-        let usage = self.budget.usage();
-        let storage_failure = self.check_storage().err();
-        let storage_outcome = storage_failure.as_ref().map(Outcome::from_error);
+        let check = self.budget.check();
+        let (usage, storage_failure) = match &check {
+            Ok(usage) => (Some(usage), None),
+            Err(error) => (
+                error
+                    .downcast_ref::<StorageLimitError>()
+                    .map(|stop| &stop.usage),
+                Some(error),
+            ),
+        };
+        let storage_outcome = storage_failure.map(Outcome::from_error);
         let storage_error = storage_failure.map(|error| format!("{error:#}"));
         self.write(
             "storage.json",
             &serde_json::json!({
                 "limits": self.limits,
-                "usage": usage.as_ref().ok(),
+                "usage": usage,
                 "error": storage_error,
             }),
         )?;
-        let passed = passed && storage_error.is_none();
-        if let Some(message) = &storage_error {
+        let final_passed = passed && storage_error.is_none();
+        if let Some(message) = storage_error {
             let object = value.as_object_mut().expect("The report is an object");
+            if !passed {
+                let before: serde_json::Map<_, _> = ["outcome", "detail"]
+                    .into_iter()
+                    .filter_map(|key| object.remove_entry(key))
+                    .collect();
+                if !before.is_empty() {
+                    object.insert(
+                        "before_storage_check".into(),
+                        serde_json::Value::Object(before),
+                    );
+                }
+            }
             object.insert("passed".into(), serde_json::Value::Bool(false));
             object.insert("outcome".into(), serde_json::to_value(storage_outcome)?);
             if let Some(complete) = object.get_mut("complete") {
                 *complete = serde_json::Value::Bool(false);
             }
-            object.insert(
-                "storage_error".into(),
-                serde_json::Value::String(message.clone()),
-            );
-            let cause = crate::rust_backend::storage_cause(message);
+            let cause = crate::rust_backend::storage_cause(&message);
+            object.insert("storage_error".into(), serde_json::Value::String(message));
             object.insert(
                 "detail".into(),
                 serde_json::Value::String(sentence(format!(
@@ -604,9 +672,9 @@ impl Session {
         let verdict = value
             .get("outcome")
             .and_then(|outcome| outcome.as_str())
-            .unwrap_or("fail");
+            .unwrap_or(if final_passed { "pass" } else { "fail" });
         announce(verdict, &self.root.join("report.json"));
-        Ok(passed)
+        Ok(final_passed)
     }
 }
 
@@ -719,8 +787,17 @@ pub struct Toolchain {
 
 impl Toolchain {
     pub fn resolve(session: &mut Session, name: &str) -> Result<Self> {
+        Self::resolve_with(session, name, find_tool)
+    }
+
+    /// Select rustup with the caller's executable search policy.
+    pub fn resolve_with(
+        session: &mut Session,
+        name: &str,
+        find: impl FnOnce(&str) -> Result<PathBuf>,
+    ) -> Result<Self> {
         ensure!(!name.is_empty(), "The toolchain name is empty");
-        let rustup = find_tool("rustup")?;
+        let rustup = find("rustup")?;
         let mut rustc = Command::new(&rustup);
         clean_environment(&mut rustc);
         rustc.args(["which", "--toolchain", name, "rustc"]);
@@ -1329,6 +1406,49 @@ mod tests {
         assert_eq!(report["passed"], false);
         assert_eq!(report["outcome"], "storage_limit");
         assert_eq!(report["complete"], false);
+        assert!(report.get("before_storage_check").is_none());
+    }
+
+    #[test]
+    fn a_final_storage_stop_keeps_the_failed_check() -> Result<()> {
+        let check = serde_json::json!({
+            "outcome": "unavailable",
+            "detail": "The compiler is absent at tools/bin/rustc.",
+        });
+        for (limit, storage_stop) in [(1, true), (1024 * 1024, false)] {
+            let directory = tempfile::tempdir()?;
+            let session = session(directory.path(), limit);
+            assert!(!session.finish(&check, false)?);
+            let report: serde_json::Value =
+                serde_json::from_reader(File::open(directory.path().join("report.json"))?)?;
+            assert_eq!(report["passed"], false);
+            let storage: serde_json::Value =
+                serde_json::from_reader(File::open(directory.path().join("storage.json"))?)?;
+            if storage_stop {
+                assert_eq!(report["outcome"], "storage_limit");
+                assert_eq!(report["before_storage_check"], check);
+                let usage = crate::storage::StorageUsage {
+                    used_bytes: storage["usage"]["used_bytes"].as_u64().unwrap(),
+                    free_bytes: storage["usage"]["free_bytes"].as_u64().unwrap(),
+                };
+                let stop = StorageLimitError {
+                    usage,
+                    limits: session.limits,
+                };
+                assert_eq!(storage["error"], stop.to_string());
+                assert_eq!(report["storage_error"], storage["error"]);
+            } else {
+                assert_eq!(report["outcome"], check["outcome"]);
+                assert_eq!(report["detail"], check["detail"]);
+                assert!(report.get("before_storage_check").is_none());
+                assert!(storage["error"].is_null());
+                assert_eq!(
+                    storage["usage"]["used_bytes"],
+                    fs::metadata(directory.path().join("report.json"))?.len()
+                );
+            }
+        }
+        Ok(())
     }
 
     #[cfg(unix)]
