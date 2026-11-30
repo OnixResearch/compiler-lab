@@ -285,6 +285,9 @@ mod supported {
             command.arg("--info-fd").arg(fd.to_string());
             unsafe {
                 command.pre_exec(move || {
+                    // SAFETY: The child only changes its own umask before exec.
+                    // The call uses no allocation or shared state.
+                    libc::umask(0o077);
                     if libc::fcntl(fd, libc::F_SETFD, 0) < 0 { return Err(io::Error::last_os_error()); }
                     Ok(())
                 });
@@ -294,7 +297,7 @@ mod supported {
             command.args([
                 "--unshare-user", "--unshare-pid", "--unshare-net", "--unshare-ipc", "--unshare-uts",
                 "--disable-userns", "--as-pid-1", "--die-with-parent", "--cap-drop", "ALL",
-                "--cap-add", "CAP_SYS_CHROOT", "--clearenv", "--chdir", "/", "--umask", "077",
+                "--cap-add", "CAP_SYS_CHROOT", "--clearenv", "--chdir", "/",
                 "--proc", "/proc", "--remount-ro", "/proc",
             ]);
             if stage == Stage::Build {

@@ -28,3 +28,6 @@ The refusal matrix keeps the five refusal rows apart from malformed candidate by
 
 Eight local Linux target tests passed on arm64 macOS. One native tool roundtrip stays ignored.
 No eligible Linux host supplied a native assembly, execution, replay, or timing result.
+The Debian 13 arm64 Apple container guest does not supply the native AAPCS64 boundary.
+[attempt.md](../../../src/native_candidate/attempt.md) records the Bubblewrap and `/proc` mount refusals.
+The native result stays absent.

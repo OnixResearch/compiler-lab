@@ -33,3 +33,10 @@ sh src/native_candidate/check-linux.sh target/debug/compiler-lab
 
 No eligible host ran these commands.
 Native assembly, execution, replay, and timing evidence remain absent.
+
+A Debian 13 arm64 Apple container guest did not supply the boundary.
+The guest kernel is Linux 6.18.5.
+Bubblewrap 0.12.0 rejects `--umask 077`.
+The guest kernel refuses a `/proc` mount in an unprivileged user namespace.
+[attempt.md](../../../src/native_candidate/attempt.md) records the image identity, package versions, commands, and exact errors.
+The guest receipt stays excluded evidence.
