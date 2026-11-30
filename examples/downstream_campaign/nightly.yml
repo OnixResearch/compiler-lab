@@ -1,0 +1,205 @@
+# Copy this file to .github/workflows in the consumer repository.
+# Set CAMPAIGN_LAB_REVISION to a reviewed full commit that contains the Action.
+# Use a protected default branch and a lab pin with a hosted Rust toolchain.
+# Set CAMPAIGN_PUBLISH_REPOSITORY_ID to the consumer numeric ID after a read-only trial.
+
+# Keep issue markers on open and closed issues. These markers are the issue index.
+# Disable publication if an issue marker is lost. Restore the index before publication resumes.
+# Use this as the only writer for this index and concurrency group.
+
+name: Downstream compiler campaign
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      compiler:
+        description: Select the host compiler or test the unavailable outcome.
+        type: choice
+        default: host
+        options: [host, unavailable]
+permissions: {}
+
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      outcome: ${{ steps.campaign.outputs.outcome }}
+      schema: ${{ steps.campaign.outputs.schema }}
+      groups: ${{ steps.campaign.outputs.groups }}
+    steps:
+      - name: Check the lab pin
+        env:
+          LAB_REVISION: ${{ vars.CAMPAIGN_LAB_REVISION }}
+        run: |
+          [[ "$LAB_REVISION" =~ ^[a-f0-9]{40}$ ]]
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: brittonr/compiler-lab
+          ref: ${{ vars.CAMPAIGN_LAB_REVISION }}
+          path: pinned-lab
+          persist-credentials: false
+      - name: Prepare trusted local artifacts
+        id: tools
+        working-directory: pinned-lab
+        env:
+          LAB_REVISION: ${{ vars.CAMPAIGN_LAB_REVISION }}
+          COMPILER_TRIAL: ${{ inputs.compiler }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$LAB_REVISION"
+          cargo build --locked --release --bin compiler-lab
+          lab="$PWD/target/release/compiler-lab"
+          compiler=/usr/bin/gcc-13
+          if [[ "$COMPILER_TRIAL" == unavailable ]]; then
+            compiler="$RUNNER_TEMP/no-such-compiler"
+          fi
+          if [[ -x "$compiler" ]]; then
+            compiler="$(realpath "$compiler")"
+            revision="$(dpkg-query -W -f='${Version}' gcc-13)"
+            compiler_hash="$(sha256sum "$compiler" | cut -d ' ' -f1)"
+          else
+            revision=unavailable
+            printf -v compiler_hash '%064d' 0
+          fi
+          {
+            printf 'lab=%s\n' "$lab"
+            printf 'lab_sha256=%s\n' "$(sha256sum "$lab" | cut -d ' ' -f1)"
+            printf 'compiler=%s\n' "$compiler"
+            printf 'compiler_sha256=%s\n' "$compiler_hash"
+            printf 'compiler_revision=%s\n' "$revision"
+          } >> "$GITHUB_OUTPUT"
+      - uses: ./pinned-lab/.github/actions/campaign
+        id: campaign
+        with:
+          lab-source: ${{ github.workspace }}/pinned-lab
+          lab-revision: ${{ vars.CAMPAIGN_LAB_REVISION }}
+          lab-binary: ${{ steps.tools.outputs.lab }}
+          lab-sha256: ${{ steps.tools.outputs.lab_sha256 }}
+          compiler: ${{ steps.tools.outputs.compiler }}
+          compiler-sha256: ${{ steps.tools.outputs.compiler_sha256 }}
+          compiler-family: gcc
+          compiler-revision: ${{ steps.tools.outputs.compiler_revision }}
+          lane: c
+          seed: '23'
+          size: '24'
+          cases: '8'
+          timeout-ms: '10000'
+          budget-seconds: '120'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: campaign-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.campaign.outputs.directory }}
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: campaign
+    if: >-
+      github.event_name == 'schedule' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      format('{0}', github.repository_id) == vars.CAMPAIGN_PUBLISH_REPOSITORY_ID &&
+      needs.campaign.outputs.schema == '1' && needs.campaign.outputs.outcome == 'mismatch' &&
+      needs.campaign.outputs.groups != '' && needs.campaign.outputs.groups != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    concurrency:
+      group: compiler-campaign-issue-index-v1
+      cancel-in-progress: false
+    steps:
+      - name: Record a downstream issue or comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GROUPS_JSON: ${{ needs.campaign.outputs.groups }}
+          RESULT_SCHEMA: ${{ needs.campaign.outputs.schema }}
+          RESULT_OUTCOME: ${{ needs.campaign.outputs.outcome }}
+          PUBLISH_REPOSITORY_ID: ${{ vars.CAMPAIGN_PUBLISH_REPOSITORY_ID }}
+          DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+
+          GROUP = re.compile(r"[a-f0-9]{64}")
+          MARKER = re.compile(r"<!-- compiler-campaign-v1:([a-f0-9]{64}) -->")
+
+          def decide(env):
+              if (env.get("GITHUB_EVENT_NAME") != "schedule"
+                      or not env.get("GITHUB_REF") or env.get("GITHUB_REF") != env.get("DEFAULT_REF")
+                      or not env.get("GITHUB_REPOSITORY_ID")
+                      or env.get("GITHUB_REPOSITORY_ID") != env.get("PUBLISH_REPOSITORY_ID")
+                      or (env.get("RESULT_SCHEMA"), env.get("RESULT_OUTCOME")) != ("1", "mismatch")):
+                  return []
+              try:
+                  raw = env.get("GROUPS_JSON", "")
+                  groups = json.loads(raw) if len(raw) <= 7000 else None
+              except ValueError:
+                  return []
+              if (not isinstance(groups, list) or not 1 <= len(groups) <= 100
+                      or not all(isinstance(group, str) and GROUP.fullmatch(group) for group in groups)
+                      or len(groups) != len(set(groups))):
+                  return []
+              return sorted(groups)
+
+          def plan(groups, issues):
+              if not groups:
+                  return []
+              index = {}
+              for issue in issues:
+                  if "pull_request" in issue or issue["user"]["login"] != "github-actions[bot]":
+                      continue
+                  lines = (issue.get("body") or "").splitlines()
+                  match = MARKER.fullmatch(lines[0]) if lines else None
+                  if match:
+                      group = match[1]
+                      if group in index:
+                          raise ValueError("Ambiguous campaign issue index")
+                      index[group] = issue["number"]
+              return [(group, index.get(group)) for group in groups]
+
+          def update(groups, endpoint, evidence, api):
+              if not groups:
+                  return []
+              issues = api(endpoint + "?state=all&per_page=100", "--paginate", "--slurp")
+              decisions = []
+              for group, number in plan(groups, issues):
+                  if number is None:
+                      body = f"<!-- compiler-campaign-v1:{group} -->\n\n{evidence}"
+                      api(endpoint, "-X", "POST", "-f", f"title=Compiler campaign mismatch {group[:12]}",
+                          "-f", f"body={body}")
+                      decisions.append("new")
+                  else:
+                      api(f"{endpoint}/{number}/comments", "-X", "POST", "-f", f"body={evidence}")
+                      decisions.append("repeat")
+              return decisions
+
+          def api(endpoint, *args):
+              data = json.loads(subprocess.check_output(["gh", "api", endpoint, *args], timeout=40))
+              if "--slurp" in args:
+                  if not isinstance(data, list) or not data or not all(isinstance(page, list) for page in data):
+                      raise ValueError("Campaign issue index is unavailable")
+                  return [issue for page in data for issue in page]
+              return data
+
+          if __name__ == "__main__":
+              groups = decide(os.environ)
+              if groups:
+                  repo = os.environ["GITHUB_REPOSITORY"]
+                  run = os.environ["GITHUB_RUN_ID"]
+                  attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+                  if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo) or not all(
+                      re.fullmatch(r"[1-9][0-9]*", value) for value in (run, attempt)
+                  ):
+                      raise ValueError("Invalid workflow run identity")
+                  evidence = f"Evidence: https://github.com/{repo}/actions/runs/{run}/attempts/{attempt}"
+                  print(update(groups, f"repos/{repo}/issues", evidence, api))
+              else:
+                  print("No issue decision")
+          PY
