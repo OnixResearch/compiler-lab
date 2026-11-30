@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "seed": 5,
+  "inputs": [[0, 0]],
+  "steps": [
+    {
+      "kind": "branch",
+      "condition": "signed_less",
+      "pivot": 9223372036854775808,
+      "then_op": "add",
+      "else_op": "sub",
+      "immediate": 9
+    }
+  ]
+}
