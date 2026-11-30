@@ -167,13 +167,13 @@ pub(super) fn official_export(
         session,
         &format!("lean-recheck-official-{suffix}"),
         invocation,
-        "official-export",
+        Checker::OfficialExport,
         control,
     )
 }
 
-pub(super) fn checker_error(implementation: &str, control: bool, error: anyhow::Error) -> Value {
-    json!({"implementation":implementation,"role":if control {"invalid-control"} else {"proof"},
+pub(super) fn checker_error(checker: Checker<'_>, control: bool, error: anyhow::Error) -> Value {
+    json!({"implementation":checker.name(),"role":if control {"invalid-control"} else {"proof"},
         "verdict":"error","detail":format!("{error:#}")})
 }
 
@@ -212,9 +212,9 @@ pub(super) fn invalid_controls(
             inspect_export(&retained, &[], &profile.format, false)?;
             let official =
                 official_export(session, profile, root, paths, &retained, &control.id, true)
-                    .unwrap_or_else(|error| checker_error("official-export", true, error));
+                    .unwrap_or_else(|error| checker_error(Checker::OfficialExport, true, error));
             let independent = nanoda(session, profile, root, paths, &retained, &control.id, true)
-                .unwrap_or_else(|error| checker_error("nanoda", true, error));
+                .unwrap_or_else(|error| checker_error(Checker::Nanoda, true, error));
             let integrity = (|| -> Result<()> {
                 ensure!(
                     sha256(&retained)? == control.export_sha256,
@@ -239,7 +239,7 @@ pub(super) fn invalid_controls(
         })();
         let pair = match result {
             Ok(pair) => pair,
-            Err(error) => ["official-export", "nanoda"].map(|implementation| {
+            Err(error) => [Checker::OfficialExport, Checker::Nanoda].map(|implementation| {
                 checker_error(implementation, true, anyhow::anyhow!(format!("{error:#}")))
             }),
         };

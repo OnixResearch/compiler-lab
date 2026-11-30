@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+mod diagnostic;
 mod observer;
+use diagnostic::ExpectedDiagnostic;
 pub use observer::Control as ObserverControl;
 
 /// Revision reports carry this schema. `docs/validation.md` states the number.
@@ -77,7 +79,15 @@ pub struct Revision {
     pub name: String,
     /// Each revision contains a complete source snapshot, not a patch.
     pub sources: BTreeMap<String, String>,
-    pub expected: Expected,
+    pub expected: Expectation,
+}
+
+/// The execution variant retains the schema 1 wire format.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Expectation {
+    Execution(Expected),
+    Diagnostic(ExpectedDiagnostic),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -144,7 +154,11 @@ pub fn run(options: Options) -> Result<bool> {
         Err(error) => (
             false,
             Some(format!("{error:#}")),
-            Outcome::from_error(&error),
+            if error.is::<diagnostic::UnsupportedDaemon>() {
+                Outcome::Unsupported
+            } else {
+                Outcome::from_error(&error)
+            },
         ),
     };
     let cache_protocol = match traces {
@@ -169,7 +183,7 @@ pub fn run(options: Options) -> Result<bool> {
     };
     let detail = error
         .map(super::sentence)
-        .or_else(|| passed.then(|| pass_detail(observations.len())))
+        .or_else(|| passed.then(|| pass_detail(&observations)))
         .or_else(|| observer.failure_detail())
         .or_else(|| observation_failure(&observations));
     session.finish(&serde_json::json!({
@@ -177,7 +191,7 @@ pub fn run(options: Options) -> Result<bool> {
         "detail": detail, "observations": observations, "cache_protocol": cache_protocol,
         "observer": observer,
         "compilers": compilers, "history": "sequence.json", "reference": "non-incremental observations",
-        "flags": base_flags(), "compiler_execution": "Direct rustc executes for every crate at every revision",
+        "flags": base_flags(), "compiler_execution": "Direct builds invoke rustc in dependency order and stop at the first failed crate",
         "cache_reuse": "Internal cache hits remain unmeasured. Cache file counts show only cache state.",
         "cache_key_scope": "Declared Rust sources, transitive dependency sources and direct artifacts, manifests, compiler records, and command configuration",
         "protocol_sources": [
@@ -189,7 +203,6 @@ pub fn run(options: Options) -> Result<bool> {
     }), passed)
 }
 
-/// The pass sentence names the revisions, the execution, and the cache protocol.
 /// The first revision that did not pass supplies the top-level cause.
 fn observation_failure(observations: &[Observation]) -> Option<String> {
     observations.iter().find_map(|observation| {
@@ -207,9 +220,14 @@ fn observation_failure(observations: &[Observation]) -> Option<String> {
     })
 }
 
-fn pass_detail(revisions: usize) -> String {
+fn pass_detail(observations: &[Observation]) -> String {
+    let executions = observations
+        .iter()
+        .filter(|row| row.execution.is_some())
+        .count();
+    let diagnostics = observations.len() - executions;
     format!(
-        "Every one of the {revisions} revisions matched its expected result as a direct rustc execution, and the cache protocol check is valid."
+        "{executions} program executions and {diagnostics} compiler diagnostics matched their expectations. The cache protocol check is valid."
     )
 }
 
@@ -266,6 +284,14 @@ fn campaign(
     };
     session.write("sequence.json", &sequence)?;
     validate_sequence(&sequence)?;
+    if !options.daemon.is_empty()
+        && sequence
+            .revisions
+            .iter()
+            .any(|revision| matches!(revision.expected, Expectation::Diagnostic(_)))
+    {
+        return Err(diagnostic::UnsupportedDaemon.into());
+    }
     ensure!(
         options.daemon.is_empty() || options.compiler.backend == Backend::Rustc,
         "Persistent daemons need the rustc backend"
@@ -434,6 +460,7 @@ fn compile_revision(
     let mut executable_blake3 = None;
     let mut protocol_valid = true;
     let mut detail = None;
+    let mut matched_diagnostic = false;
     let epoch = blake3::hash(b"direct rustc without a persistent server")
         .to_hex()
         .to_string();
@@ -442,6 +469,12 @@ fn compile_revision(
             target.join(&krate.name)
         } else {
             target.join(format!("lib{}.rlib", krate.name))
+        };
+        let diagnostic = match &revision.expected {
+            Expectation::Diagnostic(expected) if expected.crate_name == krate.name => {
+                Some(expected)
+            }
+            _ => None,
         };
         let mut command = compiler.command(0)?;
         command
@@ -456,6 +489,9 @@ fn compile_revision(
             .arg(&output_path)
             .arg("-L")
             .arg(format!("dependency={}", target.display()));
+        if diagnostic.is_some() {
+            command.arg("--error-format=json");
+        }
         if incremental {
             command.arg(format!(
                 "-Cincremental={}",
@@ -483,9 +519,28 @@ fn compile_revision(
         )?;
         let build = session.capture(&mut command, &archive, None)?;
         let ok = process_passed(&build);
-        recorder.build(&build, ok, &archive)?;
-        if !ok {
+        matched_diagnostic = diagnostic.is_some_and(|expected| expected.matches(&build))
+            && !output_path.try_exists()?;
+        recorder.build(&build, ok || matched_diagnostic, &archive)?;
+        if let Some(expected) = diagnostic {
+            if matched_diagnostic {
+                detail = Some(format!(
+                    "Crate {} emitted {}. No program ran.",
+                    krate.name, expected.code
+                ));
+            } else {
+                outcome = execution_outcome(&build);
+                detail = Some(format!(
+                    "Expected error {} from crate {} without an output artifact",
+                    expected.code, krate.name
+                ));
+            }
+        } else if !ok {
             outcome = Outcome::from_process(&build);
+            detail = Some(format!(
+                "Unexpected compiler failure in crate {}",
+                krate.name
+            ));
         } else if !output_path.is_file() {
             outcome = Outcome::Fail;
             detail = Some("The successful compiler invocation has no output artifact".into());
@@ -493,6 +548,9 @@ fn compile_revision(
             let inputs = Identity::capture(&sources, &dependencies, compiler_identity, &command)?;
             recorder.bind(inputs, &epoch, &output_path, &snapshot)?;
             if krate.binary {
+                let Expectation::Execution(expected) = &revision.expected else {
+                    anyhow::bail!("A diagnostic revision cannot execute a binary");
+                };
                 executable_blake3 = Some(hash_file(&output_path)?);
                 let mut execute = Command::new(&output_path);
                 execute.current_dir(workspace).args(&sequence.arguments);
@@ -501,17 +559,18 @@ fn compile_revision(
                 let output = session.capture(&mut execute, &archive, None)?;
                 recorder.execute(
                     &output,
-                    &revision.expected.stdout,
-                    &revision.expected.stderr,
-                    revision.expected.exit_code,
+                    &expected.stdout,
+                    &expected.stderr,
+                    expected.exit_code,
                     &archive,
                 )?;
-                if !matches_expected(&output, &revision.expected) {
+                if !matches_expected(&output, expected) {
                     outcome = execution_outcome(&output);
                 }
                 execution = Some(output);
             }
         }
+        // Protocol success means a published artifact, not an expected rejection.
         let checked = recorder.finish_request(ok && outcome == Outcome::Pass)?;
         if !checked.valid {
             protocol_valid = false;
@@ -524,9 +583,16 @@ fn compile_revision(
         }
     }
     let after = count_files(&cache)?;
-    let verified = builds.len() == sequence.crates.len() && builds.iter().all(process_passed);
-    let cache_state_observed =
-        !incremental || (after > 0 && (mode != "reused-incremental" || index == 0 || before > 0));
+    let verified = matched_diagnostic
+        || (builds.len() == sequence.crates.len() && builds.iter().all(process_passed));
+    // A rejected build need not produce cache files. Record the actual counts.
+    let cache_state_observed = !incremental
+        || ((matched_diagnostic || after > 0)
+            && (mode != "reused-incremental"
+                || before > 0
+                || sequence.revisions[..index]
+                    .iter()
+                    .all(|r| matches!(r.expected, Expectation::Diagnostic(_)))));
     if !cache_state_observed && outcome == Outcome::Pass {
         outcome = Outcome::Unverified;
         detail = Some("Incremental cache state lacks evidence".into());
@@ -667,6 +733,9 @@ fn validate_sequence(sequence: &Sequence) -> Result<()> {
             !revision.name.is_empty() && revisions.insert(&revision.name),
             "Revision names must be nonempty and unique"
         );
+        if let Expectation::Diagnostic(expected) = &revision.expected {
+            expected.validate(&names, &revision.sources)?;
+        }
         for path in revision.sources.keys() {
             let path = Path::new(path);
             safe_relative(path)?;
@@ -797,6 +866,9 @@ fn daemon_sequence(
     let binary = sequence.crates.last().context("No binary crate")?;
     let executable = workspace.join("target/debug").join(&binary.name);
     for (index, revision) in sequence.revisions.iter().enumerate() {
+        let Expectation::Execution(expected) = &revision.expected else {
+            return Err(diagnostic::UnsupportedDaemon.into());
+        };
         let previous_epoch = if restart && index > 0 && index == sequence.revisions.len() / 2 {
             let epoch = daemon.epoch(session)?;
             ensure!(
@@ -861,12 +933,12 @@ fn daemon_sequence(
             let output = session.capture(&mut execute, &archive, None)?;
             recorder.execute(
                 &output,
-                &revision.expected.stdout,
-                &revision.expected.stderr,
-                revision.expected.exit_code,
+                &expected.stdout,
+                &expected.stderr,
+                expected.exit_code,
                 &archive,
             )?;
-            if !matches_expected(&output, &revision.expected) {
+            if !matches_expected(&output, expected) {
                 outcome = execution_outcome(&output);
             }
             execution = Some(output);
@@ -1020,11 +1092,11 @@ pub fn builtin_sequence() -> Sequence {
     .map(|(name, sources, output)| Revision {
         name: name.into(),
         sources,
-        expected: Expected {
+        expected: Expectation::Execution(Expected {
             stdout: format!("{output}\n"),
             stderr: String::new(),
             exit_code: 0,
-        },
+        }),
     })
     .collect();
     Sequence {

@@ -1,5 +1,6 @@
-"""Check that the planted-bug driver refuses an unsafe control campaign."""
+"""Check evidence boundaries for the nightly campaign drivers."""
 
+import importlib.util
 import json
 import pathlib
 import subprocess
@@ -59,6 +60,25 @@ class ControlGate(unittest.TestCase):
         process = run_driver(missing, self.work / "second")
         self.assertEqual(process.returncode, 1, process.stderr)
         self.assertIn(f"The control binary is absent at {missing}", process.stderr)
+
+
+class CampaignCheckpoint(unittest.TestCase):
+    def test_a_full_checkpoint_does_not_pass_or_include_an_uncommitted_tail(self):
+        spec = importlib.util.spec_from_file_location("campaign", ROOT / "nix/campaign.py")
+        campaign = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(campaign)
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory)
+            (out / "campaign-progress.json").write_text(json.dumps({
+                "schema": 1, "status": "partial", "requested_cases": 1, "completed_cases": 1,
+                "passed_cases": 1, "failed_cases": 0, "unverified_cases": 0,
+            }))
+            record = {"seed": 7, "passed": True, "observations": []}
+            (out / "campaign-cases.jsonl").write_bytes(json.dumps(record).encode() + b"\n\xff")
+            result = campaign.lane_evidence(out, 1, subprocess.CompletedProcess([], 0, stderr=""))
+            self.assertEqual(result["outcome"], "error")
+            self.assertEqual(result["completed_cases"], 1)
+            self.assertEqual(result["failures"], [])
 
 
 if __name__ == "__main__":

@@ -11,12 +11,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod switch_ctfe;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
     Builtin,
     Compiletest,
     Daemon,
+    /// Compare the fixed switch corpus with its model at O0 and O3.
+    SwitchCtfe,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -351,7 +355,8 @@ pub fn run(options: Options) -> Result<bool> {
         "daemon_codegen": options.daemon_codegen,
         "compiletest_control": options.compiletest_control,
         "debugger": options.debugger,
-        "optimizations": [0, 2], "timeout_ms": options.common.timeout_ms,
+        "optimizations": if options.mode == Mode::SwitchCtfe { switch_ctfe::LEVELS } else { [0, 2] },
+        "timeout_ms": options.common.timeout_ms,
         "solver_expect": options.solver_expect,
         "max_storage_mib": options.common.max_storage_mib, "min_free_mib": options.common.min_free_mib,
     });
@@ -360,6 +365,7 @@ pub fn run(options: Options) -> Result<bool> {
         Mode::Builtin => run_builtin(&options, &mut session, request),
         Mode::Compiletest => run_compiletest(&options, &mut session, request),
         Mode::Daemon => run_daemon(&options, &mut session, request),
+        Mode::SwitchCtfe => switch_ctfe::run(&options, &mut session, request),
     }
 }
 
@@ -377,7 +383,11 @@ fn validate_options(options: &Options) -> Result<()> {
         format!("{:?}", options.mode).to_lowercase()
     );
     match options.mode {
-        Mode::Builtin | Mode::Daemon => {
+        Mode::Builtin | Mode::Daemon | Mode::SwitchCtfe => {
+            ensure!(
+                options.mode != Mode::SwitchCtfe || options.fixture.is_empty(),
+                "The switch CTFE mode selects its own corpus"
+            );
             let compiletest_only = [
                 ("rust checkout", options.rust_checkout.is_some()),
                 ("rust revision", options.rust_revision.is_some()),

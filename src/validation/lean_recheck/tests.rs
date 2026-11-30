@@ -21,26 +21,88 @@ fn output(status: ProcessStatus, code: Option<i32>, stdout: &str, stderr: &str) 
 #[test]
 fn zero_exit_without_positive_checker_record_is_not_acceptance() {
     let result = output(ProcessStatus::Success, Some(0), "", "");
-    assert_eq!(checker_verdict("official", &result), "error");
-    assert_eq!(checker_verdict("nanoda", &result), "error");
+    assert_eq!(
+        checker_verdict(Checker::Producer("Control"), &result),
+        "error"
+    );
+    assert_eq!(checker_verdict(Checker::Nanoda, &result), "error");
+}
+
+#[test]
+fn producer_replay_needs_the_requested_module_on_one_line() {
+    for (status, code, stderr, expected) in [
+        (ProcessStatus::Success, 0, "", "accepted"),
+        (
+            ProcessStatus::Failure,
+            1,
+            "(kernel) declaration type mismatch",
+            "rejected",
+        ),
+    ] {
+        let verdict = |stdout: &str| {
+            checker_verdict(
+                Checker::Producer("Audit.Claim"),
+                &output(status.clone(), Some(code), stdout, stderr),
+            )
+        };
+        assert_eq!(verdict("replaying Audit.Claim with --fresh\n"), expected);
+        for stdout in [
+            "",
+            "replaying Audit.Other with --fresh\n",
+            "replaying Audit.ClaimExtra with --fresh\n",
+            "replaying Audit.Claim\n with --fresh\n",
+            "note: replaying Audit.Claim with --fresh\n",
+            "replaying Audit.Claim with --fresh=false\n",
+        ] {
+            assert_eq!(verdict(stdout), "error", "{stdout:?}");
+        }
+    }
+    for (status, expected) in [
+        (ProcessStatus::Timeout, "timeout"),
+        (ProcessStatus::StorageLimit, "storage-limit"),
+    ] {
+        assert_eq!(
+            checker_verdict(
+                Checker::Producer("Audit.Claim"),
+                &output(status, None, "", "")
+            ),
+            expected
+        );
+    }
 }
 
 #[test]
 fn checker_reports_need_nonempty_checked_declarations() {
-    let result = output(
-        ProcessStatus::Success,
-        Some(0),
-        "Checked 0 declarations with no errors\n",
-        "",
-    );
-    assert_eq!(checker_verdict("nanoda", &result), "error");
-    let result = output(
-        ProcessStatus::Success,
-        Some(0),
-        "Checked 17 declarations with no errors\n",
-        "",
-    );
-    assert_eq!(checker_verdict("nanoda", &result), "accepted");
+    for (checker, prefix, suffix) in [
+        (Checker::Nanoda, "Checked ", " declarations with no errors"),
+        (
+            Checker::OfficialExport,
+            "COMPILER_LAB_KERNEL_ACCEPTED: ",
+            " declarations",
+        ),
+    ] {
+        let verdict = |count: &str| {
+            let line = format!("{prefix}{count}{suffix}\n");
+            checker_verdict(checker, &output(ProcessStatus::Success, Some(0), &line, ""))
+        };
+        for count in ["1", "005", "17", "18446744073709551615"] {
+            assert_eq!(verdict(count), "accepted", "{checker:?}: {count:?}");
+        }
+        for count in [
+            "0",
+            "00",
+            "",
+            "unknown",
+            "+1",
+            "-1",
+            "1.5",
+            " 1",
+            "1 2",
+            "18446744073709551616",
+        ] {
+            assert_eq!(verdict(count), "error", "{checker:?}: {count:?}");
+        }
+    }
 }
 
 #[test]
@@ -51,8 +113,11 @@ fn infrastructure_failure_is_not_invalid_proof_rejection() {
         "",
         "object file does not exist",
     );
-    assert_eq!(checker_verdict("official", &result), "error");
-    assert_eq!(checker_verdict("nanoda", &result), "error");
+    assert_eq!(
+        checker_verdict(Checker::Producer("Control"), &result),
+        "error"
+    );
+    assert_eq!(checker_verdict(Checker::Nanoda, &result), "error");
 }
 
 #[test]
@@ -63,21 +128,24 @@ fn invalid_control_needs_the_expected_kernel_error() {
         "replaying ArenaInvalid with --fresh",
         "(kernel) declaration type mismatch",
     );
-    assert_eq!(checker_verdict("official", &official), "rejected");
+    assert_eq!(
+        checker_verdict(Checker::Producer("ArenaInvalid"), &official),
+        "rejected"
+    );
     let independent = output(
         ProcessStatus::Failure,
         Some(101),
         "",
         "assertion failed: self.def_eq(u, v)",
     );
-    assert_eq!(checker_verdict("nanoda", &independent), "rejected");
+    assert_eq!(checker_verdict(Checker::Nanoda, &independent), "rejected");
     for message in [
         "Error: export file declares unpermitted axiom \"sorryAx\"",
         "assertion failed: self.which_valid_ind_app(st, ctor_type_cursor).is_some()",
     ] {
         let independent = output(ProcessStatus::Failure, Some(1), "", message);
         assert_eq!(
-            checker_verdict("nanoda", &independent),
+            checker_verdict(Checker::Nanoda, &independent),
             "rejected",
             "{message}"
         );
@@ -92,31 +160,42 @@ fn timeout_does_not_become_a_rejection() {
         "",
         "assertion failed: self.def_eq(u, v)",
     );
-    assert_eq!(checker_verdict("nanoda", &result), "timeout");
+    assert_eq!(checker_verdict(Checker::Nanoda, &result), "timeout");
 }
 
 #[test]
 fn complete_capture_bound_preserves_only_full_checker_results() {
     for (implementation, positive, negative) in [
         (
-            "nanoda",
+            Checker::Nanoda,
             "Checked 17 declarations with no errors\n",
             "assertion failed: self.def_eq(u, v)",
         ),
         (
-            "official-export",
+            Checker::OfficialExport,
             "COMPILER_LAB_KERNEL_ACCEPTED: 17 declarations\n",
             "COMPILER_LAB_KERNEL_REJECTED: type mismatch",
         ),
         (
-            "official",
+            Checker::Producer("Control"),
             "replaying Control with --fresh\n",
             "(kernel) declaration type mismatch",
         ),
     ] {
+        let failed_stdout = if matches!(implementation, Checker::Producer(_)) {
+            positive
+        } else {
+            ""
+        };
         for (status, code, stdout, stderr, expected) in [
             (ProcessStatus::Success, 0, positive, "", "accepted"),
-            (ProcessStatus::Failure, 1, "", negative, "rejected"),
+            (
+                ProcessStatus::Failure,
+                1,
+                failed_stdout,
+                negative,
+                "rejected",
+            ),
         ] {
             for stderr_pipe in [false, true] {
                 let mut result = output(status.clone(), Some(code), stdout, stderr);
@@ -154,17 +233,17 @@ fn native_checker_results_need_utf8_evidence() -> Result<()> {
     let shell = crate::validation::find_tool("sh").context("Find the control shell")?;
     for (implementation, positive, negative) in [
         (
-            "nanoda",
+            Checker::Nanoda,
             "Checked 17 declarations with no errors\n",
             "assertion failed: self.def_eq(u, v)\n",
         ),
         (
-            "official-export",
+            Checker::OfficialExport,
             "COMPILER_LAB_KERNEL_ACCEPTED: 17 declarations\n",
             "COMPILER_LAB_KERNEL_REJECTED: type mismatch\n",
         ),
         (
-            "official",
+            Checker::Producer("Control"),
             "replaying Control with --fresh\n",
             "(kernel) declaration type mismatch\n",
         ),
@@ -203,7 +282,7 @@ fn native_checker_results_need_utf8_evidence() -> Result<()> {
                     assert_eq!(
                         checker_verdict(implementation, &decoded),
                         expected,
-                        "{implementation} control={control} stderr={stderr_pipe} valid={valid}"
+                        "{implementation:?} control={control} stderr={stderr_pipe} valid={valid}"
                     );
                 }
             }
@@ -226,13 +305,13 @@ fn unknown_checker_encoding_cannot_qualify_a_result() {
         } else {
             result.stdout_utf8 = None;
         }
-        assert_eq!(checker_verdict("nanoda", &result), "error");
+        assert_eq!(checker_verdict(Checker::Nanoda, &result), "error");
         for (status, expected) in [
             (ProcessStatus::Timeout, "timeout"),
             (ProcessStatus::StorageLimit, "storage-limit"),
         ] {
             result.status = status;
-            assert_eq!(checker_verdict("nanoda", &result), expected);
+            assert_eq!(checker_verdict(Checker::Nanoda, &result), expected);
         }
     }
 }
@@ -272,26 +351,26 @@ fn checker_disagreement_blocks_acceptance() {
     let complete = vec![["rejected", "rejected"]; CONTROL_COUNT];
     for pair in [["accepted", "rejected"], ["rejected", "accepted"]] {
         assert_eq!(
-            recheck_outcome(pair, &complete),
+            recheck_outcome(pair, "accepted", &complete),
             ("checker-disagreement", true)
         );
         let mut controls = complete.clone();
         controls[CONTROL_COUNT - 1] = pair;
         assert_eq!(
-            recheck_outcome(["accepted", "accepted"], &controls),
+            recheck_outcome(["accepted", "accepted"], "accepted", &controls),
             ("checker-disagreement", true)
         );
     }
     assert_eq!(
-        recheck_outcome(["accepted", "accepted"], &complete),
+        recheck_outcome(["accepted", "accepted"], "accepted", &complete),
         ("accepted", false)
     );
     assert_eq!(
-        recheck_outcome(["rejected", "rejected"], &complete),
+        recheck_outcome(["rejected", "rejected"], "rejected", &complete),
         ("proof-failure", false)
     );
     assert_eq!(
-        recheck_outcome(["accepted", "error"], &complete),
+        recheck_outcome(["accepted", "error"], "accepted", &complete),
         ("unavailable", false)
     );
 }
@@ -305,7 +384,7 @@ fn every_control_needs_both_kernel_rejections() {
                 let mut controls = complete.clone();
                 controls[control][checker] = failure;
                 assert_ne!(
-                    recheck_outcome(["accepted", "accepted"], &controls).0,
+                    recheck_outcome(["accepted", "accepted"], "accepted", &controls).0,
                     "accepted"
                 );
             }
@@ -313,7 +392,7 @@ fn every_control_needs_both_kernel_rejections() {
     }
     for count in 0..CONTROL_COUNT {
         assert_eq!(
-            recheck_outcome(["accepted", "accepted"], &complete[..count]),
+            recheck_outcome(["accepted", "accepted"], "accepted", &complete[..count]),
             ("invalid-control-failure", false)
         );
     }
@@ -324,12 +403,28 @@ fn a_correct_declaration_still_needs_both_kernels() {
     let controls = vec![["rejected", "rejected"]; CONTROL_COUNT];
     for missing in ["error", "timeout", "storage-limit", "rejected"] {
         assert_ne!(
-            recheck_outcome(["accepted", missing], &controls).0,
+            recheck_outcome(["accepted", missing], "accepted", &controls).0,
             "accepted"
         );
         assert_ne!(
-            recheck_outcome([missing, "accepted"], &controls).0,
+            recheck_outcome([missing, "accepted"], "accepted", &controls).0,
             "accepted"
+        );
+    }
+}
+
+#[test]
+fn producer_replay_limits_are_not_proof_rejections() {
+    let controls = [["rejected", "rejected"]; CONTROL_COUNT];
+    for (producer, expected) in [
+        ("timeout", "timeout"),
+        ("storage-limit", "storage-limit"),
+        ("error", "producer-replay-failure"),
+        ("rejected", "checker-disagreement"),
+    ] {
+        assert_eq!(
+            recheck_outcome(["accepted", "accepted"], producer, &controls),
+            (expected, expected == "checker-disagreement")
         );
     }
 }
@@ -365,21 +460,30 @@ fn published_controls_include_both_pr14807_exploits() {
 #[test]
 fn official_export_parse_errors_are_not_kernel_rejections() {
     let parse_error = output(ProcessStatus::Failure, Some(1), "", "Expr.const invalid");
-    assert_eq!(checker_verdict("official-export", &parse_error), "error");
+    assert_eq!(
+        checker_verdict(Checker::OfficialExport, &parse_error),
+        "error"
+    );
     let rejected = output(
         ProcessStatus::Failure,
         Some(1),
         "",
         "COMPILER_LAB_KERNEL_REJECTED: (kernel) type expected",
     );
-    assert_eq!(checker_verdict("official-export", &rejected), "rejected");
+    assert_eq!(
+        checker_verdict(Checker::OfficialExport, &rejected),
+        "rejected"
+    );
     let accepted = output(
         ProcessStatus::Success,
         Some(0),
         "COMPILER_LAB_KERNEL_ACCEPTED: 17 declarations",
         "",
     );
-    assert_eq!(checker_verdict("official-export", &accepted), "accepted");
+    assert_eq!(
+        checker_verdict(Checker::OfficialExport, &accepted),
+        "accepted"
+    );
 }
 
 #[test]

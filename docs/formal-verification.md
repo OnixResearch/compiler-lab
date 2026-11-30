@@ -707,6 +707,8 @@ nix develop .#statement-audit --command python3 nix/statement-audit-smoke.py \
 
 `--case` needs an identifier from the statement-audit corpus manifest.
 An unknown identifier reports `Unknown fixture` and names the manifest remedy.
+For a repair corpus check, use `--fragment repair-corpus` or supply both `--generated-case` and `--original-source`.
+If you also supply `--case` or `--proofs`, the command reports `harness_error` and exits with code `1`. No control runs.
 For selected positive fixtures:
 
 ```sh
@@ -730,6 +732,11 @@ Acceptance needs both equivalence directions under the fixed strict profile.
 The driver supports restricted search and external pure proof expressions through `--proofs`.
 An absent `--proofs` file records an error that names the path, with exit `1`.
 A malformed `--proofs` file records an error that names the file.
+Each supplied term needs a non-whitespace character. An empty or whitespace-only entry gives `harness_error`, not `refusal`, and cannot satisfy a negative control.
+The checker preserves whitespace around a nonblank term.
+The diagnostic names the file and the proof direction.
+The command checks the supplied `fixture_blake3` against the selected fixture before it reads the SemantEq setup.
+A stale hash gives `harness_error` and exit code `1`, even if SemantEq is absent.
 Logical rearrangement needs explicit terms because fixed search does not satisfy its reference-use check.
 Unapproved declarations, assumptions, imports, instances, helpers, and executable commands receive refusal.
 Allowed transitive axioms are `propext`, `Classical.choice`, and `Quot.sound`.
@@ -742,20 +749,72 @@ Refusal, inconclusive, unsupported, unavailable, timeout, storage limit, and har
 Zero process exit cannot replace structured audit success.
 A campaign can report `controls_passed: true` while negative cases make `passed` false.
 The pilot checks expected negatives without converting them into equivalence proofs.
+An upstream proof-audit `ERROR` gives `harness_error`, not a proof refusal. It cannot satisfy a negative control, even if the other direction reports `FAIL`.
+The case reason names the direction and the first available diagnostic. The native report retains the full error record.
+If the native driver cannot write a proof fixture, it exits with code `1` and names the path.
+The case reports `harness_error`, even if the driver already refused the other direction. This error cannot satisfy a negative control.
 Controls cover source replacement, stale identity, zero-exit failed audits, and deadline cancellation.
+
+`PASS` can report warnings but no failure reasons. `FAIL` needs at least one reason, and each reason must contain text other than whitespace.
+`SKIP_SORRY` must not report warnings or failure reasons. Contradictory diagnostics give `harness_error` and cannot satisfy a negative control.
+
+For a refusal without a separate `refusals` entry, the case `reason` names the first `FAIL` or `SKIP_SORRY` verdict and its direction.
+For `FAIL`, it includes the first native failure reason.
+
+Use the [result schema](../tests/fixtures/statement-audit/result.schema.json) to check `report.json`.
+A final storage diagnostic in `detail` needs both `storage_error` and `outcome`. A schema-1 report can omit `detail`.
+A report with `storage_error` cannot claim `passed: true` or `outcome: "pass"`.
 
 Evidence retains sources, elaborated identities, obligation maps, proof expressions, module closures, tool hashes, axioms, configuration, and raw verdicts.
 Relevant input or loaded-artifact changes invalidate the result.
+A search request needs a native search result even if search finds no proof.
+
+A completed implication search needs its duration, both elaborated statements, their comparison, and both direction records.
+A timeout can occur before either direction has a result.
+`Inconclusive` means neither direction closed, and `EquivalentRestricted` means both closed.
+`LikelyTooWeak` means only `ref_to_cand` closed, and `LikelyTooStrong` means only `cand_to_ref` closed.
+Missing or contradictory evidence gives `harness_error` and cannot satisfy a negative control.
+
+`ExactMatch` and `DefEq` select `antecedent` for both directions.
+Other search verdicts select only closed directions with `anteUsed: true` and a nonempty proof without `[truncated]`.
+Each selected direction needs exactly one verdict or refusal. A direction without a selected term must not report either.
+A search fixture uses the selected term after the driver replaces `SemantEqRef.reference` and `SemantEqCand.candidate` with `antecedent`.
+
+For explicit proof terms, `search` must be `null`. Each direction needs one verdict or refusal.
+A direction with a verdict must report its exact requested term. Record order does not matter.
+A mode or term mismatch gives `harness_error`, not a proof refusal.
+
+A native verdict or refusal needs a regular proof file in the case directory. The name must match the direction: `ref_to_cand.lean` or `cand_to_ref.lean`.
+The file must match the frozen header, the antecedent and goal for that direction, and the selected proof byte for byte.
+For a verdict, `verdict.file` must name this exact path and `fixture` must match the file contents.
+A missing file or a mismatch gives `harness_error` and cannot satisfy a negative control.
+
+Each proof direction must list every direct import from the frozen manifest. This rule also applies if the other direction has no proof.
+The two audited proof directions must list the same imported module names. The list order can differ.
+A missing direct import or a difference between the sets of names gives `harness_error`, not a proof refusal.
 `Session` bounds compilation and search together and retains process-group termination and cleanup evidence.
 The [pilot guide](../tests/fixtures/statement-audit/guide.json) supplies input schemas, reviews, continuation commands, licenses, and historical receipts.
 Use fresh output to assess the current checker.
+
+For each native case, use `evidence_blake3` in `report.json` to check the BLAKE3 hash of `evidence.json`.
+Then use `kernel_rechecks_blake3` in `evidence.json` to check `kernel-rechecks.json` in the same directory.
+The field is `null` if the case wrote no kernel receipt. Older schema-1 evidence can omit the field.
 
 Two independent Lean checkers, the official export replay and Nanoda, must accept each Lean result that compiler-lab marks as accepted.
 The checkers, the pinned auditor, Mathlib, the isolated build, and trusted formal references remain trusted.
 No single Lean kernel is a trusted component on its own.
 The gate exports each accepted closure and replays it with both checkers, and each checker records its identity, verdict, time, and peak memory.
 A positive verdict from both checkers is necessary for acceptance.
+Each success line from Nanoda or the official export checker must give a positive declaration count in decimal digits.
+The count must fit in an unsigned 64-bit integer. Without a valid count, exit code `0` gives a checker verdict of `error`, not `rejected`.
+The producer must print `replaying <module> with --fresh` on one stdout line for the requested module.
+Without that line, the producer verdict is `error`, not `accepted` or `rejected`. Timeouts and storage stops keep their own verdicts.
 Checker disagreement sets `checker-disagreement` and blocks acceptance, separately from `proof-failure`.
+If producer replay exceeds its deadline after both independent checkers accept, the kernel receipt and case report `timeout`, not `refusal`.
+A producer storage stop reports `storage-limit` in the kernel receipt and `storage_limit` in the case.
+The case maps `producer-replay-failure` and `invalid-control-failure` to `harness_error`.
+If both directions fail, the case selects checker disagreement first, then an incomplete check, then a proof refusal.
+The reason names the first direction with the selected priority.
 Every run must also reject the same invalid controls with both checkers, so a checker that accepts a bogus proof cannot pass.
 The invalid controls cover the Arena test and the published bug-hunt proofs for lean4 PR 14576, PR 14613, PR 14616, PR 14806, and PR 14807.
 A retained run named `issues-46-statement-current-20261106` covers a statement-audit fixture, and `issues-46-repair-current-20261106` covers a repair corpus case.
