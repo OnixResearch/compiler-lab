@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "seed": 7,
+  "inputs": [[0, 0], [5, 5], [0, 0]],
+  "buffers": {"input": [7], "output_len": 2},
+  "steps": [
+    {"kind": "branch", "condition": "equal", "pivot": 0, "then_op": "add", "else_op": "add", "immediate": 3, "operand": "constant"},
+    {"kind": "store", "index": 0},
+    {"kind": "load", "index": 0},
+    {"kind": "save", "slot": 0},
+    {"kind": "narrow", "op": "add", "bits": 8, "signed": true, "immediate": 0, "operand": {"saved": 0}},
+    {"kind": "store", "index": 1}
+  ]
+}
