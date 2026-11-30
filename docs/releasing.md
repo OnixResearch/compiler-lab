@@ -184,3 +184,12 @@ State unavailable inputs and do not present manifest expectations as fresh proof
 
 Describe the verified scope rather than an unrestricted production-readiness claim.
 The [architecture limits](architecture.md#claims-and-limits) remain part of the handoff.
+
+## Verify CI delivery artifacts
+
+The [delivery workflow](../.github/workflows/publish-verified-cli-deliveries.yml) tests the minimum Rust version and stable separately.
+Dispatch on the default branch for native archives and the Linux image. The workflow does not publish a release.
+
+Use the archive for the named target. Check its checksum and keep the build receipt.
+Fresh jobs check Linux x86-64 on Ubuntu 22.04 and macOS arm64 on macOS 15. The image checks the C, C++, and JavaScript probes without host mounts.
+Use only artifacts from the run whose clean verification jobs pass.
