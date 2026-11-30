@@ -1,8 +1,8 @@
 # Delivery handoff
 
 Snapshot: 2026-11-30 15:45 EST.
-Code HEAD: `05fee50c Complete the learned positive proof and negative replay`.
-The snapshot holds 85 commits ahead of `origin/main`.
+Code HEAD: `fe74d287 Run the pinned Ruler adapter on the frozen split`.
+The snapshot holds 87 commits ahead of `origin/main`.
 This record adds one documentation commit.
 All source and Cairn changes from this session are in HEAD.
 The worktree holds this record and `docs/results.md`.
@@ -10,8 +10,8 @@ No source change is uncommitted.
 
 ## Summary
 
-- Thirteen Cairns have an open task.
-- The open task count is 22.
+- Twelve Cairns have an open task.
+- The open task count is 21.
 - All other Cairns have a closed task list and a merged implementation.
 - The open tasks need an external host, a private input, or a paired release measurement.
 
@@ -35,7 +35,6 @@ The task file is the retained record for each Cairn.
 | [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit and product controls pass. | Pinned x86-64 Linux tools and a candidate. |
 | [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations match. Local and Nix LLDB cannot launch a process. | A working debugger host. |
 | [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
-| [evaluate-inferred-rewrites-on-held-out-cases](changes/evaluate-inferred-rewrites-on-held-out-cases/tasks.md) | 1 | Five controls pass and Alive2 checks two wins. | Pinned Ruler adapter and grammar. |
 
 ## Merged work
 
@@ -43,7 +42,7 @@ The session closed the unsafe audit and the leaked package selector.
 It merged the dependency policy and the downstream Action.
 It merged the campaign journal, the packet exporter, and the mask integration.
 It merged the public witness reply, the core profile, and explicit SIMD.
-It merged the pinned Lattice traces, the scalar library measurement, the qualified Octet facts, and the learned replay pair.
+It merged the pinned Lattice traces, the scalar library measurement, the qualified Octet facts, the learned replay pair, and the Ruler rewrite run.
 It also merged the finished research and validation records.
 
 The full list is:
@@ -85,6 +84,7 @@ d412164e Close the public witness reply checks
 | Scalar holdout | 147 bytes for each producer, baseline 241 |
 | Octet facts | 11 controls and eight facts on both rustc pins |
 | Learned replay | Positive proof passes with 33 controls. Negative rejects as malformed assembly. |
+| Ruler rewrite | Five tests pass. Two checked wins and one tie. |
 | Core release sample | 205 s and 62 MB default, 146 s and 46 MB core |
 | Linux target controls | 8 passed, 1 ignored |
 | Bisect controls | 8 passed |
