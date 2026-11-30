@@ -1,3 +1,5 @@
+mod optimized;
+
 use super::{
     CommonOptions, Compiler, CompilerOptions, Outcome, Session, find_tool, hash_file,
     process_passed,
@@ -57,6 +59,9 @@ pub struct Options {
     /// Select the executable target. The default is the compiler host.
     #[arg(long)]
     pub target: Option<String>,
+    /// Check marker attribution and bound local values at optimization level 2.
+    #[arg(long, conflicts_with = "replay")]
+    pub optimized: bool,
     /// Replay retained debugger evidence without a debugger process.
     #[arg(long, conflicts_with_all = ["debugger", "target"])]
     pub replay: Option<PathBuf>,
@@ -69,31 +74,37 @@ struct Identity {
     version: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SourceLocation {
     file: PathBuf,
     line: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    resolution: Option<optimized::Resolution>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Breakpoint {
     index: usize,
     id: u32,
     locations: Vec<SourceLocation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    requested: Option<optimized::Site>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Frame {
     index: usize,
     function: String,
     file: PathBuf,
     line: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    context: Option<optimized::FrameContext>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Local {
     value: Option<i64>,
@@ -101,9 +112,11 @@ struct Local {
     byte_size: u64,
     signed_integer: bool,
     error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    frame: Option<usize>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Observation {
     index: usize,
@@ -114,7 +127,46 @@ struct Observation {
     hits: u32,
     frames: Vec<Frame>,
     locals: BTreeMap<String, Local>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stop: Option<optimized::Stop>,
 }
+
+// Schema 3 replay compares the original O0 Debug strings in Check.observed.
+// Do not add an absent O2 field to those strings.
+macro_rules! record_debug {
+    ($ty:ident, [$($field:ident),+], $extra:ident) => {
+        impl std::fmt::Debug for $ty {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                let mut record = f.debug_struct(stringify!($ty));
+                $(record.field(stringify!($field), &self.$field);)+
+                if let Some(value) = &self.$extra { record.field(stringify!($extra), value); }
+                record.finish()
+            }
+        }
+    };
+}
+record_debug!(SourceLocation, [file, line], resolution);
+record_debug!(Breakpoint, [index, id, locations], requested);
+record_debug!(Frame, [index, function, file, line], context);
+record_debug!(
+    Local,
+    [value, type_name, byte_size, signed_integer, error],
+    frame
+);
+record_debug!(
+    Observation,
+    [
+        index,
+        state,
+        stop_reason,
+        breakpoint_id,
+        hit_breakpoint_ids,
+        hits,
+        frames,
+        locals
+    ],
+    stop
+);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -136,6 +188,8 @@ struct DecodedResult {
     cleanup_error: Option<String>,
     inferior_stdout: String,
     inferior_stderr: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    module: Option<optimized::Module>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,6 +198,10 @@ struct Check {
     passed: bool,
     expected: String,
     observed: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    status: Option<optimized::Status>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    frame: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -153,6 +211,8 @@ struct Fixture {
     executable: PathBuf,
     executable_sha256: Option<String>,
     breakpoint_lines: [u32; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    debug_info: Option<FileIdentity>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -229,12 +289,16 @@ pub fn run(options: Options) -> Result<bool> {
             executable,
             executable_sha256: None,
             breakpoint_lines: lines,
+            debug_info: None,
         },
         decoded: None,
         checks: Vec::new(),
         detail: None,
         replay: None,
     };
+    if options.optimized {
+        report.request["opt_level"] = serde_json::json!(2);
+    }
     match execute(&options, &mut session, &mut report) {
         Ok(outcome) => report.outcome = outcome,
         Err(error) => {
@@ -264,6 +328,11 @@ fn replay(_session: &mut Session, source: &Path) -> Result<Report> {
     identities_match &= fixture.executable_sha256.as_ref().is_some_and(|expected| {
         file_digest(&fixture.executable).ok().as_deref() == Some(expected.as_str())
     });
+    let optimized = retained.request["opt_level"].as_u64() == Some(2);
+    identities_match &= match &fixture.debug_info {
+        Some(info) => optimized && verify_retained_file(info, "debug information").is_ok(),
+        None => !optimized,
+    };
     if let Some(debugger) = &retained.debugger {
         identities_match &=
             hash_file(&debugger.executable).ok().as_deref() == Some(debugger.blake3.as_str());
@@ -301,9 +370,13 @@ fn replay(_session: &mut Session, source: &Path) -> Result<Report> {
             retained.target.as_deref().unwrap_or(""),
             &fixture.executable,
             fixture.executable_sha256.as_deref().unwrap_or(""),
+            fixture.debug_info.as_ref(),
         )
     };
-    let checks_match = retained.checks.is_empty() || checks == retained.checks;
+    let checks_match = checks == retained.checks
+        && (!optimized
+            || (retained.passed == (retained.outcome == Outcome::Pass)
+                && (!retained.passed || (!checks.is_empty() && checks.iter().all(|c| c.passed)))));
     let outcome = if identities_match && checks_match {
         retained.outcome
     } else {
@@ -448,7 +521,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         .clone()
         .unwrap_or_else(|| compiler.toolchain.host.clone());
     report.target = Some(target.clone());
-    let mut compile = compiler.command(0)?;
+    let mut compile = compiler.command(if options.optimized { 2 } else { 0 })?;
     compile
         .arg(&report.fixture.source)
         .args([
@@ -481,6 +554,22 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     }
     report.fixture.executable_sha256 = Some(file_digest(&report.fixture.executable)?);
     verify_retained_source(&report.fixture)?;
+    if options.optimized {
+        let path = if target.contains("apple-darwin") {
+            report
+                .fixture
+                .executable
+                .with_extension("dSYM")
+                .join("Contents/Resources/DWARF/debugger_fixture")
+        } else {
+            report.fixture.executable.clone()
+        };
+        let info = FileIdentity {
+            blake3: hash_file(&path)?,
+            path,
+        };
+        report.fixture.debug_info = Some(info);
+    }
     let root = report
         .fixture
         .source
@@ -498,13 +587,17 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         .driver
         .as_ref()
         .context("The LLDB driver identity is absent")?;
-    let configuration = serde_json::json!({
+    let mut configuration = serde_json::json!({
         "source": report.fixture.source,
         "executable": report.fixture.executable,
         "lines": report.fixture.breakpoint_lines,
         "working_directory": root,
         "result": result,
     });
+    if options.optimized {
+        configuration["optimized"] = serde_json::json!(true);
+        configuration["source_lines"] = serde_json::json!(SOURCE.lines().count());
+    }
     session.write("debugger-configuration.json", &configuration)?;
     let encoded = hex_bytes(&serde_json::to_vec(&configuration)?);
     let driver_path = driver_identity
@@ -574,9 +667,13 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
                     .executable_sha256
                     .as_deref()
                     .context("The fixture executable digest is absent")?,
+                report.fixture.debug_info.as_ref(),
             );
             if report.checks.iter().all(|check| check.passed) {
                 Outcome::Pass
+            } else if options.optimized && !report.checks.iter().any(optimized::wrong_value_or_type)
+            {
+                Outcome::Unverified
             } else {
                 Outcome::Fail
             }
@@ -589,10 +686,19 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             .clone()
             .or_else(|| decoded.cleanup_error.clone()),
     );
+    if options.optimized
+        && report.detail.is_none()
+        && let Some(check) = report.checks.iter().find(|check| !check.passed)
+    {
+        report.detail = Some(format!("{}: {}.", check.name, check.observed));
+    }
     report.decoded = Some(decoded);
     if outcome == Outcome::Pass {
         verify_retained_source(&report.fixture)?;
         verify_retained_executable(&report.fixture)?;
+        if let Some(info) = &report.fixture.debug_info {
+            verify_retained_file(info, "debug information")?;
+        }
         verify_retained_debugger(debugger_identity)?;
         verify_retained_file(driver_identity, "LLDB driver")?;
         verify_retained_file(commands_identity, "LLDB commands")?;
@@ -774,6 +880,16 @@ fn target_matches(expected: &str, observed: &str) -> bool {
     expected == observed
 }
 
+fn expected_locals(index: usize) -> [(&'static str, i64); 5] {
+    [
+        ("scalar", -37 + index as i64 * 5),
+        ("pair.left", 19 + index as i64 * 3),
+        ("pair.right", 4660),
+        ("seed", 11),
+        ("outer_seed", 11),
+    ]
+}
+
 fn validate(
     decoded: &DecodedResult,
     source: &Path,
@@ -781,6 +897,7 @@ fn validate(
     expected_target: &str,
     expected_executable: &Path,
     expected_executable_sha256: &str,
+    debug_info: Option<&FileIdentity>,
 ) -> Vec<Check> {
     let source_lines = SOURCE.lines().count() as u32;
     let mut checks = Vec::new();
@@ -790,6 +907,8 @@ fn validate(
             passed,
             expected,
             observed,
+            status: None,
+            frame: None,
         });
     };
     check(
@@ -855,6 +974,17 @@ fn validate(
         "2".into(),
         decoded.observations.len().to_string(),
     );
+    if let Some(info) = debug_info {
+        optimized::check_stops(
+            &mut checks,
+            decoded,
+            source,
+            lines,
+            expected_executable,
+            info,
+        );
+        return checks;
+    }
     for (index, &line) in lines.iter().enumerate() {
         let breakpoint = decoded.breakpoints.get(index);
         let resolved = breakpoint.is_some_and(|point| {
@@ -912,13 +1042,7 @@ fn validate(
                 format!("{frame:?}"),
             );
         }
-        for (name, expected) in [
-            ("scalar", -37 + index as i64 * 5),
-            ("pair.left", 19 + index as i64 * 3),
-            ("pair.right", 4660),
-            ("seed", 11),
-            ("outer_seed", 11),
-        ] {
+        for (name, expected) in expected_locals(index) {
             let local = observation.and_then(|state| state.locals.get(name));
             let valid = local.is_some_and(|local| {
                 local.value == Some(expected)
@@ -945,11 +1069,12 @@ mod tests {
     const EXECUTABLE_SHA256: &str =
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
-    fn observations() -> DecodedResult {
+    pub(super) fn observations() -> DecodedResult {
         let source = PathBuf::from("/fixture/debugger_fixture.rs");
         let lines = [11, 14];
         DecodedResult {
             schema: SCHEMA,
+            module: None,
             target: "aarch64-apple-darwin".into(),
             executable: Some(ExecutableIdentity {
                 path: PathBuf::from("/fixture/debugger_fixture"),
@@ -961,9 +1086,11 @@ mod tests {
                 .map(|(index, &line)| Breakpoint {
                     index,
                     id: index as u32 + 1,
+                    requested: None,
                     locations: vec![SourceLocation {
                         file: source.clone(),
                         line,
+                        resolution: None,
                     }],
                 })
                 .collect(),
@@ -977,6 +1104,7 @@ mod tests {
                     breakpoint_id: index as u32 + 1,
                     hit_breakpoint_ids: vec![index as u32 + 1],
                     hits: 1,
+                    stop: None,
                     frames: ["debug_inner", "debug_outer", "main"]
                         .iter()
                         .enumerate()
@@ -985,6 +1113,7 @@ mod tests {
                             function: format!("debugger_fixture::{name}"),
                             file: source.clone(),
                             line,
+                            context: None,
                         })
                         .collect(),
                     locals: [
@@ -1004,6 +1133,7 @@ mod tests {
                                 byte_size: 8,
                                 signed_integer: true,
                                 error: None,
+                                frame: None,
                             },
                         )
                     })
@@ -1026,6 +1156,7 @@ mod tests {
             "aarch64-apple-darwin",
             Path::new("/fixture/debugger_fixture"),
             EXECUTABLE_SHA256,
+            None,
         )
         .iter()
         .all(|check| check.passed)
@@ -1289,6 +1420,7 @@ mod tests {
                 breakpoint.locations = vec![SourceLocation {
                     file: source.clone(),
                     line,
+                    resolution: None,
                 }];
                 for frame in &mut decoded.observations[index].frames {
                     frame.file = source.clone();
