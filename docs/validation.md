@@ -5128,3 +5128,22 @@ python3 validation/shape_guarded_tensor_rewrites/run.py --out "$TENSOR_RUN/check
 Read `report.json` for the source and extracted plans, index checks, costs, and outcomes.
 The driver compares every logical result and physical output word, including padding.
 A plan receives a cost result only after its output matches the independent reference.
+
+## Generate and compare floating-point cases
+
+The [floating-point lane](../validation/floating_point_cases/run.py) generates a separate case format with exact binary32 or binary64 words. It does not change integer cases.
+Build the oracle from the hash-checked SoftFloat 3e archive. Select `--native` to build the strict C candidate too.
+
+```sh
+FP_RUN="$(mktemp -d)"
+python3 -m validation.floating_point_cases.run build \
+  --archive path/to/SoftFloat-3e.zip --native --out "$FP_RUN/build"
+python3 -m validation.floating_point_cases.run generate \
+  --width 32 --policy add --seed 7 --size 18 --out "$FP_RUN/case.json"
+python3 -m validation.floating_point_cases.run run --case "$FP_RUN/case.json" \
+  --build "$FP_RUN/build" --backend wasmi --tools .tools/wasm-fuzz/bin --out "$FP_RUN/run"
+```
+
+Wasm needs the pinned `wasm-tools` and selected engine. Use the installed tools from [the setup recipe](../nix/setup-wasm-fuzz.py).
+The report keeps the raw words and the exact or allowed-NaN comparison policy. Scalar Wasm does not supply a fused operation.
+Use `replay --bundle` to check retained bytes and `reduce --bundle` to preserve a reproducible mismatch. Each command needs a new `--out` path.
