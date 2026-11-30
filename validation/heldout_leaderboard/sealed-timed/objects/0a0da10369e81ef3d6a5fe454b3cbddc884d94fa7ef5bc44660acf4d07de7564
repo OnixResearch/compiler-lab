@@ -1,0 +1,34 @@
+{
+  "admitted": true,
+  "entry": "_candidate",
+  "entry_at_start": true,
+  "extra_data": false,
+  "policy": "One complete text section. No relocations or separate runtime data. Entry at byte zero.",
+  "relocation_count": 0,
+  "schema": 1,
+  "sections": [
+    {
+      "address": 0,
+      "kind": "Text",
+      "name": "__text",
+      "relocations": [],
+      "size": 12
+    }
+  ],
+  "symbols": [
+    {
+      "address": 0,
+      "name": "ltmp0",
+      "section": "Section(SectionIndex(1))",
+      "size": 0,
+      "undefined": false
+    },
+    {
+      "address": 0,
+      "name": "_candidate",
+      "section": "Section(SectionIndex(1))",
+      "size": 0,
+      "undefined": false
+    }
+  ]
+}

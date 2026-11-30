@@ -1,0 +1,14 @@
+{
+  "kind": "heldout-leaderboard-owner-timing",
+  "lock_sha256": "cf3034238a03c27818dedb5de71406eb1c84e6144a0b2eaa9fd7818ebbb6c507",
+  "receipts_sha256": "ea61ccc4a8afc80ffc3d9e4f6a1c10feeaf4c603642498a103b7adad6658f5c9",
+  "samples": {
+    "qwen-q3-adapted-disabled": {
+      "final": "7d674a82705f96eabda8201e124082bfc8ce5f1b8dc037d01cc1c4af49f5bdb9",
+      "first": "195aa1de742418dc2ca7219da0cb370f4c3ac3e4fcf9b182e244d2bea01c56b3"
+    }
+  },
+  "schema": 1,
+  "seal_sha256": "4449ed08c634a0d657ad97d27620776bf7b44f61ebb348801a63af91fd91fd8e",
+  "supervisor_sha256": "d5cbd798ed15dc16a5a3177035cbb4d940cfd171ee20346ff331230b603b738f"
+}

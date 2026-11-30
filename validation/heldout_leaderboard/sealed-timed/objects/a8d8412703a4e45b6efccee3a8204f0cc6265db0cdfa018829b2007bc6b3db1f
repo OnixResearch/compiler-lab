@@ -1,0 +1,26 @@
+{
+  "common": {
+    "out": "/tmp/ir-proof-env/tmp/heldout-seal-osjyszdd/qwen-q3-adapted-disabled",
+    "toolchain": "1.99.0",
+    "timeout_ms": 60000,
+    "max_storage_mib": 2048,
+    "min_free_mib": 1024,
+    "check_lifecycle": false
+  },
+  "case": "/tmp/ir-proof-env/tmp/heldout-seal-osjyszdd/case.json",
+  "assembly": "/tmp/ir-proof-env/tmp/heldout-seal-osjyszdd/qwen-q3-adapted-disabled.s",
+  "replay": null,
+  "comparison": null,
+  "feedback": false,
+  "isolation": "darwin",
+  "image": "probe:x",
+  "assembler": "/nix/store/2yfrcmkvspsrjhj283gdawqp37aghxva-clang-wrapper-21.1.8/bin/clang",
+  "objdump": "/nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/llvm-objdump",
+  "proofs_root": null,
+  "max_steps": 4096,
+  "supplement": null,
+  "metadata": "/tmp/ir-proof-env/tmp/heldout-seal-osjyszdd/qwen-q3-adapted-disabled.json",
+  "generation_ms": 0,
+  "benchmark_warmups": 0,
+  "benchmark_samples": 0
+}

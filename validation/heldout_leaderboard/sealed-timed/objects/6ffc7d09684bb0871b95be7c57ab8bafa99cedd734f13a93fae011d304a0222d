@@ -1,0 +1,13 @@
+	.build_version macos, 14, 0	sdk_version 14, 4
+	.section	__TEXT,__text,regular,pure_instructions
+	.globl	_candidate                      ; -- Begin function candidate
+	.p2align	2
+_candidate:                             ; @candidate
+; %bb.0:
+	stp	x29, x30, [sp, #-16]!           ; 16-byte Folded Spill
+	mov	x29, sp
+	eor	x0, x0, x1, ror #47
+	ldp	x29, x30, [sp], #16             ; 16-byte Folded Reload
+	ret
+                                        ; -- End function
+.subsections_via_symbols

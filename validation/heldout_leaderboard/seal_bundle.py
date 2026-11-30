@@ -17,6 +17,7 @@ from baseline import assemble, source
 from native import physical_host
 from protocol import (PARTITION_FIELDS, Objects, compact, json_value, read, sha,
                       structural, selection, validate_lock)
+from timing import validate_policy
 
 CASE_LABEL = "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
 EVAL_STRUCTURAL = "319f6397e8fc14d01d4de9496b017fac88efaee5a1b3446bc1a3355fa248cf34"
@@ -150,7 +151,7 @@ def teacher_config(record):
 def build(args):
     repo = Path(args.repo).resolve()
     board = repo / "validation/heldout_leaderboard"
-    bundle = board / "sealed"
+    bundle = board / args.bundle
     research = Path(args.research).resolve()
     release = Path(args.compiler_lab).resolve()
     clang = Path(args.clang).resolve()
@@ -270,6 +271,14 @@ def build(args):
     tools = {"compiler_lab": file_sha(release), "assembler": file_sha(clang),
              "objdump": file_sha(objdump), "clang": file_sha(clang),
              "isolation": file_sha(isolation)}
+    timing = None
+    if args.timing_policy is not None:
+        timing = json_value(Path(args.timing_policy).read_bytes())
+        validate_policy(timing)
+        if timing["host_sha256"] != host_lock["physical_host_sha256"]:
+            fail("the timing policy host differs from the lock host")
+        if timing["bootstrap_resamples"] > 10000:
+            fail("the timing policy resample count exceeds the limit")
     lock = {"schema": 1, "kind": "heldout-leaderboard-lock",
             "split": {"rule": "Structural groups from the frozen dataset. The eval split stays out of training.",
                       "training": training, "teacher_configurations": [put_json(objects, c) for c in configs]},
@@ -281,7 +290,7 @@ def build(args):
             "entrants": entrants, "host": host_lock, "tools": tools, "budgets": budgets,
             "baseline": {"name": "clang-O2", "flags": [], "wrapper_policy": "native-candidate-v1"},
             "proof": {"policy": "none", "checker_sha256": None, "controls": []},
-            "timing": None}
+            "timing": timing}
     lock_bytes = compact(lock)
     lock_sha = sha(lock_bytes)
 
@@ -484,6 +493,8 @@ def build(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundle", default="sealed")
+    parser.add_argument("--timing-policy", type=Path)
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]))
     parser.add_argument("--research",
                         default=str(Path(__file__).resolve().parents[2].parent /

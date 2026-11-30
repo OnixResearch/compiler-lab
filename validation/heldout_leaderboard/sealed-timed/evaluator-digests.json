@@ -1,0 +1,8 @@
+{
+  "custody": "Local evaluator build record. This file is not an independent owner attestation.",
+  "kind": "heldout-leaderboard-local-digests",
+  "lock_sha256": "cf3034238a03c27818dedb5de71406eb1c84e6144a0b2eaa9fd7818ebbb6c507",
+  "receipts_sha256": "ea61ccc4a8afc80ffc3d9e4f6a1c10feeaf4c603642498a103b7adad6658f5c9",
+  "schema": 1,
+  "seal_sha256": "4449ed08c634a0d657ad97d27620776bf7b44f61ebb348801a63af91fd91fd8e"
+}
