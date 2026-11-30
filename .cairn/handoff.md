@@ -10,8 +10,8 @@ No source change is uncommitted.
 
 ## Summary
 
-- Fifteen Cairns have an open task.
-- The open task count is 24.
+- Fourteen Cairns have an open task.
+- The open task count is 23.
 - All other Cairns have a closed task list and a merged implementation.
 - The open tasks need an external host, a private input, or a paired release measurement.
 
@@ -36,7 +36,6 @@ The task file is the retained record for each Cairn.
 | [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations match. Local and Nix LLDB cannot launch a process. | A working debugger host. |
 | [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
 | [evaluate-inferred-rewrites-on-held-out-cases](changes/evaluate-inferred-rewrites-on-held-out-cases/tasks.md) | 1 | Five controls pass and Alive2 checks two wins. | Pinned Ruler adapter and grammar. |
-| [qualify-octet-compiler-facts-across-rustc-revisions](changes/qualify-octet-compiler-facts-across-rustc-revisions/tasks.md) | 1 | Eleven controls pass. | Octet collector, rustc-dev, and both revisions. |
 | [replay-inference-lab-learned-compiler-baselines](changes/replay-inference-lab-learned-compiler-baselines/tasks.md) | 1 | Eleven synthetic controls pass. | Private checkout and exact model artifacts. |
 
 ## Merged work
@@ -45,7 +44,7 @@ The session closed the unsafe audit and the leaked package selector.
 It merged the dependency policy and the downstream Action.
 It merged the campaign journal, the packet exporter, and the mask integration.
 It merged the public witness reply, the core profile, and explicit SIMD.
-It merged the pinned Lattice traces and the scalar library measurement.
+It merged the pinned Lattice traces, the scalar library measurement, and the qualified Octet facts.
 It also merged the finished research and validation records.
 
 The full list is:
@@ -85,6 +84,7 @@ d412164e Close the public witness reply checks
 | Lattice branch capture | 10 events match on each branch |
 | Scalar library controls | 7 passed |
 | Scalar holdout | 147 bytes for each producer, baseline 241 |
+| Octet facts | 11 controls and eight facts on both rustc pins |
 | Linux target controls | 8 passed, 1 ignored |
 | Bisect controls | 8 passed |
 | Dependency controls | 12 passed |

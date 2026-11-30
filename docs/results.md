@@ -476,8 +476,8 @@ See [compiler validation](validation.md), [formal verification](formal-verificat
 The local `main` branch holds the current delivery.
 Code HEAD is `b734a1d4 Run both pinned Lattice branches and retain the traces`.
 The branch is 76 commits ahead of `origin/main`.
-Fifteen Cairns have an open task.
-The open task count is 24.
+Fourteen Cairns have an open task.
+The open task count is 23.
 
 All other Cairns have a closed task list and a merged implementation.
 The open tasks need an external host, a private input, or a paired release measurement.
@@ -492,6 +492,7 @@ The local controls pass:
 - 7 inventory tests.
 - 11 Lattice controls and 4 normalizer tests.
 - 7 scalar library controls.
+- 11 Octet fact controls and eight facts on both rustc pins.
 
 The default and core binaries both build.
 The core binary passes six lanes and cross-profile replay.
