@@ -1,4 +1,5 @@
 //! Teacher corpus records and canonical scalar and bounded-buffer identities.
+mod overlap;
 pub mod partition;
 use crate::case::Case;
 use crate::engine::NativeProgram;
@@ -584,11 +585,12 @@ pub fn run(options: Options) -> Result<bool> {
             Ok(value) => entries.push(value),
             Err(error) => {
                 failed = true;
-                entries.push(json!({"semantic_identity": id, "outcome": "teacher_failure", "detail": format!("{error:#}")}));
+                entries.push(json!({"semantic_identity": id, "structural_identity": group_hash, "split": split,
+                    "outcome": "teacher_failure", "detail": format!("{error:#}")}));
             }
         }
     }
-    session.finish(&json!({"schema": SCHEMA, "kind": "teacher_corpus",
+    let mut report = json!({"schema": SCHEMA, "kind": "teacher_corpus",
         "outcome": corpus_outcome(failed).label(),
         "detail": corpus_detail(options.case.len(), &entries, failed),
         "deduplication": "The key holds canonical instructions and the final rule, without the seed or the checker inputs.",
@@ -597,8 +599,10 @@ pub fn run(options: Options) -> Result<bool> {
         "groups": groups,
         "split_rule": {"group": "instruction kinds and operation combinations, without constants or order",
             "eval_modulus": options.eval_modulus, "eval_residue": 0},
-        "compiler_lab_executable_sha256": teacher_executable,
-        "records": entries}), !failed)
+        "compiler_lab_executable_sha256": teacher_executable});
+    report["byte_overlap"] = overlap::report(&session.root, &entries)?;
+    report["records"] = Value::Array(entries);
+    session.finish(&report, !failed)
 }
 
 /// The corpus outcome in the vocabulary that every report shares.
