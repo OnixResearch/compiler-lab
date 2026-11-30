@@ -29,6 +29,27 @@ rec {
     rocq = pkgs.coq;
     rocq-stdlib = pkgs.coqPackages.stdlib;
     fstar = pkgs.fstar;
+    extraction-env =
+      pkgs.runCommand "lane-extraction-env"
+        {
+          nativeBuildInputs = [
+            named.ocaml
+            named.ocamlfind
+            named.zarith
+            named.fstar
+            named.rocq
+            named.rocq-stdlib
+          ];
+        }
+        ''
+          mkdir -p "$out"
+          {
+            printf 'export OCAMLPATH=%q\n' "''${OCAMLPATH:?}"
+            printf 'export CAML_LD_LIBRARY_PATH=%q\n' "$CAML_LD_LIBRARY_PATH"
+            # The Nix hook supplies COQPATH. Rocq 9 reads ROCQPATH.
+            printf 'export ROCQPATH=%q\n' "''${COQPATH:?}"
+          } > "$out/env.sh"
+        '';
     haskell = pkgs.ghc;
     nodejs = pkgs.nodejs;
     gcc = pkgs.gcc;

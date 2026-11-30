@@ -1009,57 +1009,6 @@ fn bend_preserves_two_limb_integer_branch_and_loop_boundaries() {
     }
 }
 
-/// Select the OCaml closure that each extracted library needs.
-fn apply_ocaml_lane_environment(command: &mut std::process::Command, lane: &str) {
-    let tools = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".tools/lane-tools");
-    let inherited = std::env::var("PATH").unwrap_or_default();
-    let (path, ocamlpath) = match lane {
-        "rocq" => (
-            format!(
-                "{}:{}:{}",
-                tools.join("rocq-ocamlfind/bin").display(),
-                tools.join("rocq-ocaml/bin").display(),
-                inherited
-            ),
-            tools
-                .join("zarith4/lib/ocaml/4.14.3/site-lib")
-                .display()
-                .to_string(),
-        ),
-        "fstar" => {
-            let mut libraries: Vec<String> = fs::read_dir(&tools)
-                .map(|entries| {
-                    entries
-                        .filter_map(|entry| entry.ok())
-                        .map(|entry| entry.path().join("lib/ocaml/5.4.1/site-lib"))
-                        .filter(|path| path.is_dir())
-                        .map(|path| path.display().to_string())
-                        .collect()
-                })
-                .unwrap_or_default();
-            libraries.sort();
-            libraries.push(
-                tools
-                    .join("fstar/lib/ocaml/5.4.1/site-lib")
-                    .display()
-                    .to_string(),
-            );
-            (
-                format!(
-                    "{}:{}:{}:{}",
-                    tools.join("ocaml/bin").display(),
-                    tools.join("ocamlfind/bin").display(),
-                    tools.join("fstar/bin").display(),
-                    inherited
-                ),
-                libraries.join(":"),
-            )
-        }
-        other => panic!("The {other} lane holds no OCaml extraction closure"),
-    };
-    command.env("PATH", path).env("OCAMLPATH", ocamlpath);
-}
-
 fn check_ocaml_extraction(lane: &str) {
     let directory = tempfile::tempdir().unwrap();
     let bundle = directory.path().join("bundle");
@@ -1078,7 +1027,6 @@ fn check_ocaml_extraction(lane: &str) {
         let output = directory.path().join(format!("case-{index}"));
         let mut replay = std::process::Command::new(env!("CARGO_BIN_EXE_compiler-lab"));
         replay.arg("replay").arg(&bundle).arg("--out").arg(&output);
-        apply_ocaml_lane_environment(&mut replay, lane);
         let execution = run_command(&mut replay, Duration::from_secs(300)).unwrap();
         assert_eq!(
             execution.status,
