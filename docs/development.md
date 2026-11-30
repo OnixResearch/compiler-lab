@@ -327,3 +327,15 @@ See [Relax](validation.md#relax).
 Some repair-corpus inputs remain untracked because redistribution terms are unclear.
 A fresh checkout does not supply those private inputs.
 See [fixed corpus prerequisites](proof-workflows.md#fixed-corpus).
+
+## Check CI trust policy
+
+Use Python 3 with PyYAML to check the workflow pins, bootstrap provenance, and job permissions.
+
+```sh
+python3 -B .github/ci/check_policy.py
+python3 -B .github/ci/test_boundary.py
+```
+
+The tests use synthetic installer and publication inputs. They do not install Nix, publish a release, or open an issue.
+Publication jobs need a protected `main` ref and explicit repository approval. The release publisher also needs a private destination and an approved tag.

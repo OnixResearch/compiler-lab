@@ -5,8 +5,7 @@ on:
   schedule:
     - cron: "41 5 * * 0"
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: benchmarks-${{ github.ref }}
@@ -14,6 +13,8 @@ concurrency:
 
 jobs:
   benchmark:
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -21,8 +22,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the pinned release executable
         run: nix develop --command cargo build --release --locked
       - name: Check the native comparison
@@ -39,7 +42,7 @@ jobs:
             --out runs/benchmarks
       - name: Retain raw samples and reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: benchmarks-${{ matrix.os }}-${{ github.run_attempt }}
           path: |

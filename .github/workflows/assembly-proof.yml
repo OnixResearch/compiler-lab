@@ -14,8 +14,7 @@ on:
       - ".github/workflows/assembly-proof.yml"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: assembly-proof-${{ github.ref }}
@@ -23,6 +22,8 @@ concurrency:
 
 jobs:
   semantic:
+    permissions:
+      contents: read
     name: Universal artifact proof (${{ matrix.id }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
@@ -49,8 +50,10 @@ jobs:
     env:
       ASSEMBLY_CASE: ${{ matrix.case }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the native compiler lane
         run: nix develop --command cargo build --locked
       - name: Prepare the pinned ISA model and kernel
@@ -77,7 +80,7 @@ jobs:
           done
       - name: Retain semantic kernel evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: assembly-${{ matrix.id }}-${{ github.run_attempt }}
           path: runs/assembly-*
@@ -85,6 +88,8 @@ jobs:
           retention-days: 14
 
   optimized-loop:
+    permissions:
+      contents: read
     name: Universal loop proof (${{ matrix.id }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
@@ -104,8 +109,10 @@ jobs:
       ASSEMBLY_CASE: ${{ matrix.case }}
       ASSEMBLY_MAX_STEPS: ${{ matrix.max_steps }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the native compiler lane
         run: nix develop --command cargo build --locked
       - name: Prepare the pinned ISA model and kernel
@@ -131,7 +138,7 @@ jobs:
             --out runs/assembly-loop-recheck
       - name: Retain loop kernel evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: assembly-loop-${{ matrix.id }}-${{ github.run_attempt }}
           path: runs/assembly-*
@@ -140,6 +147,8 @@ jobs:
 
 
   x86-semantic:
+    permissions:
+      contents: read
     name: Universal x86 artifact proof (${{ matrix.fixture }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -152,8 +161,10 @@ jobs:
     env:
       ASSEMBLY_CASE: ${{ matrix.fixture }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the native compiler lane
         run: nix develop --command cargo build --locked
       - name: Prepare the pinned ISA model and kernel
@@ -180,7 +191,7 @@ jobs:
           done
       - name: Retain x86 semantic kernel evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: assembly-x86-${{ matrix.fixture }}-${{ github.run_attempt }}
           path: runs/assembly-*
@@ -188,6 +199,8 @@ jobs:
           retention-days: 14
 
   x86-loop:
+    permissions:
+      contents: read
     name: x86 loop proof and DIV classification (${{ matrix.optimization }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -200,8 +213,10 @@ jobs:
     env:
       ASSEMBLY_OPTIMIZATION: ${{ matrix.optimization }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the native compiler lane
         run: nix develop --command cargo build --locked
       - name: Prepare the pinned ISA model and kernel
@@ -257,7 +272,7 @@ jobs:
             --out runs/assembly-x86-loop-recheck
       - name: Retain x86 loop kernel evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: assembly-x86-loop-${{ matrix.optimization }}-${{ github.run_attempt }}
           path: runs/assembly-*
@@ -265,13 +280,17 @@ jobs:
           retention-days: 14
 
   native-candidate:
+    permissions:
+      contents: read
     name: External native proof and memory regression
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the native compiler lane
         run: nix develop --command cargo build --locked
       - name: Prepare the pinned ISA model and kernel
@@ -287,7 +306,7 @@ jobs:
             --out runs/assembly-native-candidate
       - name: Retain external native proof evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: assembly-native-candidate-${{ github.run_attempt }}
           path: runs/assembly-*
@@ -295,13 +314,17 @@ jobs:
           retention-days: 14
 
   bounded:
+    permissions:
+      contents: read
     name: Bounded scalar artifact proof
     if: github.event_name == 'pull_request'
     runs-on: macos-15
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the native compiler lane
         run: nix develop --command cargo build --locked
       - name: Prepare the pinned ISA model and kernel
@@ -328,7 +351,7 @@ jobs:
           done
       - name: Retain bounded proof evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: assembly-bounded-${{ github.run_attempt }}
           path: runs/assembly-*

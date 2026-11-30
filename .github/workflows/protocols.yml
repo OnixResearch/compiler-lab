@@ -17,8 +17,7 @@ on:
     - cron: "17 4 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: protocols-${{ github.workflow }}-${{ github.ref }}
@@ -26,6 +25,8 @@ concurrency:
 
 jobs:
   package:
+    permissions:
+      contents: read
     # The sandbox build proves the fileset and the library tests, which a dev shell does not.
     strategy:
       fail-fast: false
@@ -34,12 +35,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the package with its library tests
         run: nix build .#packages.default --no-link --print-out-paths
 
   protocols:
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -47,8 +52,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Check default protocols and compiler traces
         run: nix develop --command bash nix/protocols.sh
       - name: Hold the generator detection floors
@@ -103,7 +110,7 @@ jobs:
             --out runs/protocols-memory
       - name: Retain protocol evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: protocols-${{ matrix.os }}-${{ github.run_attempt }}
           path: runs/protocols*
@@ -111,12 +118,16 @@ jobs:
           retention-days: 14
 
   corpus:
+    permissions:
+      contents: read
     name: Pinned corpus and consumer checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the lab binary
         run: nix develop --command cargo build --locked
       - name: Run the pinned corpus
@@ -135,7 +146,7 @@ jobs:
         run: nix develop --command python3 -m unittest tests.test_consumer
       - name: Retain the corpus report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: corpus-${{ github.run_attempt }}
           path: runs/corpus-ci*

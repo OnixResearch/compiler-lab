@@ -3,8 +3,7 @@ name: Isolated statement audit
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: statement-audit-${{ github.ref }}
@@ -12,11 +11,15 @@ concurrency:
 
 jobs:
   pilot:
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the lab and check the audit protocol
         run: |
           nix develop .#statement-audit --command cargo build --locked
@@ -36,7 +39,7 @@ jobs:
             --out runs/statement-audit-pilot
       - name: Retain sources and native evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: statement-audit-${{ github.run_attempt }}
           path: |

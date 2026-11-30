@@ -1,0 +1,53 @@
+{
+  "reviewer": "CiBoundary (automated local provenance review, not maintainer approval)",
+  "actions": {
+    "actions/checkout": {
+      "label": "v4.4.0",
+      "commit": "11d5960a326750d5838078e36cf38b85af677262",
+      "release": "https://github.com/actions/checkout/releases/tag/v4.4.0",
+      "compare": "https://github.com/actions/checkout/compare/v4.3.1...v4.4.0",
+      "review": "Public Git v4 and v4.4.0 refs resolve to the same commit. The diff adds the unsafe PR checkout guard and its tests. This repository does not override the guard."
+    },
+    "actions/download-artifact": {
+      "label": "v4.3.0",
+      "commit": "d3f86a106a0bac45b974a628896c90dbdf5c8093",
+      "release": "https://github.com/actions/download-artifact/releases/tag/v4.3.0",
+      "compare": "https://github.com/actions/download-artifact/commit/d3f86a106a0bac45b974a628896c90dbdf5c8093",
+      "review": "The upstream release tag identifies the signed commit. The delivery job uses same-run artifact downloads without a custom token or run ID."
+    },
+    "actions/upload-artifact": {
+      "label": "v4.6.2",
+      "commit": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "release": "https://github.com/actions/upload-artifact/releases/tag/v4.6.2",
+      "compare": "https://github.com/actions/upload-artifact/compare/v4.6.1...v4.6.2",
+      "review": "Public Git v4 and v4.6.2 refs resolve to the same commit. The diff updates the bundled artifact toolkit to 2.3.2."
+    }
+  },
+  "nix": {
+    "cache_key": "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=",
+    "cache_key_source": "https://nix.dev/manual/nix/2.34/command-ref/conf-file.html#conf-trusted-public-keys",
+    "verification": "Verify each cache store path with nix store verify --store https://cache.nixos.org --sigs-needed 1 and set trusted-public-keys to the listed key only. Restore the cache NAR to a temporary directory without executing it. Check its NAR hash against the signed NarHash, then compare the install file to the release download byte for byte. Do not use install.sha256 from the download host as provenance.",
+    "profiles": {
+      "build-system": {
+        "version": "2.34.7",
+        "release": "https://github.com/NixOS/nix/releases/tag/2.34.7",
+        "source_commit": "2c6d06e9387cf58167cb5a7ab91cee7333d8d17c",
+        "hydra_evaluation": "https://hydra.nixos.org/eval/1825043",
+        "hydra_build": "https://hydra.nixos.org/build/327881459",
+        "narinfo": "https://cache.nixos.org/ai16azcw23fxwwpj2c8fkiswx8rsyaaj.narinfo",
+        "nar_hash_base32": "1gx99flnmzkm5cqkvsw75pmx4z6ss8bs7x961hickx36nrjpkam6",
+        "installer_sha256": "e9d447ce3d2ff62d7ff9cb6ef401de6fa8acb148839dd00f7271945d7b638b14"
+      },
+      "standard": {
+        "version": "2.35.6",
+        "release": "https://github.com/NixOS/nix/releases/tag/2.35.6",
+        "source_commit": "4c9c2490ff10c6fc30f9675273af989569cf37da",
+        "hydra_evaluation": "https://hydra.nixos.org/eval/1831239",
+        "hydra_build": "https://hydra.nixos.org/build/352912755",
+        "narinfo": "https://cache.nixos.org/h7kqzw0cvpls0wxycbm9ncg9bvll9hy1.narinfo",
+        "nar_hash_base32": "1598ksif72qz2llv260a14zf4mms3s02slibphf24xnxjb6r7sr0",
+        "installer_sha256": "6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e"
+      }
+    }
+  }
+}

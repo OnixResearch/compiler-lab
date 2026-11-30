@@ -17,8 +17,7 @@ on:
         default: ""
         type: string
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: campaign-${{ github.ref }}
@@ -34,11 +33,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
-      issues: write
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the release executable
         run: nix develop --command cargo build --release --locked
       - name: Hold the detection floors
@@ -66,38 +66,28 @@ jobs:
           cat runs/campaign/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Retain reports, failure bundles, and throughput
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: campaign-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: runs/campaign
           if-no-files-found: warn
           retention-days: 90
-      - name: Send failures to triage
+      - name: Fail the job if the campaign found failures
         if: always() && steps.campaign.outputs.status != '' && steps.campaign.outputs.status != '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          title="Campaign failures on ${{ matrix.os }}"
-          body="$(printf '%s\n\nRun: %s\nThe failure bundles are in the run artifacts.\n' "$(cat runs/campaign/summary.md)" "$RUN_URL")"
-          gh label create triage --description "Campaign failure for review" --color D93F0B 2>/dev/null || true
-          existing="$(gh issue list --state open --label triage --search "$title in:title" --json number --jq '.[0].number // empty')"
-          if [[ -n "$existing" ]]; then
-            gh issue comment "$existing" --body "$body"
-          else
-            gh issue create --title "$title" --label triage --body "$body"
-          fi
-          exit 1
+        run: exit 1
 
   planted-bugs:
     # The weekly control proves that a campaign still catches known planted miscompiles.
+    permissions:
+      contents: read
     if: github.event.schedule == '47 4 * * 6' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the release executable
         run: nix develop --command cargo build --release --locked
       - name: Run the planted Cranelift bugs
@@ -106,7 +96,7 @@ jobs:
             --work "$RUNNER_TEMP/planted" --out runs/planted-bugs
       - name: Retain the planted-bug report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: planted-bugs-${{ github.run_id }}-${{ github.run_attempt }}
           path: runs/planted-bugs
@@ -123,11 +113,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
-      issues: write
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the release executable
         run: nix develop --command cargo build --release --locked
       - name: Sweep the remaining lanes
@@ -149,37 +140,27 @@ jobs:
           cat runs/lane-sweep/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the sweep report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: lane-sweep-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: runs/lane-sweep
           if-no-files-found: warn
           retention-days: 90
-      - name: Send sweep failures to triage
+      - name: Fail the job if the sweep found failures
         if: always() && steps.sweep.outputs.status != '' && steps.sweep.outputs.status != '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          title="Lane sweep failures on ${{ matrix.os }}"
-          body="$(printf '%s\n\nRun: %s\nThe failure bundles are in the run artifacts.\n' "$(cat runs/lane-sweep/summary.md)" "$RUN_URL")"
-          gh label create triage --description "Campaign failure for review" --color D93F0B 2>/dev/null || true
-          existing="$(gh issue list --state open --label triage --search "$title in:title" --json number --jq '.[0].number // empty')"
-          if [[ -n "$existing" ]]; then
-            gh issue comment "$existing" --body "$body"
-          else
-            gh issue create --title "$title" --label triage --body "$body"
-          fi
-          exit 1
+        run: exit 1
 
   historical-clang:
+    permissions:
+      contents: read
     if: github.event.schedule == '47 4 * * 6' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Compare affected and fixed Clang releases
         run: |
           set -euo pipefail
@@ -190,9 +171,62 @@ jobs:
             --fixed "$fixed/bin/clang" --out runs/historical-clang
       - name: Retain historical compiler evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: historical-clang-${{ github.run_id }}-${{ github.run_attempt }}
           path: runs/historical-clang
           if-no-files-found: warn
           retention-days: 90
+
+  report-failures:
+    needs: [campaign, lane-sweep]
+    if: >-
+      always() && !cancelled() && github.repository == 'brittonr/compiler-lab' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      vars.COMPILER_LAB_ENABLE_CAMPAIGN_ISSUES == 'true' &&
+      (needs.campaign.result == 'failure' || needs.lane-sweep.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Report the failed jobs without report contents
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAMPAIGN_RESULT: ${{ needs.campaign.result }}
+          SWEEP_RESULT: ${{ needs.lane-sweep.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REPOSITORY" != brittonr/compiler-lab || "$GITHUB_REF" != refs/heads/main ||
+                "$GITHUB_REF_PROTECTED" != true || ! "$GITHUB_RUN_ID" =~ ^[1-9][0-9]{0,19}$ ||
+                ! "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]{0,9}$ ]]; then
+            exit 1
+          fi
+          case "$GITHUB_EVENT_NAME" in schedule|workflow_dispatch) ;; *) exit 1 ;; esac
+          for result in "$CAMPAIGN_RESULT" "$SWEEP_RESULT"; do
+            case "$result" in success|failure|skipped|cancelled) ;; *) exit 1 ;; esac
+          done
+          report() {
+            local title=$1 job=$2 number body
+            body=$(printf 'The %s job failed. See the run for job details and artifacts.\n\nRun: https://github.com/brittonr/compiler-lab/actions/runs/%s/attempts/%s\n' \
+              "$job" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT")
+            number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label triage \
+              --search "\"$title\" in:title" --json title,number \
+              --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+            if [[ -z "$number" ]]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label triage --body "$body"
+            elif [[ "$number" =~ ^[1-9][0-9]*$ ]]; then
+              gh issue comment --repo "$GITHUB_REPOSITORY" "$number" --body "$body"
+            else
+              return 1
+            fi
+          }
+          # The repository must have the triage label before issue publication is enabled.
+          if [[ "$CAMPAIGN_RESULT" == failure ]]; then
+            report 'Campaign failures' campaign
+          fi
+          if [[ "$SWEEP_RESULT" == failure ]]; then
+            report 'Lane sweep failures' lane-sweep
+          fi

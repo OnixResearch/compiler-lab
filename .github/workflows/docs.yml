@@ -11,8 +11,7 @@ on:
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: docs-${{ github.workflow }}-${{ github.ref }}
@@ -20,13 +19,17 @@ concurrency:
 
 jobs:
   docs:
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Check links, anchors, and shell blocks
         run: python3 nix/check-docs.py
-      - uses: cachix/install-nix-action@v31
+      - uses: ./.github/actions/verified-nix
       - name: Check the documented CLI contracts
         # A table edit is the change that these tests guard.
         run: |

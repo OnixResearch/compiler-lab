@@ -23,13 +23,12 @@ on:
         default: false
         type: boolean
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   matrix:
     permissions:
-      contents: write
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +40,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Release approved unused Linux SDK space
@@ -73,30 +72,9 @@ jobs:
           test "$child" != "$COMPILER_LAB_HOST_NETNS"
           NAMESPACE
           } 2>&1 | tee runs/build-system-setup/namespaces.log
-      - name: Install the token-free Nix bootstrap
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p runs/build-system-setup "$RUNNER_TEMP/nix-bootstrap"
-          {
-            curl --fail --location https://releases.nixos.org/nix/nix-2.34.7/install \
-              --output "$RUNNER_TEMP/nix-bootstrap/install"
-            printf '%s\n' \
-              'experimental-features = nix-command flakes' \
-              'sandbox = true' \
-              "trusted-users = root $USER" \
-              'always-allow-substitutes = false' \
-              > "$RUNNER_TEMP/nix-bootstrap/nix.conf"
-            sh "$RUNNER_TEMP/nix-bootstrap/install" --daemon --yes --no-channel-add \
-              --nix-extra-conf-file "$RUNNER_TEMP/nix-bootstrap/nix.conf"
-            echo '/nix/var/nix/profiles/default/bin' >> "$GITHUB_PATH"
-            echo 'NIX_PROFILES=/nix/var/nix/profiles/default' >> "$GITHUB_ENV"
-            if [[ "$RUNNER_OS" == macOS ]]; then
-              echo 'NIX_SSL_CERT_FILE=/etc/ssl/cert.pem' >> "$GITHUB_ENV"
-            else
-              echo 'NIX_SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt' >> "$GITHUB_ENV"
-            fi
-          } 2>&1 | tee runs/build-system-setup/nix-bootstrap.log
+      - uses: ./.github/actions/verified-nix
+        with:
+          profile: build-system
       - name: Download the private Mantle source bundle
         if: matrix.adapter == 'mantle'
         shell: bash
@@ -115,9 +93,8 @@ jobs:
             echo "Mantle needs the private source release tag" | tee runs/build-system-setup/prerequisite.log >&2
             exit 1
           fi
-          gh release download "$MANTLE_SOURCE_RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" --pattern mantle-sources.tar.gz \
-            --dir "$RUNNER_TEMP/mantle-source-bundle" \
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern mantle-sources.tar.gz \
+            --dir "$RUNNER_TEMP/mantle-source-bundle" -- "$MANTLE_SOURCE_RELEASE_TAG" \
             2>&1 | tee runs/build-system-setup/mantle-source-download.log
       - name: Unpack the fixed Mantle source directories
         if: matrix.adapter == 'mantle'
@@ -379,110 +356,193 @@ jobs:
                           print(f"Failed setup command: {path}", flush=True)
                           print(json.dumps(command, indent=2), flush=True)
           PY
-      - name: Retain raw evidence as private release assets
-        if: always()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVIDENCE_RELEASE_TAG: ${{ inputs.mantle_source_release_tag || vars.COMPILER_LAB_MANTLE_SOURCE_RELEASE }}
-          SOURCE_REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
-          EVIDENCE_NAME: build-system-${{ matrix.adapter }}-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          set -euo pipefail
-          if [[ "$SOURCE_REPOSITORY_PRIVATE" != true || -z "$EVIDENCE_RELEASE_TAG" ]]; then
-            echo "Evidence retention needs a release tag in this private repository" >&2
-            exit 1
-          fi
-          bundle_dir="$RUNNER_TEMP/compiler-lab-evidence"
-          mkdir -p "$bundle_dir"
-          paths=()
-          for path in runs/build-system-* \
-            .tools/build-system/setup.json \
-            .tools/build-system/downloads/buck2-release.json \
-            .tools/build-system/downloads/buck2-version.stdout \
-            .tools/build-system/downloads/buck2-version.stderr \
-            .tools/build-system/nix/commands.json \
-            .tools/build-system/mantle/commands.json \
-            .tools/build-system/mantle/versions.json \
-            .tools/build-system/mantle/pins.json \
-            .tools/build-system/mantle/report-contract-profile.json \
-            .tools/build-system/mantle/report-contract-source.nix \
-            .tools/build-system/mantle/contract-controls \
-            .tools/build-system/mantle/source-transport-lock.json \
-            .tools/build-system/mantle/git-transport.conf \
-            .tools/build-system/mantle/git-transport.json; do
-            if [[ -e "$path" ]]; then
-              paths+=("$path")
-            fi
-          done
-          if [[ ${#paths[@]} == 0 ]]; then
-            echo "No setup or validation evidence exists" >&2
-            exit 1
-          fi
-          # Upload each bounded part before producing the next one.
-          python3 - "${paths[@]}" <<'PY'
-          import hashlib
-          import json
-          import os
-          from pathlib import Path
-          import subprocess
-          import sys
-
-          root = Path(os.environ["RUNNER_TEMP"]) / "compiler-lab-evidence"
-          name = os.environ["EVIDENCE_NAME"]
-          release = os.environ["EVIDENCE_RELEASE_TAG"]
-          repository = os.environ["GITHUB_REPOSITORY"]
-          parts = []
-          part_limit = 128 * 1024 * 1024
-          archive = subprocess.Popen(["tar", "-czf", "-", "--", *sys.argv[1:]],
-                                     stdout=subprocess.PIPE)
-          try:
-              while True:
-                  block = archive.stdout.read(1024 * 1024)
-                  if not block:
-                      break
-                  part = root / (name + f".tar.gz.part-{len(parts):05d}")
-                  digest = hashlib.sha256()
-                  size = 0
-                  with part.open("wb") as stream:
-                      while block:
-                          stream.write(block)
-                          digest.update(block)
-                          size += len(block)
-                          if size == part_limit:
-                              break
-                          block = archive.stdout.read(min(1024 * 1024, part_limit - size))
-                  subprocess.run(["gh", "release", "upload", release, str(part),
-                                  "--repo", repository], check=True)
-                  parts.append({"name": part.name, "bytes": size, "sha256": digest.hexdigest()})
-                  part.unlink()
-              archive_status = archive.wait()
-          finally:
-              archive.stdout.close()
-              if archive.poll() is None:
-                  archive.terminate()
-                  archive.wait()
-          manifest = {
-              "schema": 1,
-              "commit": os.environ["GITHUB_SHA"],
-              "run_id": os.environ["GITHUB_RUN_ID"],
-              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
-              "parts": parts,
-              "archive_exit_status": archive_status,
-              "format": "Concatenate parts in listed order to recover the gzip-compressed tar archive.",
-              "private_source_transfer": "Excluded. Downloaded archive and extracted repositories are under RUNNER_TEMP.",
-          }
-          manifest_path = root / (name + ".json")
-          manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
-          print(json.dumps(manifest, indent=2), flush=True)
-          subprocess.run(["gh", "release", "upload", release, str(manifest_path),
-                          "--repo", repository], check=True)
-          if archive_status:
-              raise SystemExit("Evidence archive failed with exit status " + str(archive_status))
-          PY
       - name: Remove the private source transfer files
         if: always() && matrix.adapter == 'mantle'
         shell: bash
         run: |
           set -euo pipefail
           rm -rf -- "$RUNNER_TEMP/mantle-source-bundle" "$RUNNER_TEMP/mantle-sources"
+      - name: Create a bounded build receipt
+        id: receipt
+        if: >-
+          always() && !cancelled() && github.repository == 'brittonr/compiler-lab' &&
+          github.ref == 'refs/heads/main' && github.ref_protected &&
+          github.event_name == 'workflow_dispatch' && github.event.repository.private == true &&
+          vars.COMPILER_LAB_ENABLE_RELEASE_PUBLICATION == 'true'
+        shell: bash
+        env:
+          ADAPTER: ${{ matrix.adapter }}
+          PLATFORM: ${{ runner.os }}
+          RESULT: ${{ job.status }}
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import tempfile
+
+          env = os.environ
+          fields = {
+              'repository': ('GITHUB_REPOSITORY', r'brittonr/compiler-lab'),
+              'commit': ('GITHUB_SHA', r'[a-f0-9]{40}'),
+              'run_id': ('GITHUB_RUN_ID', r'[1-9][0-9]{0,19}'),
+              'run_attempt': ('GITHUB_RUN_ATTEMPT', r'[1-9][0-9]{0,9}'),
+              'adapter': ('ADAPTER', r'mantle|crane|crate2nix|naersk|nixpkgs|buck2|bazel'),
+              'platform': ('PLATFORM', r'Linux|macOS'),
+              'result': ('RESULT', r'success|failure'),
+          }
+          receipt = {'schema': 1}
+          for field, (variable, pattern) in fields.items():
+              value = env[variable]
+              if not re.fullmatch(pattern, value):
+                  raise SystemExit('Invalid build receipt field: ' + field)
+              receipt[field] = value
+          if receipt['adapter'] == 'mantle' and receipt['platform'] != 'Linux':
+              raise SystemExit('Invalid build receipt platform')
+          path = Path(tempfile.mkdtemp(dir=env['RUNNER_TEMP'])) / 'receipt.json'
+          path.write_text(json.dumps(receipt, sort_keys=True, separators=(',', ':')) + '\n', encoding='ascii')
+          with open(env['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              print(f'path={path}', file=output)
+          PY
+      - name: Retain only the build receipt for publication
+        if: always() && !cancelled() && steps.receipt.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-receipt-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.adapter }}-${{ runner.os }}
+          path: ${{ steps.receipt.outputs.path }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-receipts:
+    needs: matrix
+    if: >-
+      always() && !cancelled() && github.repository == 'brittonr/compiler-lab' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.event.repository.private == true &&
+      vars.COMPILER_LAB_ENABLE_RELEASE_PUBLICATION == 'true' &&
+      (needs.matrix.result == 'success' || needs.matrix.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Validate current-attempt receipts and publish one JSON asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_RELEASE_TAG: ${{ vars.COMPILER_LAB_BUILD_EVIDENCE_RELEASE }}
+        run: |
+          python3 -I - <<'PY'
+          from hashlib import sha256
+          from io import BytesIO
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import stat
+          import subprocess
+          import tempfile
+          from zipfile import BadZipFile, ZipFile
+
+          REPOSITORY = 'brittonr/compiler-lab'
+          ARCHIVE_LIMIT = 8192
+          ADAPTERS = r'mantle|crane|crate2nix|naersk|nixpkgs|buck2|bazel'
+
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+
+          def gh(*args):
+              return subprocess.check_output(['gh', *args], stderr=subprocess.DEVNULL)
+
+          def api(endpoint, *args):
+              path = f'/repos/{REPOSITORY}' + (f'/{endpoint}' if endpoint else '')
+              return json.loads(gh('api', '--method', 'GET', path, *args))
+
+          def download(artifact_id):
+              endpoint = f'/repos/{REPOSITORY}/actions/artifacts/{artifact_id}/zip'
+              with subprocess.Popen(['gh', 'api', '--method', 'GET', endpoint],
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+                  data = process.stdout.read(ARCHIVE_LIMIT + 1)
+                  if len(data) > ARCHIVE_LIMIT:
+                      process.kill()
+                      raise SystemExit('Artifact exceeds the archive limit')
+                  require(process.wait() == 0, 'Artifact download failed')
+              return data
+
+          def canonical(record):
+              return (json.dumps(record, sort_keys=True, separators=(',', ':')) + '\n').encode('ascii')
+
+          def read_receipt(data, artifact, binding):
+              require(len(data) == artifact['size_in_bytes'] and
+                      'sha256:' + sha256(data).hexdigest() == artifact['digest'],
+                      'Artifact size or digest mismatch')
+              with ZipFile(BytesIO(data)) as archive:
+                  files = archive.infolist()
+                  require(len(files) == 1, 'Unexpected artifact files')
+                  member = files[0]
+                  require(member.orig_filename == 'receipt.json' and 0 < member.file_size <= 512 and
+                          stat.S_IFMT(member.external_attr >> 16) in (0, stat.S_IFREG),
+                          'Unexpected artifact member')
+                  # Read the one bounded member as data. Do not extract the archive.
+                  raw = archive.read(member)
+              for result in ('success', 'failure'):
+                  record = {**binding, 'result': result}
+                  if raw == canonical(record):
+                      return record
+              raise SystemExit('Receipt does not match the current run and allowed schema')
+
+          def main():
+              env = os.environ
+              require(env['GITHUB_REPOSITORY'] == REPOSITORY and env['GITHUB_REF'] == 'refs/heads/main' and
+                      env['GITHUB_REF_PROTECTED'] == 'true' and env['GITHUB_EVENT_NAME'] == 'workflow_dispatch',
+                      'Untrusted publication context')
+              run, attempt, commit = (env[key] for key in ('GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_SHA'))
+              tag = env['APPROVED_RELEASE_TAG']
+              require(re.fullmatch(r'[1-9][0-9]{0,19}', run) and re.fullmatch(r'[1-9][0-9]{0,9}', attempt) and
+                      re.fullmatch(r'[a-f0-9]{40}', commit), 'Invalid run identity')
+              require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}', tag), 'Invalid approved release tag')
+              repo = api('')
+              require(repo['full_name'] == REPOSITORY and repo['private'] is True and repo['visibility'] == 'private',
+                      'Publication requires the private repository')
+              release = api(f'releases/tags/{tag}')
+              require(release['tag_name'] == tag, 'The approved release does not exist')
+
+              prefix = f'build-receipt-{run}-{attempt}-'
+              receipts = {}
+              pages = api(f'actions/runs/{run}/artifacts?per_page=100', '--paginate', '--slurp')
+              for artifact in (item for page in pages for item in page['artifacts']):
+                  name = artifact['name']
+                  if not name.startswith(prefix):
+                      continue
+                  match = re.fullmatch(rf'({ADAPTERS})-(Linux|macOS)', name[len(prefix):])
+                  require(match and name not in receipts, 'Unexpected or duplicate artifact name')
+                  adapter, platform = match.groups()
+                  require(adapter != 'mantle' or platform == 'Linux', 'Unexpected artifact platform')
+                  origin = artifact['workflow_run']
+                  require(origin['id'] == int(run) and origin['head_sha'] == commit and
+                          origin['repository_id'] == origin['head_repository_id'] == repo['id'],
+                          'Artifact origin does not match the run')
+                  artifact_id = artifact['id']
+                  require(type(artifact_id) is int and artifact_id > 0 and artifact['expired'] is False and
+                          0 < artifact['size_in_bytes'] <= ARCHIVE_LIMIT and
+                          re.fullmatch(r'sha256:[a-f0-9]{64}', artifact['digest']), 'Invalid artifact metadata')
+                  binding = dict(schema=1, repository=REPOSITORY, commit=commit, run_id=run,
+                                 run_attempt=attempt, adapter=adapter, platform=platform)
+                  try:
+                      receipts[name] = read_receipt(download(artifact_id), artifact, binding)
+                  except (BadZipFile, NotImplementedError, RuntimeError, ValueError):
+                      raise SystemExit('Invalid receipt archive') from None
+              require(receipts, 'No verified receipts for this run attempt')
+
+              # Make a new asset from validated fields, not from an artifact or archive path.
+              with tempfile.TemporaryDirectory(dir=env['RUNNER_TEMP']) as temporary:
+                  asset = Path(temporary) / f'build-system-{run}-{attempt}.json'
+                  asset.write_bytes(canonical({'schema': 1, 'receipts': [receipts[name] for name in sorted(receipts)]}))
+                  subprocess.run(['gh', 'release', 'upload', tag, str(asset), '--repo', REPOSITORY], check=True)
+
+          if __name__ == '__main__':
+              main()
+          PY
