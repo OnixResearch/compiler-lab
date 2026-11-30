@@ -13,6 +13,7 @@ Start with a reader path, then use the topic references for exact prerequisites 
 | Configure a command | [CLI reference](cli-reference.md) | [Compiler workflows](workflows.md) |
 | Investigate a failure | [Failure diagnosis](results.md#triage-a-failure) | [Replay and reduction](workflows.md) |
 | Check failure reporting | [Unavailable-compiler control](getting-started.md#exercise-a-failure-control) | [Outcome semantics](results.md#outcomes) |
+| Reproduce a wrong result | [Reduction tutorial](getting-started.md#reduce-a-deliberate-wrong-result) | [Compiler checks](validation.md#command-selection) |
 | Select a validation method | [Compiler checks](validation.md#command-selection) | [Architecture limits](architecture.md#claims-and-limits) |
 | Measure coverage or cost | [Coverage campaigns](coverage.md) | [Reproducible benchmarks](benchmarking.md) |
 | Change the project | [Contribution guide](../CONTRIBUTING.md) | [Development checks](development.md) |

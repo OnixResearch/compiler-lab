@@ -15,6 +15,7 @@ Use a new output directory for each command.
 - [Run a first comparison](#run-a-first-comparison)
 - [Generate and replay one case](#generate-and-replay-one-case).
 - [Exercise a failure control](#exercise-a-failure-control).
+- [Reduce a deliberate wrong result](#reduce-a-deliberate-wrong-result).
 - [Select an optional environment](#select-an-optional-environment)
 - [Resolve setup failures](#resolve-setup-failures)
 
@@ -200,6 +201,43 @@ Both reports remain available under `CONTROL_DIR`.
 This result checks environment-failure handling, not compiler correctness.
 An unavailable tool is not a supported reduction target.
 Read [results and evidence](results.md#triage-a-failure) before a defect report.
+
+## Reduce a deliberate wrong result
+
+Use the development build, Python 3, and a working native C compiler and linker.
+The control uses the same C compiler in both modes. It changes the generated result only in the `-O2` path.
+This is a test of the lab. It is not a compiler defect.
+
+```sh
+mkdir -p runs
+CONTROL_DIR="$(mktemp -d "$PWD/runs/reduced-control.XXXXXX")"
+export COMPILER_LAB_CONTROL_CC="$(command -v cc)"
+LAB=./target/debug/compiler-lab
+control_status=0
+"$LAB" run --lane c --cases 1 --seed 1 --size 3 \
+  --c-compiler "$PWD/nix/tutorial-wrong-result-cc.py" \
+  --out "$CONTROL_DIR/campaign" || control_status=$?
+test "$control_status" -eq 1
+```
+
+Open `campaign/failures/case-000000-seed-1/report.json` in the new directory.
+The `c-o0` reference matches `expected`. The `c-o2` candidate exits successfully but returns `1` where the first expected word is `0`.
+An `unavailable` result does not meet this predicate. Check [the absent compiler control](#exercise-a-failure-control) separately.
+
+```sh
+"$LAB" reduce "$CONTROL_DIR/campaign/failures/case-000000-seed-1" \
+  --max-evaluations 32 --out "$CONTROL_DIR/reduced"
+replay_status=0
+"$LAB" replay "$CONTROL_DIR/reduced" --out "$CONTROL_DIR/replay" || replay_status=$?
+test "$replay_status" -eq 1
+```
+
+The reducer keeps one input row and the same disagreement. Open `reduced/export/case.c` for the standalone source.
+`reduced/export/reproduction.json` must report `verified`, with expected `[0]` and observed `[1]`.
+`replay/report.json` must name `c-o0` as `pass` and `c-o2` as `mismatch`.
+
+The [reduction reference](workflows.md#reduce-a-failed-case) lists supported predicates and the retained files.
+Use [the upstream defect record](upstream-defects.md) and [failure diagnosis](results.md#triage-a-failure) to distinguish this control from a reportable compiler defect.
 
 ## Select an optional environment
 
