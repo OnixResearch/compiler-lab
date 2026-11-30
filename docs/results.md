@@ -75,8 +75,25 @@ JUnit uses one test per case and keeps every backend observation in the details.
 SARIF records findings and unresolved observations separately. It adds a source location only when the campaign records one.
 
 Portable evidence properties encode full 64-bit words as decimal strings.
-JUnit marks each JSON text field with `encoding=json`. Decode it with a JSON reader to restore control characters.
+JUnit marks `json-ascii-v1` in `evidence_encoding`. Decode the suite's `campaign` property and each case's `system-out` with a JSON reader to restore control characters.
 Check [the disclosure rules](#share-evidence) before you upload either export.
+
+### Index campaign history
+
+Use Python 3 to index campaign reports in a local SQLite database.
+The database does not replace the original reports.
+Use a stable key that identifies one run across snapshots:
+
+```sh
+python3 nix/campaign-history.py ingest --db "$RUN_DIR/history.sqlite" \
+  --run-key first-comparison "$RUN_DIR/comparison/campaign.json"
+python3 nix/campaign-history.py query --db "$RUN_DIR/history.sqlite"
+```
+
+A second import of the same report does not add cases. To index a checkpoint, use `ingest --partial` with `campaign-progress.json` and its journal. Use the same key for the final report.
+
+By default, queries count only final cases. An empty selection has no rate. Coverage and time use separate series for each measurement identity.
+Use `query --help` for date, lane, and measured compiler filters.
 
 For the four-case quick start, this projection describes a successful complete campaign:
 
