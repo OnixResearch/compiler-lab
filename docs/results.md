@@ -474,10 +474,10 @@ See [compiler validation](validation.md), [formal verification](formal-verificat
 ## Current delivery gates
 
 The local `main` branch holds the current delivery.
-HEAD is `0e986af2 Close the dependency and campaign journal checks`.
-The branch is 60 commits ahead of `origin/main`.
-Seventeen Cairns have an open task.
-The open task count is 25.
+Code HEAD is `b734a1d4 Run both pinned Lattice branches and retain the traces`.
+The branch is 76 commits ahead of `origin/main`.
+Fifteen Cairns have an open task.
+The open task count is 24.
 
 All other Cairns have a closed task list and a merged implementation.
 The open tasks need an external host, a private input, or a paired release measurement.
@@ -490,10 +490,15 @@ The local controls pass:
 - 12 dependency controls and 4 downstream tests.
 - 8 bisect tests.
 - 7 inventory tests.
+- 11 Lattice controls and 4 normalizer tests.
+- 7 scalar library controls.
 
 The default and core binaries both build.
 The core binary passes six lanes and cross-profile replay.
 The core binary reduces a masked C failure and keeps its mask.
+Both Lattice branches match with 10 events each.
+The syntax-only and equation-aware scalar libraries each use 147 holdout bytes.
+The no-library baseline uses 241 bytes.
 
 The delivery handoff in `.cairn/handoff.md` records each open Cairn, its local evidence, and its unmet gate.
 
@@ -505,7 +510,7 @@ External inputs remain absent:
 - the QEMU user programs and guest closures.
 - the OSS-Fuzz image, the Noble held-out export, the Octet facts, and the OCI registry.
 
-The pinned Lattice and scalar producer attempts continue.
+The pinned Lattice and scalar producer runs completed here.
 
 ## Unavailable external targets
 

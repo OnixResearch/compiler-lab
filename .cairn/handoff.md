@@ -1,16 +1,17 @@
 # Delivery handoff
 
 Snapshot: 2026-11-30 15:45 EST.
-HEAD: `0e986af2 Close the dependency and campaign journal checks`.
-The local `main` branch is 60 commits ahead of `origin/main`.
+Code HEAD: `b734a1d4 Run both pinned Lattice branches and retain the traces`.
+This record adds one documentation commit.
+The local `main` branch is 76 commits ahead of `origin/main`.
 All source and Cairn changes from this session are in HEAD.
 The worktree holds this record and `docs/results.md`.
 No source change is uncommitted.
 
 ## Summary
 
-- Seventeen Cairns have an open task.
-- The open task count is 25.
+- Fifteen Cairns have an open task.
+- The open task count is 24.
 - All other Cairns have a closed task list and a merged implementation.
 - The open tasks need an external host, a private input, or a paired release measurement.
 
@@ -33,10 +34,8 @@ The task file is the retained record for each Cairn.
 | [benchmark-held-out-model-candidates](changes/benchmark-held-out-model-candidates/tasks.md) | 2 | Twenty-seven lock, admission, timing, and replay controls pass. | Supervisor, sealed bundle, and private artifacts. |
 | [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit and product controls pass. | Pinned x86-64 Linux tools and a candidate. |
 | [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations and replay identities match. | LLDB entitlement or a capable host. |
-| [check-protocol-branches-through-lattice](changes/check-protocol-branches-through-lattice/tasks.md) | 2 | Eleven projection controls pass. | Linked Lattice driver and both traces. |
 | [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
 | [evaluate-inferred-rewrites-on-held-out-cases](changes/evaluate-inferred-rewrites-on-held-out-cases/tasks.md) | 1 | Five controls pass and Alive2 checks two wins. | Pinned Ruler adapter and grammar. |
-| [measure-reusable-scalar-abstractions](changes/measure-reusable-scalar-abstractions/tasks.md) | 1 | Seven controls pass. No-library holdout is 241 bytes. | Pinned Stitch and Babble producers. |
 | [qualify-octet-compiler-facts-across-rustc-revisions](changes/qualify-octet-compiler-facts-across-rustc-revisions/tasks.md) | 1 | Eleven controls pass. | Octet collector, rustc-dev, and both revisions. |
 | [replay-inference-lab-learned-compiler-baselines](changes/replay-inference-lab-learned-compiler-baselines/tasks.md) | 1 | Eleven synthetic controls pass. | Private checkout and exact model artifacts. |
 
@@ -46,6 +45,7 @@ The session closed the unsafe audit and the leaked package selector.
 It merged the dependency policy and the downstream Action.
 It merged the campaign journal, the packet exporter, and the mask integration.
 It merged the public witness reply, the core profile, and explicit SIMD.
+It merged the pinned Lattice traces and the scalar library measurement.
 It also merged the finished research and validation records.
 
 The full list is:
@@ -57,6 +57,9 @@ git log --format='%h %s' origin/main..HEAD
 Recent commits:
 
 ```text
+b734a1d4 Run both pinned Lattice branches and retain the traces
+02d17101 Measure reusable scalar libraries on the frozen holdout
+7f6bfdb3 Record the current delivery handoff
 0e986af2 Close the dependency and campaign journal checks
 94405c65 Check explicit i32x4 cases on CLIF, Wasm, and native code
 a1b09850 Add dependency, delivery, and campaign policy gates
@@ -65,9 +68,6 @@ f67c92ff Add Linux target profiles and refusal evidence
 eae7a32b Run campaign workers inside the Linux boundary
 d412164e Close the public witness reply checks
 5241c382 Wire operation masks through campaigns and replay
-d3b5ea98 Verify standalone upstream packets before sharing
-f5f81004 Keep exact bisect bounds and missing-tool evidence
-d97491fd Close the unsafe boundary inventory
 ```
 
 ## Local verification
@@ -81,6 +81,10 @@ d97491fd Close the unsafe boundary inventory
 | Guided mask refusal | 1 passed |
 | Public witness library controls | 6 passed |
 | Public witness native fixture | 1 passed |
+| Lattice projection and normalizer | 11 and 4 passed |
+| Lattice branch capture | 10 events match on each branch |
+| Scalar library controls | 7 passed |
+| Scalar holdout | 147 bytes for each producer, baseline 241 |
 | Linux target controls | 8 passed, 1 ignored |
 | Bisect controls | 8 passed |
 | Dependency controls | 12 passed |
@@ -108,7 +112,7 @@ An LLDB entitlement is not available here.
 The three QEMU user programs and guest closures are absent.
 The OSS-Fuzz image, the Noble held-out export, and the Octet facts are absent.
 The OCI registry is absent.
-The pinned Lattice and scalar producer attempts continue.
+The pinned Lattice and scalar producer runs completed here.
 
 ## Reproduce the local checks
 
