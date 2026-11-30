@@ -1,5 +1,9 @@
 # Linux target adapter attempt
 
+## Resolution
+
+An 8 GiB container `linux-adapter` completed the build. The adapter passed on all three guests. See `validation/target_runners/linux-adapter.md`. The text below records the 1 GiB blocker only.
+
 ## Outcome
 
 The build of HEAD `f6c957e9` for Linux did not finish. No `compiler-lab` ELF exists. The target adapter did not run on any guest. The first unmet gate is the Linux build.

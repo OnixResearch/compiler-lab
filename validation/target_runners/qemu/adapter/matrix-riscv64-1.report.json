@@ -1,0 +1,250 @@
+{
+  "artifacts": [
+    {
+      "binary": {
+        "blake3": "93942ecf0de394642953a0c294fe552a75bfeacbc9c0dea6ac9bd98c525c0b06",
+        "path": "/work/runs/matrix-riscv64-1/reference.bin"
+      },
+      "build_archive": "commands/000001-build-reference",
+      "elf": {
+        "class_bits": 64,
+        "endian": "little",
+        "interpreter": "/lib/ld-linux-riscv64-lp64d.so.1",
+        "machine": 243
+      },
+      "execution_archive": "commands/000004-execute-reference",
+      "observed": {
+        "rows": [
+          16766776186756310186,
+          3527323263477589055,
+          818679659929228594,
+          7462184850241543965,
+          990161358886204368
+        ],
+        "witness": 1732584193
+      },
+      "optimization": 0,
+      "role": "reference"
+    },
+    {
+      "binary": {
+        "blake3": "62e2dcc734dde1104f3473dfa78599dcc33b4417db589df1f45bc725f95d34c0",
+        "path": "/work/runs/matrix-riscv64-1/candidate.bin"
+      },
+      "build_archive": "commands/000002-build-candidate",
+      "elf": {
+        "class_bits": 64,
+        "endian": "little",
+        "interpreter": "/lib/ld-linux-riscv64-lp64d.so.1",
+        "machine": 243
+      },
+      "execution_archive": "commands/000005-execute-candidate",
+      "observed": {
+        "rows": [
+          16766776186756310186,
+          3527323263477589055,
+          818679659929228594,
+          7462184850241543965,
+          990161358886204368
+        ],
+        "witness": 1732584193
+      },
+      "optimization": 2,
+      "role": "candidate"
+    }
+  ],
+  "case": {
+    "blake3": "db2d76f58a750dccc97b15aec1eb4ba0c60f546ee322c1c1c642972d8e2367b0",
+    "path": "case.json"
+  },
+  "compilation_proved": true,
+  "detail": "Every one of the 25 target stages passed: manifest, case, rust-closure, linker-closure, rustc-version, rustc-version-pin, build-reference, elf-reference, build-candidate, elf-candidate, guest-loader, guest-closure, runner-closure, runner-version, runner-version-pin, launch-pin-reference, execute-reference, decode-reference, model-reference, endian-reference, launch-pin-candidate, execute-candidate, decode-candidate, model-candidate, endian-candidate.",
+  "endian_negative_control": false,
+  "evidence_mode": "emulator",
+  "execution_proved": true,
+  "expected": {
+    "rows": [
+      16766776186756310186,
+      3527323263477589055,
+      818679659929228594,
+      7462184850241543965,
+      990161358886204368
+    ],
+    "witness": 1732584193
+  },
+  "host_arch": "aarch64",
+  "host_os": "linux",
+  "libc": {
+    "blake3": "de0e7b651279039ebcfa41b65a8932093496c54b106468917b717a31206882e0",
+    "path": "/opt/guest/min-riscv64/lib/riscv64-linux-gnu/libc.so.6"
+  },
+  "libgcc": {
+    "blake3": "285e7b6af4b59d0aa4a3a5e2ec6bfaa8309a17501b007c89d00e3d414df258ff",
+    "path": "/opt/guest/min-riscv64/lib/riscv64-linux-gnu/libgcc_s.so.1"
+  },
+  "linker": {
+    "blake3": "99d25c2eddb997afa5d49b5f7b11a21ef154bc8a8441f3e2725ed4329fc85fc0",
+    "path": "/opt/linker/riscv64/bin/cc"
+  },
+  "loader": {
+    "blake3": "b11c758785772e62487f701ee7d5a5b932b706abdcef86ddfa1a0419595d8ffd",
+    "path": "/opt/guest/min-riscv64/lib/ld-linux-riscv64-lp64d.so.1"
+  },
+  "manifest": {
+    "blake3": "3549bc04996b8f91ede6b37129f0682965a7af3d251f81cd4d9044acf072c6ce",
+    "path": "target-manifest.json"
+  },
+  "native_hardware_proof": false,
+  "observations": [
+    {
+      "detail": "Manifest agrees with the selected profile and arguments.",
+      "outcome": "pass",
+      "stage": "manifest"
+    },
+    {
+      "detail": "Saved scalar rows are recorded.",
+      "outcome": "pass",
+      "stage": "case"
+    },
+    {
+      "detail": "Rust compiler and target library closure match their pin.",
+      "outcome": "pass",
+      "stage": "rust-closure"
+    },
+    {
+      "detail": "Linker, helpers, and build sysroot match their pin.",
+      "outcome": "pass",
+      "stage": "linker-closure"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "rustc-version"
+    },
+    {
+      "detail": "Rust compiler version matches its pin.",
+      "outcome": "pass",
+      "stage": "rustc-version-pin"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "build-reference"
+    },
+    {
+      "detail": "ELF64 machine, byte order, and interpreter match the profile.",
+      "outcome": "pass",
+      "stage": "elf-reference"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "build-candidate"
+    },
+    {
+      "detail": "ELF64 machine, byte order, and interpreter match the profile.",
+      "outcome": "pass",
+      "stage": "elf-candidate"
+    },
+    {
+      "detail": "Guest interpreter exists inside the guest root.",
+      "outcome": "pass",
+      "stage": "guest-loader"
+    },
+    {
+      "detail": "Guest loader, libc, libgcc, and sysroot match their pin.",
+      "outcome": "pass",
+      "stage": "guest-closure"
+    },
+    {
+      "detail": "Static QEMU and its closure match their pin.",
+      "outcome": "pass",
+      "stage": "runner-closure"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "runner-version"
+    },
+    {
+      "detail": "QEMU version matches its pin.",
+      "outcome": "pass",
+      "stage": "runner-version-pin"
+    },
+    {
+      "detail": "The exact verified binary is ready for launch.",
+      "outcome": "pass",
+      "stage": "launch-pin-reference"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "execute-reference"
+    },
+    {
+      "detail": "Guest returned rows and a runtime witness.",
+      "outcome": "pass",
+      "stage": "decode-reference"
+    },
+    {
+      "detail": "Every guest row matches the interpreter.",
+      "outcome": "pass",
+      "stage": "model-reference"
+    },
+    {
+      "detail": "The runtime witness matches guest byte order.",
+      "outcome": "pass",
+      "stage": "endian-reference"
+    },
+    {
+      "detail": "The exact verified binary is ready for launch.",
+      "outcome": "pass",
+      "stage": "launch-pin-candidate"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "execute-candidate"
+    },
+    {
+      "detail": "Guest returned rows and a runtime witness.",
+      "outcome": "pass",
+      "stage": "decode-candidate"
+    },
+    {
+      "detail": "Every guest row matches the interpreter.",
+      "outcome": "pass",
+      "stage": "model-candidate"
+    },
+    {
+      "detail": "The runtime witness matches guest byte order.",
+      "outcome": "pass",
+      "stage": "endian-candidate"
+    }
+  ],
+  "outcome": "pass",
+  "passed": true,
+  "profile": {
+    "cpu": "rv64",
+    "endian": "little",
+    "interpreter": "/lib/ld-linux-riscv64-lp64d.so.1",
+    "machine": 243,
+    "runner": "qemu-riscv64",
+    "target": "riscv64gc-unknown-linux-gnu",
+    "witness": 1732584193
+  },
+  "runner": {
+    "blake3": "1238dab5c53abc0811580a215bd52acde470b15752f03541440c21aa25d603d3",
+    "path": "/opt/runner/riscv64/bin/qemu-riscv64"
+  },
+  "rustc": {
+    "blake3": "7e2167ea49938581e1fee436f5d93f30f467361f1983aa82a7abf79ababcbfe2",
+    "path": "/opt/rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/bin/rustc"
+  },
+  "schema": 1,
+  "source": {
+    "blake3": "4d0a391e7f6ad38f3d2c838aa32259075a92b622a99369ccad37bca4baa43ede",
+    "path": "/work/runs/matrix-riscv64-1/saved-target.rs"
+  },
+  "target": "riscv64gc-unknown-linux-gnu"
+}

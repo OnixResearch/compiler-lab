@@ -2,8 +2,8 @@
   "schema": 1,
   "kind": "qemu_guest_matrix",
   "native_hardware_proof": false,
-  "adapter_ran": false,
-  "adapter_blocker": "No compiler-lab binary from HEAD f6c957e9 for Linux. The only Linux ELF binary, /nix/store/2lh8yrzfizwnjaws27kfzjwqyy7pszlh-compiler-lab-0.1.0 (deriver /nix/store/7afhkmi47krcpkmbpy7sg4zxrp4hiq7r-compiler-lab-0.1.0.drv), has no saved-case CLI strings (target-manifest.json, saved-target.rs). The worktree binary target/release/compiler-lab is Mach-O arm64. The assignment forbids building the crate.",
+  "adapter_ran": true,
+  "adapter_blocker": null,
   "host": {
     "os": "macOS 26.5.2",
     "arch": "arm64",
@@ -321,5 +321,254 @@
     "Emulated guest execution only. No native hardware evidence.",
     "The adapter did not run. No adapter receipt exists.",
     "The guest root for aarch64 is the container root filesystem."
-  ]
+  ],
+  "adapter": {
+    "binary": "/tmp/qemu-work/linux-lab/compiler-lab",
+    "sha256": "18e3301894dc37552a6f2b673746d5500ca5e381678293ed0491f1b2c425a2cb",
+    "size": 68416560,
+    "version": "compiler-lab 0.1.1",
+    "reports": {
+      "aarch64": {
+        "target": "aarch64-unknown-linux-gnu",
+        "outcome": "pass",
+        "passed": true,
+        "evidence_mode": "emulator",
+        "native_hardware_proof": false,
+        "compilation_proved": true,
+        "execution_proved": true,
+        "stages": 25,
+        "expected": {
+          "rows": [
+            16766776186756310186,
+            3527323263477589055,
+            818679659929228594,
+            7462184850241543965,
+            990161358886204368
+          ],
+          "witness": 1732584193
+        },
+        "artifacts": [
+          {
+            "role": "reference",
+            "optimization": 0,
+            "binary_blake3": "ed36b6fb1b055f30d67ebf7b45699a221ed3b306cdaf0545a8f9bed00422abac",
+            "elf": {
+              "class_bits": 64,
+              "endian": "little",
+              "interpreter": "/lib/ld-linux-aarch64.so.1",
+              "machine": 183
+            },
+            "observed": {
+              "rows": [
+                16766776186756310186,
+                3527323263477589055,
+                818679659929228594,
+                7462184850241543965,
+                990161358886204368
+              ],
+              "witness": 1732584193
+            }
+          },
+          {
+            "role": "candidate",
+            "optimization": 2,
+            "binary_blake3": "613efdee42ae349ea1590c20ee88397635024abd742f4de3450229b0c7aeb436",
+            "elf": {
+              "class_bits": 64,
+              "endian": "little",
+              "interpreter": "/lib/ld-linux-aarch64.so.1",
+              "machine": 183
+            },
+            "observed": {
+              "rows": [
+                16766776186756310186,
+                3527323263477589055,
+                818679659929228594,
+                7462184850241543965,
+                990161358886204368
+              ],
+              "witness": 1732584193
+            }
+          }
+        ],
+        "report": "validation/target_runners/qemu/adapter/matrix-aarch64-1.report.json"
+      },
+      "riscv64": {
+        "target": "riscv64gc-unknown-linux-gnu",
+        "outcome": "pass",
+        "passed": true,
+        "evidence_mode": "emulator",
+        "native_hardware_proof": false,
+        "compilation_proved": true,
+        "execution_proved": true,
+        "stages": 25,
+        "expected": {
+          "rows": [
+            16766776186756310186,
+            3527323263477589055,
+            818679659929228594,
+            7462184850241543965,
+            990161358886204368
+          ],
+          "witness": 1732584193
+        },
+        "artifacts": [
+          {
+            "role": "reference",
+            "optimization": 0,
+            "binary_blake3": "93942ecf0de394642953a0c294fe552a75bfeacbc9c0dea6ac9bd98c525c0b06",
+            "elf": {
+              "class_bits": 64,
+              "endian": "little",
+              "interpreter": "/lib/ld-linux-riscv64-lp64d.so.1",
+              "machine": 243
+            },
+            "observed": {
+              "rows": [
+                16766776186756310186,
+                3527323263477589055,
+                818679659929228594,
+                7462184850241543965,
+                990161358886204368
+              ],
+              "witness": 1732584193
+            }
+          },
+          {
+            "role": "candidate",
+            "optimization": 2,
+            "binary_blake3": "62e2dcc734dde1104f3473dfa78599dcc33b4417db589df1f45bc725f95d34c0",
+            "elf": {
+              "class_bits": 64,
+              "endian": "little",
+              "interpreter": "/lib/ld-linux-riscv64-lp64d.so.1",
+              "machine": 243
+            },
+            "observed": {
+              "rows": [
+                16766776186756310186,
+                3527323263477589055,
+                818679659929228594,
+                7462184850241543965,
+                990161358886204368
+              ],
+              "witness": 1732584193
+            }
+          }
+        ],
+        "report": "validation/target_runners/qemu/adapter/matrix-riscv64-1.report.json"
+      },
+      "s390x": {
+        "target": "s390x-unknown-linux-gnu",
+        "outcome": "pass",
+        "passed": true,
+        "evidence_mode": "emulator",
+        "native_hardware_proof": false,
+        "compilation_proved": true,
+        "execution_proved": true,
+        "stages": 25,
+        "expected": {
+          "rows": [
+            16766776186756310186,
+            3527323263477589055,
+            818679659929228594,
+            7462184850241543965,
+            990161358886204368
+          ],
+          "witness": 19088743
+        },
+        "artifacts": [
+          {
+            "role": "reference",
+            "optimization": 0,
+            "binary_blake3": "1a908ae6d6809042748fd771a968d9b8fffe0f514832c7ba29f4e052f44c099b",
+            "elf": {
+              "class_bits": 64,
+              "endian": "big",
+              "interpreter": "/lib/ld64.so.1",
+              "machine": 22
+            },
+            "observed": {
+              "rows": [
+                16766776186756310186,
+                3527323263477589055,
+                818679659929228594,
+                7462184850241543965,
+                990161358886204368
+              ],
+              "witness": 19088743
+            }
+          },
+          {
+            "role": "candidate",
+            "optimization": 2,
+            "binary_blake3": "c562ed8443931cbcd02aa1c762729917a05508407ebcb48db3c0bf40af988d31",
+            "elf": {
+              "class_bits": 64,
+              "endian": "big",
+              "interpreter": "/lib/ld64.so.1",
+              "machine": 22
+            },
+            "observed": {
+              "rows": [
+                16766776186756310186,
+                3527323263477589055,
+                818679659929228594,
+                7462184850241543965,
+                990161358886204368
+              ],
+              "witness": 19088743
+            }
+          }
+        ],
+        "report": "validation/target_runners/qemu/adapter/matrix-s390x-1.report.json"
+      }
+    },
+    "controls": {
+      "compile_only": {
+        "outcome": "unverified",
+        "passed": false,
+        "compilation_proved": true,
+        "execution_proved": false,
+        "detail": "Compilation only. No guest execution was requested.",
+        "report": "validation/target_runners/qemu/adapter/control-compile-aarch64-1.report.json"
+      },
+      "endian_negative": {
+        "outcome": "fail",
+        "passed": false,
+        "detail": "Expected witness 0x01234567, observed 0x67452301.",
+        "endian_negative_control": true,
+        "observed": [
+          {
+            "role": "reference",
+            "observed": {
+              "rows": [
+                16766776186756310186,
+                3527323263477589055,
+                818679659929228594,
+                7462184850241543965,
+                990161358886204368
+              ],
+              "witness": 1732584193
+            }
+          },
+          {
+            "role": "candidate",
+            "observed": {
+              "rows": [
+                16766776186756310186,
+                3527323263477589055,
+                818679659929228594,
+                7462184850241543965,
+                990161358886204368
+              ],
+              "witness": 1732584193
+            }
+          }
+        ],
+        "report": "validation/target_runners/qemu/adapter/control-endian-s390x-1.report.json"
+      }
+    },
+    "history": "The first Linux build in qemu-lab stopped at cranelift-codegen under a 1 GiB memory limit. The 8 GiB linux-adapter build produced this binary."
+  }
 }

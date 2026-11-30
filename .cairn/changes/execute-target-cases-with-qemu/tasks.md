@@ -8,8 +8,8 @@
 
 ## Phase 2: Verification
 
-- [ ] [serial] Resolve each complete profile. Refuse a substituted loader or emulator. r[qemu_target.pins]
-- [ ] [serial] Execute both roles on all three guests. Check compile-only, common wrong output, absent runner, and timeout controls. r[qemu_target.execute]
-- [ ] [serial] Check both endian values. Change only the s390x decoder and verify a witness failure. r[qemu_target.endian]
+- [x] [serial] Resolve each complete profile. Refuse a substituted loader or emulator. r[qemu_target.pins]
+- [x] [serial] Execute both roles on all three guests. Check compile-only, common wrong output, absent runner, and timeout controls. r[qemu_target.execute]
+- [x] [serial] Check both endian values. Change only the s390x decoder and verify a witness failure. r[qemu_target.endian]
 
-QemuContainer ran the three-guest driver matrix under QEMU 8.2.2. The target adapter did not run. The Linux build of HEAD stopped at `cranelift-codegen` under a 1 GiB memory limit. See `validation/target_runners/attempt-linux-adapter.md`.
+The target adapter passed on all three guests with the retained case and the retained manifests. Compile-only, absent runner, timeout, and endian controls ran. The wrong-output control is in the retained QEMU matrix: expected `16766776186756310186`, observed `16766776186756310187`, outcome `fail_as_designed`. The guests use emulation, so `native_hardware_proof` stays false. See `validation/target_runners/linux-adapter.md`.

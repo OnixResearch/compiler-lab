@@ -1,0 +1,150 @@
+{
+  "artifacts": [
+    {
+      "binary": {
+        "blake3": "e68359b503af63b283e2e27e591888035b92f61f952aa6a4d9797f2f7caade5e",
+        "path": "/work/runs/control-compile-aarch64-1/reference.bin"
+      },
+      "build_archive": "commands/000001-build-reference",
+      "elf": {
+        "class_bits": 64,
+        "endian": "little",
+        "interpreter": "/lib/ld-linux-aarch64.so.1",
+        "machine": 183
+      },
+      "execution_archive": null,
+      "observed": null,
+      "optimization": 0,
+      "role": "reference"
+    },
+    {
+      "binary": {
+        "blake3": "95be28a7e79fb1498eb399e6fd9f92a143c674a90ff5fe102b1446cbd4febad2",
+        "path": "/work/runs/control-compile-aarch64-1/candidate.bin"
+      },
+      "build_archive": "commands/000002-build-candidate",
+      "elf": {
+        "class_bits": 64,
+        "endian": "little",
+        "interpreter": "/lib/ld-linux-aarch64.so.1",
+        "machine": 183
+      },
+      "execution_archive": null,
+      "observed": null,
+      "optimization": 2,
+      "role": "candidate"
+    }
+  ],
+  "case": {
+    "blake3": "db2d76f58a750dccc97b15aec1eb4ba0c60f546ee322c1c1c642972d8e2367b0",
+    "path": "case.json"
+  },
+  "compilation_proved": true,
+  "detail": "Compilation only. No guest execution was requested.",
+  "endian_negative_control": false,
+  "evidence_mode": "compile_only",
+  "execution_proved": false,
+  "expected": {
+    "rows": [
+      16766776186756310186,
+      3527323263477589055,
+      818679659929228594,
+      7462184850241543965,
+      990161358886204368
+    ],
+    "witness": 1732584193
+  },
+  "host_arch": "aarch64",
+  "host_os": "linux",
+  "libc": null,
+  "libgcc": null,
+  "linker": {
+    "blake3": "5baca61f2ed03a252ffa64be6a07117ff365780b71ee7549c39468700bf7d34f",
+    "path": "/opt/linker/aarch64/bin/cc"
+  },
+  "loader": null,
+  "manifest": {
+    "blake3": "8fd79c604cc835c3dcaa8097fb0ed0a243060eafe09c3231fd8112935fd2b4f5",
+    "path": "target-manifest.json"
+  },
+  "native_hardware_proof": false,
+  "observations": [
+    {
+      "detail": "Manifest agrees with the selected profile and arguments.",
+      "outcome": "pass",
+      "stage": "manifest"
+    },
+    {
+      "detail": "Saved scalar rows are recorded.",
+      "outcome": "pass",
+      "stage": "case"
+    },
+    {
+      "detail": "Rust compiler and target library closure match their pin.",
+      "outcome": "pass",
+      "stage": "rust-closure"
+    },
+    {
+      "detail": "Linker, helpers, and build sysroot match their pin.",
+      "outcome": "pass",
+      "stage": "linker-closure"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "rustc-version"
+    },
+    {
+      "detail": "Rust compiler version matches its pin.",
+      "outcome": "pass",
+      "stage": "rustc-version-pin"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "build-reference"
+    },
+    {
+      "detail": "ELF64 machine, byte order, and interpreter match the profile.",
+      "outcome": "pass",
+      "stage": "elf-reference"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "build-candidate"
+    },
+    {
+      "detail": "ELF64 machine, byte order, and interpreter match the profile.",
+      "outcome": "pass",
+      "stage": "elf-candidate"
+    },
+    {
+      "detail": "Compilation only. No guest execution was requested.",
+      "outcome": "unverified",
+      "stage": "execution"
+    }
+  ],
+  "outcome": "unverified",
+  "passed": false,
+  "profile": {
+    "cpu": "cortex-a72",
+    "endian": "little",
+    "interpreter": "/lib/ld-linux-aarch64.so.1",
+    "machine": 183,
+    "runner": "qemu-aarch64",
+    "target": "aarch64-unknown-linux-gnu",
+    "witness": 1732584193
+  },
+  "runner": null,
+  "rustc": {
+    "blake3": "7e2167ea49938581e1fee436f5d93f30f467361f1983aa82a7abf79ababcbfe2",
+    "path": "/opt/rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/bin/rustc"
+  },
+  "schema": 1,
+  "source": {
+    "blake3": "4d0a391e7f6ad38f3d2c838aa32259075a92b622a99369ccad37bca4baa43ede",
+    "path": "/work/runs/control-compile-aarch64-1/saved-target.rs"
+  },
+  "target": "aarch64-unknown-linux-gnu"
+}

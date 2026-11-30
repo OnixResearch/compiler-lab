@@ -1,0 +1,250 @@
+{
+  "artifacts": [
+    {
+      "binary": {
+        "blake3": "7bec5f1de05d70a8c900cbc5f4fe81e8cff89efa428d911060f2b1a5d4c13d57",
+        "path": "/work/runs/control-endian-s390x-1/reference.bin"
+      },
+      "build_archive": "commands/000001-build-reference",
+      "elf": {
+        "class_bits": 64,
+        "endian": "big",
+        "interpreter": "/lib/ld64.so.1",
+        "machine": 22
+      },
+      "execution_archive": "commands/000004-execute-reference",
+      "observed": {
+        "rows": [
+          16766776186756310186,
+          3527323263477589055,
+          818679659929228594,
+          7462184850241543965,
+          990161358886204368
+        ],
+        "witness": 1732584193
+      },
+      "optimization": 0,
+      "role": "reference"
+    },
+    {
+      "binary": {
+        "blake3": "fa97675656166d4c79aa93ac64c5007de202d2f74a78ff4f06342882af432930",
+        "path": "/work/runs/control-endian-s390x-1/candidate.bin"
+      },
+      "build_archive": "commands/000002-build-candidate",
+      "elf": {
+        "class_bits": 64,
+        "endian": "big",
+        "interpreter": "/lib/ld64.so.1",
+        "machine": 22
+      },
+      "execution_archive": "commands/000005-execute-candidate",
+      "observed": {
+        "rows": [
+          16766776186756310186,
+          3527323263477589055,
+          818679659929228594,
+          7462184850241543965,
+          990161358886204368
+        ],
+        "witness": 1732584193
+      },
+      "optimization": 2,
+      "role": "candidate"
+    }
+  ],
+  "case": {
+    "blake3": "db2d76f58a750dccc97b15aec1eb4ba0c60f546ee322c1c1c642972d8e2367b0",
+    "path": "case.json"
+  },
+  "compilation_proved": true,
+  "detail": "Expected witness 0x01234567, observed 0x67452301.",
+  "endian_negative_control": true,
+  "evidence_mode": "emulator",
+  "execution_proved": false,
+  "expected": {
+    "rows": [
+      16766776186756310186,
+      3527323263477589055,
+      818679659929228594,
+      7462184850241543965,
+      990161358886204368
+    ],
+    "witness": 19088743
+  },
+  "host_arch": "aarch64",
+  "host_os": "linux",
+  "libc": {
+    "blake3": "7c0291e86d86c4acc552ad75da2f6ce0a03d2196cdbeee0fbf862319d2083bd6",
+    "path": "/opt/guest/min-s390x/lib/s390x-linux-gnu/libc.so.6"
+  },
+  "libgcc": {
+    "blake3": "fd677c577a4a7bac8a4ebad5d6c8ce03680967cb732abb23463afcfe0d8c8a2a",
+    "path": "/opt/guest/min-s390x/lib/s390x-linux-gnu/libgcc_s.so.1"
+  },
+  "linker": {
+    "blake3": "fc1fb1a5e76b95b1133915178a6d2f6262f92ae7d9bc8b388f064b2766c34c30",
+    "path": "/opt/linker/s390x/bin/cc"
+  },
+  "loader": {
+    "blake3": "7f40e2c498119e5aa664d3b3c74bbead2c2790fe7bc5982903b4a6ce5e4d0354",
+    "path": "/opt/guest/min-s390x/lib/ld64.so.1"
+  },
+  "manifest": {
+    "blake3": "3f99c81d068a2802ad123b05e13b34f6516fb8b1717d40b753a79d1973942f32",
+    "path": "target-manifest.json"
+  },
+  "native_hardware_proof": false,
+  "observations": [
+    {
+      "detail": "Manifest agrees with the selected profile and arguments.",
+      "outcome": "pass",
+      "stage": "manifest"
+    },
+    {
+      "detail": "Saved scalar rows are recorded.",
+      "outcome": "pass",
+      "stage": "case"
+    },
+    {
+      "detail": "Rust compiler and target library closure match their pin.",
+      "outcome": "pass",
+      "stage": "rust-closure"
+    },
+    {
+      "detail": "Linker, helpers, and build sysroot match their pin.",
+      "outcome": "pass",
+      "stage": "linker-closure"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "rustc-version"
+    },
+    {
+      "detail": "Rust compiler version matches its pin.",
+      "outcome": "pass",
+      "stage": "rustc-version-pin"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "build-reference"
+    },
+    {
+      "detail": "ELF64 machine, byte order, and interpreter match the profile.",
+      "outcome": "pass",
+      "stage": "elf-reference"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "build-candidate"
+    },
+    {
+      "detail": "ELF64 machine, byte order, and interpreter match the profile.",
+      "outcome": "pass",
+      "stage": "elf-candidate"
+    },
+    {
+      "detail": "Guest interpreter exists inside the guest root.",
+      "outcome": "pass",
+      "stage": "guest-loader"
+    },
+    {
+      "detail": "Guest loader, libc, libgcc, and sysroot match their pin.",
+      "outcome": "pass",
+      "stage": "guest-closure"
+    },
+    {
+      "detail": "Static QEMU and its closure match their pin.",
+      "outcome": "pass",
+      "stage": "runner-closure"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "runner-version"
+    },
+    {
+      "detail": "QEMU version matches its pin.",
+      "outcome": "pass",
+      "stage": "runner-version-pin"
+    },
+    {
+      "detail": "The exact verified binary is ready for launch.",
+      "outcome": "pass",
+      "stage": "launch-pin-reference"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "execute-reference"
+    },
+    {
+      "detail": "Guest returned rows and a runtime witness.",
+      "outcome": "pass",
+      "stage": "decode-reference"
+    },
+    {
+      "detail": "Every guest row matches the interpreter.",
+      "outcome": "pass",
+      "stage": "model-reference"
+    },
+    {
+      "detail": "Expected witness 0x01234567, observed 0x67452301.",
+      "outcome": "fail",
+      "stage": "endian-reference"
+    },
+    {
+      "detail": "The exact verified binary is ready for launch.",
+      "outcome": "pass",
+      "stage": "launch-pin-candidate"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "execute-candidate"
+    },
+    {
+      "detail": "Guest returned rows and a runtime witness.",
+      "outcome": "pass",
+      "stage": "decode-candidate"
+    },
+    {
+      "detail": "Every guest row matches the interpreter.",
+      "outcome": "pass",
+      "stage": "model-candidate"
+    },
+    {
+      "detail": "Expected witness 0x01234567, observed 0x67452301.",
+      "outcome": "fail",
+      "stage": "endian-candidate"
+    }
+  ],
+  "outcome": "fail",
+  "passed": false,
+  "profile": {
+    "cpu": "max",
+    "endian": "big",
+    "interpreter": "/lib/ld64.so.1",
+    "machine": 22,
+    "runner": "qemu-s390x",
+    "target": "s390x-unknown-linux-gnu",
+    "witness": 19088743
+  },
+  "runner": {
+    "blake3": "9ded3f727904c348d96f4e2d532d0d1553223531b25b67ea25aaec7756e1082b",
+    "path": "/opt/runner/s390x/bin/qemu-s390x"
+  },
+  "rustc": {
+    "blake3": "7e2167ea49938581e1fee436f5d93f30f467361f1983aa82a7abf79ababcbfe2",
+    "path": "/opt/rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/bin/rustc"
+  },
+  "schema": 1,
+  "source": {
+    "blake3": "4f694088336d466b91ede58fb564335b93c7cd8d4233f0cf09a9d7aba5b2a536",
+    "path": "/work/runs/control-endian-s390x-1/saved-target.rs"
+  },
+  "target": "s390x-unknown-linux-gnu"
+}

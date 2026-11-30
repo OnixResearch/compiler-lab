@@ -1,0 +1,16 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "termination": {
+    "schema": 1,
+    "state": {
+      "kind": "exit",
+      "code": 0
+    }
+  },
+  "stdout": "qemu-riscv64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)\nCopyright (c) 2003-2023 Fabrice Bellard and the QEMU Project developers\n",
+  "stderr": "",
+  "stdout_utf8": true,
+  "stderr_utf8": true,
+  "elapsed_ms": 10
+}
