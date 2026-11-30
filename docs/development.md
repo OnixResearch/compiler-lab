@@ -55,6 +55,16 @@ python3 nix/check-docs.py
 Rust test builds use a 120-second default process timeout, so host load cannot change a test outcome.
 `nix/check-docs.py` fails on a missing relative link, a missing anchor, a missing research-branch evidence file, or a shell block that bash cannot parse.
 
+To run the documentation contracts in the project shell:
+
+```sh
+cargo test --locked --bin compiler-lab --test docs_cli_contract documented_
+```
+
+The unit tests check the command tree in process. The integration tests start the CLI that Cargo builds for the selected target directory.
+You can set `CARGO_TARGET_DIR`. No separate `cargo build` is necessary.
+The Rocq and F* contracts use the OCaml compiler and libraries from the project shell.
+
 The `format` flake check is stricter: it formats every `*.nix` file under `nix/`, so a new file joins it without an edit.
 
 Use `--offline` for Cargo checks only after dependency setup.
@@ -137,15 +147,23 @@ Pin every lane tool once:
 python3 nix/setup-lane-tools.py
 ```
 
-The command runs `nix build --out-link .tools/lane-tools/<name> .#laneTools.<name>` for 27 tools.
-That flake output stays outside `packages`, because flake checks need every package to be one derivation.
-It writes `.tools/lane-tools/manifest.json` with each resolved path and version.
+The installer reads the [lane packages](../nix/lane-tools.nix) for the current Nix system. Only Darwin needs `cctools` for `install_name_tool`.
+
+The installer pins the selected output of each package in `.#laneTools.<system>`. Nix adds a suffix for each output other than `out`.
+For example, `.tools/lane-tools/llvm-dev-dev` pins the `dev` output of `llvm-dev`.
+
+The manifest at `.tools/lane-tools/manifest.json` records each resolved package path and binary version label.
 A probe that prints no digit also records the store name, so drift stays detectable.
-Verify that the out-links and the manifest still agree, for example after a flake update:
+To check the installed pins:
 
 ```sh
 python3 nix/setup-lane-tools.py --verify
 ```
+
+`--verify` rejects missing or extra packages in the manifest. It checks the package links, binary names, and version labels against the recorded values.
+
+The check does not establish that a new lockfile selects the same store paths. To refresh the pins, run setup without `--verify`.
+Use the same command if an older manifest lacks `extraction-env` or records an absent `llvm-dev` link.
 
 Then rerun every differential lane from pinned tools only:
 
@@ -153,14 +171,35 @@ Then rerun every differential lane from pinned tools only:
 nix/rerun-lanes.sh 3
 ```
 
-That script verifies the pins, copies the manifest beside the reports, and builds its PATH from the out-links.
-It needs no dev shell.
+Both runners select `bin` directories from the recorded store paths in package name order. They ignore extra directories under `.tools/lane-tools`.
+System directories come last for host utilities. Each required lane command must exist in a recorded package.
+
+To inspect the search path for a command, use `python3 nix/setup-lane-tools.py --runner-path ocamlopt`.
+This mode checks the existing pins or installs them if the manifest is absent. It prints the path on standard output.
+
+The differential runner needs no dev shell.
+It builds the CLI once with the pinned Cargo and prints the executable path from the build report.
+All four lanes use that executable. You can set `CARGO_TARGET_DIR` and select the native triple with `CARGO_BUILD_TARGET`.
+
+The script copies the tool manifest beside the reports.
 It runs the `verilog`, `datalog`, `prolog`, and `chicken` lanes into `runs/lanes-rerun-<stamp>`.
 Run the language boundary suite the same way:
 
 ```sh
 nix/rerun-boundary.sh
 ```
+
+The runner selects the `source_languages` test target from its own checkout, even if you start it from a different Cargo project.
+To execute one boundary test:
+
+```sh
+nix/rerun-boundary.sh --exact verilog_mixed_signed_ternary_mutation_produces_a_mismatch
+```
+
+Use `--list` to see which tests match without execution. A run with no matching tests returns an error, even if Cargo reports success.
+
+The `extraction-env` pin supplies the library search paths for Rocq, Zarith, and the F* runtime.
+The extraction tests use those paths instead of local OCaml installations.
 
 That suite holds 18 language boundary tests and takes about 18 minutes.
 The Lean toolchain arrives through elan instead, so this pin does not cover it.
@@ -198,6 +237,31 @@ A generator change fails that test when more than 2% of the mutants are silent.
 The test also fails when a dependence, branch, operand, or distinct-result floor drops.
 Read the floors in [`detection.rs`](../src/detection.rs).
 
+### Omitted stores in bounded-buffer cases
+
+Use the bounded-buffer profile to measure one omitted write per static store site:
+
+```sh
+./target/debug/compiler-lab generator-metrics --generation bounded-buffers --seed 1 --size 24 --cases 32
+```
+
+The reference and mutant use the same input row and input buffer. Each call starts with a zeroed output buffer.
+The mutant omits only the selected write. It keeps the accumulator, the checksum update, and every other instruction.
+The metric compares the return word and every output word on each row.
+
+Each site has one outcome:
+
+- `detected`: At least one word differs. `first_difference` records the row, output index, expected word, and observed word. A null output index identifies the return word.
+- `overwritten`: No final word differs. `by_step` identifies the next unconditional store to the same fixed index.
+- `undetected-on-inputs`: No final word differs on the saved rows, and no later store overwrites that index.
+
+Row, step, and buffer indices start at zero. A case with no stores contributes no mutant and has a null detection rate.
+The [32-seed report](../validation/store_omissions/receipt.json) covers 65 stores under `bounded-buffers-v1`.
+The output buffer exposed 45 omissions. Later stores overwrote the other 20. No return word changed.
+
+For seed 2, steps 5, 11, and 25 write output word 0. Only omission of step 25 changes the final word.
+These counts measure model faults on the saved rows, not compiler defects. The scalar detection rates and thresholds stay separate.
+
 ## Run nightly campaigns and planted-bug controls
 
 [`nix/campaign.py`](../nix/campaign.py) runs one campaign over several lanes and sizes.
@@ -218,6 +282,7 @@ A missing tool fails the sweep, so the nightly never reports a silent pass.
 `report.json` records cases per hour, each failing seed, and its failure bundle.
 It also records the generator metrics of the profile.
 `summary.md` holds the same facts as a table.
+If a lane stops without a final `campaign.json`, the driver reports `error` and counts only the [committed cases](results.md#campaign-reports).
 The command exits with status 1 when a run fails or stays unverified.
 
 [`nix/planted-bugs.py`](../nix/planted-bugs.py) is the control for the campaign itself.
