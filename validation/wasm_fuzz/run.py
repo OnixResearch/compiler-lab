@@ -4,13 +4,17 @@
 import argparse
 import hashlib
 import json
-import os
-import subprocess
+import shlex
+import shutil
 import sys
+import tempfile
+from collections import Counter
 from pathlib import Path
 
-SCHEMA = "compiler-lab.wasm-fuzz-receipt/v1"
-ROOT = Path(__file__).resolve().parent.parent.parent
+from observations import CALLS, FUEL, LANE, ROOT, TYPED_F, call_row, fault_probe, run
+
+SCHEMA = "compiler-lab.wasm-fuzz-receipt/v2"
+PREDICATE = "winch-plus-one-i32/v2"
 SEEDS = [f"wasm-seed-{index}" for index in range(12)]
 PROFILE = [
     "--min-memories", "0", "--max-memories", "0",
@@ -27,319 +31,215 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def run(command, timeout, cwd=None, stdin=None):
-    try:
-        return subprocess.run(
-            command,
-            cwd=cwd,
-            input=stdin,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except FileNotFoundError as error:
-        return subprocess.CompletedProcess(command, 127, "", str(error))
+def coverage(wasm_tools, module, timeout):
+    result = run([wasm_tools, "print", module], timeout)
+    if result["exit"] != 0:
+        return None
+    return {name: result["stdout"].count(" " + name + " ") for name in ("br", "br_if", "br_table", "call")}
 
 
-def invoke(wasmtime, compiler, module, export, args, timeout):
-    result = run(
-        [
-            str(wasmtime),
-            "run",
-            "-C",
-            f"compiler={compiler}",
-            "--invoke",
-            export,
-            str(module),
-            *[str(arg) for arg in args],
-        ],
-        timeout,
-    )
-    return {
-        "exit": result.returncode,
-        "stdout": result.stdout.strip(),
-        "stderr": result.stderr.strip().splitlines(),
-    }
-
-
-def invoke_wasmi(wasmi, module, export, args, timeout):
-    result = run(
-        [str(wasmi), "--invoke", export, str(module), *[str(arg) for arg in args]],
-        timeout,
-    )
-    return {
-        "exit": result.returncode,
-        "stdout": result.stdout.strip(),
-        "stderr": result.stderr.strip().splitlines(),
-    }
-
-
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--wasm-tools", default="wasm-tools")
-    parser.add_argument("--wasmtime", default="wasmtime")
-    parser.add_argument("--wasmi", default="wasmi")
-    parser.add_argument("--replay", default="")
-    parser.add_argument("--out", default="validation/wasm_fuzz/receipt.json")
-    parser.add_argument("--timeout", type=float, default=120)
-    args = parser.parse_args()
-    lane = Path(__file__).resolve().parent
-    out = Path(args.out)
-    if not out.is_absolute():
-        out = ROOT / out
-    work = ROOT / "runs" / "wasm-fuzz"
-    work.mkdir(parents=True, exist_ok=True)
-    exports = lane / "fixtures" / "exports.wat"
-
+def corpus(tools, work, name, timeout):
+    numeric = name == "numeric"
+    profile = [*PROFILE, "--disallow-traps", "true"] if numeric else PROFILE
+    exports = LANE / "fixtures" / "exports.wat"
     cases = []
+    counts = Counter()
+    word_calls = set()
+    hashes = set()
     for seed in SEEDS:
-        module = work / f"{seed}.wasm"
-        result = run(
-            [
-                args.wasm_tools,
-                "smith",
-                "--exports",
-                str(exports),
-                *PROFILE,
-                "-o",
-                str(module),
-            ],
-            args.timeout,
-            stdin=seed,
-        )
-        if result.returncode != 0:
-            cases.append({"seed": seed, "outcome": "generator-failure"})
+        data = hashlib.shake_256(seed.encode()).digest(512) if numeric else seed.encode()
+        module = work / f"{name}-{seed}.wasm"
+        case = {"seed": seed, "input_sha256": hashlib.sha256(data).hexdigest()}
+        cases.append(case)
+        generation = run([tools["wasm_tools"], "smith", "--exports", exports, *profile, "-o", module], timeout, data)
+        if generation["exit"] != 0 or not module.is_file():
+            case.update(outcome="generator-failure", generator=generation)
             continue
-        cranelift = invoke(args.wasmtime, "cranelift", module, "f", [3, 5], args.timeout)
-        winch = invoke(args.wasmtime, "winch", module, "f", [3, 5], args.timeout)
-        wasmi = invoke_wasmi(args.wasmi, module, "f", [3, 5], args.timeout)
-        f_zero = invoke(args.wasmtime, "cranelift", module, "f", [0, 0], args.timeout)
-        f_zero_winch = invoke(args.wasmtime, "winch", module, "f", [0, 0], args.timeout)
-        f_zero_wasmi = invoke_wasmi(args.wasmi, module, "f", [0, 0], args.timeout)
-        g = invoke(args.wasmtime, "cranelift", module, "g", [7], args.timeout)
-        g_winch = invoke(args.wasmtime, "winch", module, "g", [7], args.timeout)
-        g_wasmi = invoke_wasmi(args.wasmi, module, "g", [7], args.timeout)
-        same_trap = (
-            "unreachable" in " ".join(cranelift["stderr"])
-            and "unreachable" in " ".join(winch["stderr"])
-            and "unreachable" in " ".join(wasmi["stderr"])
-        )
-        printed = run([args.wasm_tools, "print", str(module)], args.timeout)
-        wat = printed.stdout
-        coverage = {
-            name: wat.count(" " + name + " ")
-            for name in ("br", "br_if", "br_table", "call")
-        }
-        cases.append(
-            {
-                "seed": seed,
-                "coverage": coverage,
-                "outcome": "completed",
-                "module": str(module.relative_to(ROOT)),
-                "module_sha256": digest(module),
-                "cranelift": cranelift,
-                "winch": winch,
-                "wasmi": wasmi,
-                "f_zero": f_zero,
-                "f_zero_winch": f_zero_winch,
-                "f_zero_wasmi": f_zero_wasmi,
-                "g": g,
-                "g_winch": g_winch,
-                "g_wasmi": g_wasmi,
-                "same_trap": same_trap,
-                "agreement": cranelift["stdout"] == winch["stdout"]
-                and cranelift["stdout"] == winch["stdout"]
-                and same_trap,
-                "interpreter_agreement": cranelift["stdout"] == wasmi["stdout"]
-                and f_zero["stdout"] == f_zero_wasmi["stdout"]
-                and g["stdout"] == g_wasmi["stdout"]
-                and cranelift["stdout"] == wasmi["stdout"]
-                and ("unreachable" in " ".join(wasmi["stderr"]))
-                == ("unreachable" in " ".join(cranelift["stderr"])),
-            }
-        )
-
-    fault_script = work / "fault.sh"
-    fault_script.write_text(
-        "#!/bin/sh\n"
-        f'"{args.wasm_tools}" print "$1" 2>/dev/null | grep -q \'export "f"\' || exit 1\n'
-        f'cranelift=$("{args.wasmtime}" run -C compiler=cranelift --invoke f "$1" 3 5 2>/dev/null)\n'
-        f'winch=$("{args.wasmtime}" run -C compiler=winch --invoke f "$1" 3 5 2>/dev/null)\n'
-        'altered=$((winch + 1))\n'
-        '[ "$altered" != "$cranelift" ]\n'
-    )
-    fault_script.chmod(0o755)
-    labeled = cases[0] if cases and cases[0]["outcome"] == "completed" else None
-    fault = {"outcome": "unavailable"}
-    if labeled is not None:
-        original = ROOT / labeled["module"]
-        shrunken = work / "shrunken.wasm"
-        shrink = run(
-            [args.wasm_tools, "shrink", str(fault_script), str(original), "-o", str(shrunken)],
-            args.timeout,
-        )
-        fault = {
-            "outcome": "shrunk" if shrink.returncode == 0 and shrunken.is_file() else "shrink-failure",
-            "original": labeled["module"],
-            "original_sha256": labeled["module_sha256"],
-            "shrunken": str(shrunken.relative_to(ROOT)) if shrunken.is_file() else None,
-            "shrunken_sha256": digest(shrunken) if shrunken.is_file() else None,
-            "exit": shrink.returncode,
-            "stderr": shrink.stderr.strip().splitlines()[-2:],
-        }
-
-    loop_module = lane / "fixtures" / "loop.wat"
-    fuel_results = {}
-    for name, compiler in (("cranelift", "cranelift"), ("winch", "winch")):
-        result = run(
-            [
-                args.wasmtime,
-                "run",
-                "-C",
-                f"compiler={compiler}",
-                "-W",
-                "fuel=1000",
-                "--invoke",
-                "f",
-                str(loop_module),
-                "3",
-                "5",
-            ],
-            args.timeout,
-        )
-        fuel_results[name] = {
-            "exit": result.returncode,
-            "stderr": result.stderr.strip().splitlines(),
-        }
-    wasmi_fuel = run(
-        [args.wasmi, "--fuel", "1000", "--invoke", "f", str(loop_module), "3", "5"],
-        args.timeout,
-    )
-    fuel_results["wasmi"] = {
-        "exit": wasmi_fuel.returncode,
-        "stderr": wasmi_fuel.stderr.strip().splitlines(),
-    }
-    exhausted = all(
-        "all fuel consumed" in " ".join(item["stderr"])
-        for item in fuel_results.values()
-    )
-    fuel = {
-        "outcome": "inconclusive" if exhausted else "unexpected",
-        "results": fuel_results,
+        relative = module.relative_to(ROOT)
+        rows = [call_row(tools, relative, call, timeout) for call in CALLS]
+        case.update(module=str(relative), module_sha256=digest(module), rows=rows,
+                    coverage=coverage(tools["wasm_tools"], relative, timeout))
+        hashes.add(case["module_sha256"])
+        for index, row in enumerate(rows):
+            counts[row["verdict"]] += 1
+            if row["verdict"] == "matched-word":
+                word_calls.add(index)
+        verdicts = {row["verdict"] for row in rows}
+        if case["coverage"] is None or verdicts & {"error", "mismatch"}:
+            case["outcome"] = "fail"
+        elif "inconclusive-fuel" in verdicts:
+            case["outcome"] = "inconclusive"
+        else:
+            case["outcome"] = "compared"
+    ok = all(case["outcome"] in ("compared", "inconclusive") for case in cases)
+    if numeric:
+        ok = ok and len(word_calls) == len(CALLS) and len(hashes) == len(SEEDS)
+    else:
+        ok = ok and counts["matched-word"] + counts["matched-trap"] > 0
+    return {
+        "profile": profile, "seed_input": "SHAKE256(seed, 512 bytes)" if numeric else "UTF-8 seed",
+        "cases": cases, "summary": {"distinct_modules": len(hashes), "rows": dict(counts), "accepted": ok},
     }
 
-    branch_module = lane / "fixtures" / "branch.wat"
-    branch_print = run([args.wasm_tools, "print", str(branch_module)], args.timeout)
-    branch_wat = branch_print.stdout
-    branch_coverage = {
-        name: branch_wat.count(" " + name + " ")
-        for name in ("br", "br_if", "br_table", "call")
-    }
-    branch_cranelift = invoke(args.wasmtime, "cranelift", branch_module, "f", [3, 5], args.timeout)
-    branch_winch = invoke(args.wasmtime, "winch", branch_module, "f", [3, 5], args.timeout)
-    branch_wasmi = invoke_wasmi(args.wasmi, branch_module, "f", [3, 5], args.timeout)
-    branch = {
-        "coverage": branch_coverage,
-        "cranelift": branch_cranelift,
-        "winch": branch_winch,
-        "wasmi": branch_wasmi,
-        "agreement": branch_cranelift["stdout"] == branch_winch["stdout"]
-        and branch_cranelift["stdout"] == branch_wasmi["stdout"],
-    }
 
+def predicate_spec():
+    export, args, bits = CALLS[0]
+    return {"kind": PREDICATE, "export": export, "args": args, "bits": bits, "fuel": FUEL,
+            "caller_sha256": digest(TYPED_F)}
+
+
+def fault_artifact(tools, module, timeout):
+    probe = fault_probe(tools, module, timeout)
+    row = call_row(tools, module, CALLS[0], timeout)
+    words = probe["words"]
+    reproduced = (words is not None and row["verdict"] == "matched-word"
+                  and words["cranelift"] == row["engines"]["wasmi"]["value"])
+    data = module.read_bytes()
+    return {"sha256": hashlib.sha256(data).hexdigest(), "wasm_hex": data.hex(), "size": len(data),
+            "probe": probe, "row": row, "reproduced": reproduced}
+
+
+def reduce_fault(tools, work, cases, timeout):
+    # Select a numeric f(3, 5), not a seed that only exercises a trap.
+    case = next((case for case in cases if case.get("rows") and case["rows"][0]["verdict"] == "matched-word"), None)
+    fault = {"predicate": predicate_spec(), "outcome": "not-reproduced"}
+    if case is None:
+        return fault
+    original = ROOT / case["module"]
+    fault.update(seed=case["seed"], original=fault_artifact(tools, original, timeout))
+    if not fault["original"]["reproduced"]:
+        return fault
+    # wasm-tools takes a single predicate executable. Quote every fixed argument.
+    script = work / "fault.sh"
+    prefix = [sys.executable, str(Path(__file__).resolve()), "--wasmtime", tools["wasmtime"],
+              "--timeout", str(timeout), "--predicate"]
+    script.write_text("#!/bin/sh\nexec " + shlex.join(prefix) + ' "$1"\n')
+    script.chmod(0o755)
+    reduced = work / "reduced-i32.wasm"
+    reduced.unlink(missing_ok=True)
+    shrink = run([tools["wasm_tools"], "shrink", "--attempts", "64", str(script), original, "-o", reduced], timeout)
+    fault.update(shrink=shrink, outcome="shrink-failure")
+    if shrink["exit"] == 0 and reduced.is_file():
+        artifact = fault_artifact(tools, reduced, timeout)
+        fault["shrunken"] = artifact
+        if artifact["reproduced"] and artifact["size"] < fault["original"]["size"]:
+            fault["outcome"] = "shrunk"
+    return fault
+
+
+def replay(previous, tools, identities, timeout):
+    """Replay the retained bytes. Do not regenerate either module."""
+    checks = {"schema": previous.get("schema") == SCHEMA}
+    fault = previous.get("fault") or {}
+    checks["predicate"] = fault.get("predicate") == predicate_spec() and fault.get("outcome") == "shrunk"
+    checks["tools"] = all(identities[name] == previous.get("tools", {}).get(name) for name in identities)
+    observed = {}
+    if all(checks.values()):
+        with tempfile.TemporaryDirectory(prefix="wasm-replay-") as temp:
+            for label in ("original", "shrunken"):
+                saved = fault.get(label, {})
+                try:
+                    data = bytes.fromhex(saved["wasm_hex"])
+                except (KeyError, ValueError, TypeError):
+                    data = b""
+                checks[label] = (bool(data) and len(data) == saved.get("size")
+                                 and hashlib.sha256(data).hexdigest() == saved.get("sha256"))
+                if checks[label]:
+                    path = Path(temp) / f"{label}.wasm"
+                    path.write_bytes(data)
+                    actual = fault_artifact(tools, path, timeout)
+                    observed[label] = actual
+                    checks[label] = actual["reproduced"] and actual == saved
+            checks["smaller"] = (all(label in observed for label in ("original", "shrunken"))
+                                 and observed["shrunken"]["size"] < observed["original"]["size"])
+    return {"checks": checks, "observed": observed, "status": "pass" if all(checks.values()) else "fail"}
+
+
+def controls(tools, work, timeout):
+    validate = [tools["wasm_tools"], "validate"]
     invalid = work / "invalid.wasm"
     invalid.write_bytes(b"\x00asm\x01\x00\x00\x00\xff\xff\xff\xff")
     simd = work / "simd.wat"
-    simd.write_text(
-        "(module (func (export \"f\") (result i32)"
-        " (i32x4.extract_lane 0 (v128.const i32x4 3 3 3 3))))"
-    )
-    controls = {
-        "malformed": "malformed"
-        if run(
-            [args.wasm_tools, "validate", str(work / "missing.wasm")], args.timeout
-        ).returncode
-        != 0
-        else "accepted",
-        "invalid": "invalid"
-        if run([args.wasm_tools, "validate", str(invalid)], args.timeout).returncode
-        != 0
-        else "accepted",
-        "unsupported": "unsupported"
-        if run([args.wasm_tools, "validate", str(simd)], args.timeout).returncode == 0
-        else "rejected",
-        "missing_engine": "unavailable"
-        if run([str(work / "missing-wasmtime"), "--version"], args.timeout).returncode != 0
-        else "accepted",
+    simd.write_text('(module (func (export "f") (result i32) (i32x4.extract_lane 0 (v128.const i32x4 3 3 3 3))))')
+    missing = work / "missing.wasm"
+    def rejected(args):
+        code = run([*validate, *args], timeout)["exit"]
+        return code is not None and code > 0
+
+    return {
+        "malformed": not missing.exists() and rejected([missing]),
+        "invalid": rejected([invalid]),
+        "unsupported": run([*validate, simd], timeout)["exit"] == 0 and rejected(["--features=-simd,-relaxed-simd", simd]),
+        "missing_engine": run([work / "missing-wasmtime", "--version"], timeout).get("error") == "unavailable",
     }
 
-    summary = {
-        "cases": len(cases),
-        "agreement": sum(1 for case in cases if case.get("agreement")),
-        "interpreter_agreement": sum(
-            1 for case in cases if case.get("interpreter_agreement")
-        ),
-        "fault": fault["outcome"],
-        "fuel": fuel["outcome"],
-        "controls": controls,
-    }
-    summary["status"] = (
-        "pass"
-        if all(case.get("outcome") == "completed" for case in cases)
-        and all(case.get("agreement") for case in cases)
-        and all(case.get("interpreter_agreement") for case in cases)
-        and fault["outcome"] == "shrunk"
-        and controls["malformed"] == "malformed"
-        and controls["invalid"] == "invalid"
-        and controls["unsupported"] == "unsupported"
-        and controls["missing_engine"] == "unavailable"
-        else "fail"
-    )
-    receipt = {
-        "schema": SCHEMA,
-        "interpreter": {
-            "wasmi": run([args.wasmi, "--version"], args.timeout).stdout.strip()
-        },
-        "exports": {"path": str(exports.relative_to(ROOT)), "sha256": digest(exports)},
-        "profile": PROFILE,
-        "cases": cases,
-        "coverage": {
-            name: sum(case.get("coverage", {}).get(name, 0) for case in cases)
-            for name in ("br", "br_if", "br_table", "call")
-        },
-        "fault": fault,
-        "fuel": fuel,
-        "branch": branch,
-        "controls": controls,
-        "summary": summary,
-        "limits": [
-            "Cranelift and Winch share Wasmtime.",
-            "The profile covers integer arguments to the f export only.",
-            "A trap is normalized as the unreachable message.",
-            "The faulty adapter is synthetic and labeled.",
-        ],
-    }
+
+def campaign(tools, timeout):
+    work = ROOT / "runs" / "wasm-fuzz"
+    work.mkdir(parents=True, exist_ok=True)
+    corpora = {name: corpus(tools, work, name, timeout) for name in ("legacy", "numeric")}
+    fault = reduce_fault(tools, work, corpora["numeric"]["cases"], timeout)
+    loop = call_row(tools, LANE / "fixtures" / "loop.wat", CALLS[0], timeout, fuel=1000)
+    module = LANE / "fixtures" / "branch.wat"
+    branch = {"coverage": coverage(tools["wasm_tools"], module, timeout),
+              "rows": [call_row(tools, module, call, timeout) for call in CALLS]}
+    branch_ok = all(row["verdict"] == "matched-word" and row["engines"]["cranelift"]["value"] == expected
+                    for row, expected in zip(branch["rows"], (3, 0, 7), strict=True))
+    control = controls(tools, work, timeout)
+    ok = (all(result["summary"]["accepted"] for result in corpora.values()) and fault["outcome"] == "shrunk"
+          and all(r["kind"] == "fuel" for r in loop["engines"].values()) and branch_ok
+          and branch["coverage"] is not None and all(control.values()))
+    return {"fuel_per_call": FUEL, "exports_sha256": digest(LANE / "fixtures" / "exports.wat"), "corpora": corpora,
+            "fault": fault, "fuel_control": loop, "branch_control": branch, "controls": control,
+            "status": "pass" if ok else "fail"}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wasm-tools", default="wasm-tools")
+    parser.add_argument("--wasmtime", default="wasmtime")
+    parser.add_argument("--wasmi", default="wasmi")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--replay", type=Path, help="Replay the original and reduced modules embedded in a v2 receipt")
+    mode.add_argument("--predicate", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--timeout", type=float, default=120)
+    args = parser.parse_args()
+    if not 0 < args.timeout <= 3600:
+        parser.error("--timeout must be positive and at most 3600 seconds")
+    if args.predicate:
+        probe = fault_probe({"wasmtime": args.wasmtime}, args.predicate.resolve(), args.timeout)
+        return 0 if probe["words"] is not None else 1
+    out = args.out or LANE / ("receipt-replay.json" if args.replay else "receipt.json")
+    if args.replay and out.resolve() == args.replay.resolve():
+        parser.error("--out must differ from --replay")
+    identities = {}
+    tools = {}
+    for name in (("wasmtime", "wasmi") if args.replay else ("wasm_tools", "wasmtime", "wasmi")):
+        binary = shutil.which(getattr(args, name))
+        if binary:
+            tools[name] = str(Path(binary).resolve())
+            version = run([tools[name], "--version"], args.timeout)
+            if version["exit"] == 0 and version["stdout"].strip():
+                identities[name] = {"version": version["stdout"].strip(), "sha256": digest(tools[name])}
+                continue
+        identities[name] = {"error": "unavailable", "requested": getattr(args, name)}
+    if any("error" in identity for identity in identities.values()):
+        result = {"status": "unavailable"}
+    elif args.replay:
+        previous = json.loads(args.replay.read_text())
+        result = replay(previous, tools, identities, args.timeout)
+        result["receipt_sha256"] = digest(args.replay)
+    else:
+        result = campaign(tools, args.timeout)
+    receipt = {"schema": "compiler-lab.wasm-fuzz-replay/v2" if args.replay else SCHEMA, "tools": identities, **result}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(receipt, indent=2) + "\n")
-    if args.replay:
-        previous = json.loads(Path(args.replay).read_text())
-        shrunken_path = (previous.get("fault") or {}).get("shrunken")
-        checks = {"fault": previous.get("fault") == fault}
-        if shrunken_path:
-            module = ROOT / shrunken_path
-            predicate = run([str(fault_script), str(module)], args.timeout)
-            checks["predicate"] = predicate.returncode == 0
-            cranelift = invoke(args.wasmtime, "cranelift", module, "f", [3, 5], args.timeout)
-            wasmi = invoke_wasmi(args.wasmi, module, "f", [3, 5], args.timeout)
-            checks["engines"] = cranelift["stdout"] == wasmi["stdout"]
-        ok = all(checks.values())
-        print(f"replay: {ok}, checks={checks}")
-        if not ok:
-            sys.exit(1)
-    print(f"wasm-fuzz: {summary}")
-    print(f"wrote {out}")
+    for name, entry in result.get("corpora", {}).items():
+        print(f"{name}: {entry['summary']}")
+    print(f"wasm-fuzz: {result['status']}. Report: {out}")
+    return 0 if result["status"] == "pass" else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
