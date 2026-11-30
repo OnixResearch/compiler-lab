@@ -18,6 +18,7 @@ pub(super) fn command(
 ) -> Result<(Command, Option<String>)> {
     match isolation {
         Isolation::Unavailable => anyhow::bail!("No security isolation is available"),
+        Isolation::Linux => anyhow::bail!("Linux commands require the verified native candidate gate"),
         Isolation::Darwin => {
             ensure!(
                 std::env::consts::OS == "macos" && std::env::consts::ARCH == "aarch64",

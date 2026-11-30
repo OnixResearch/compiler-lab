@@ -2,6 +2,7 @@
 mod comparison;
 mod inspect;
 mod isolation;
+mod linux;
 mod runner;
 
 use crate::case::Case;
@@ -35,6 +36,8 @@ fn case_profile(case: &Case) -> &'static str {
 pub enum Isolation {
     Darwin,
     AppleContainer,
+    /// Native Linux AArch64 isolation with rootless Bubblewrap and the Debian 13 ARM64 toolchain.
+    Linux,
     Unavailable,
 }
 
@@ -54,6 +57,7 @@ pub struct Options {
     /// Return evaluator feedback without scored inputs.
     #[arg(long, requires = "comparison")]
     pub feedback: bool,
+    /// OS security boundary. Select linux on a supported Linux AArch64 host.
     #[arg(long, value_enum, default_value = "darwin")]
     pub isolation: Isolation,
     #[arg(long, default_value = "probe:x")]
@@ -445,6 +449,11 @@ fn run_single(options: Options, case_bytes: Option<Vec<u8>>) -> Result<bool> {
                 .map_or("unverified", |stop| stop.outcome)
         );
         report["detail"] = json!(crate::validation::sentence(format!("{error:#}")));
+        if options.isolation == Isolation::Linux && report["outcome"] == "isolation_unavailable" {
+            report["linux_isolation"]["status"] = json!("unavailable");
+            report["linux_isolation"]["detail"] = report["detail"].clone();
+            session.write("linux-isolation.json", &report["linux_isolation"])?;
+        }
     }
     let elapsed = started.elapsed().as_secs_f64() * 1000.0;
     report["timings_ms"]["evaluation_total"] = json!(elapsed);
@@ -540,6 +549,15 @@ fn evaluate(
                 ));
             }
         }
+        if options.isolation == Isolation::Linux
+            && let Some(expected) = previous["object_sha256"].as_str()
+        {
+            let object = read_limited(&root.join("candidate.o"), 4 * 1024 * 1024)
+                .map_err(|error| stop("replay_identity_mismatch", format!("{error:#}")))?;
+            if digest(&object) != expected {
+                return Err(stop("replay_identity_mismatch", "Retained ELF object bytes differ"));
+            }
+        }
         report["previous_identity"] = previous;
     }
     session.write("retained.json", &retained)?;
@@ -569,67 +587,74 @@ fn evaluate(
         ));
     }
     let setup = Instant::now();
-    let compiler = if options.isolation == Isolation::AppleContainer {
-        options.assembler.clone()
+    let linux = if options.isolation == Isolation::Linux {
+        Some(linux::prepare(session, options, report)?)
     } else {
-        find_tool(
-            options
-                .assembler
-                .to_str()
-                .context("The compiler path is not UTF-8")?,
-        )
-        .map_err(|error| stop("toolchain_unavailable", format!("{error:#}")))?
+        None
     };
-    let version = isolated(
-        session,
-        options,
-        "compiler-identity",
-        &compiler,
-        &["--version".into()],
-        true,
-    )?;
-    classify(
-        &version,
-        "isolation_unavailable",
-        "the compiler identity probe",
-    )?;
-    report["tools"] = json!({"assembler": compiler, "version": version.stdout,
-        "executable_sha256": file_digest(&compiler).ok(),
-        "compiler_lab_executable_sha256": file_digest(&std::env::current_exe()?)?});
-    if options.isolation == Isolation::AppleContainer {
-        let mut inspect = Command::new(find_tool("container")?);
-        inspect.args(["image", "inspect", &options.image]);
-        let identity = session.run("container-image-identity", &mut inspect)?;
-        classify(
-            &identity,
-            "isolation_unavailable",
-            "the container image probe",
-        )?;
-        session.write("container-image-identity.json", &identity)?;
-    }
-    report["timings_ms"]["isolation_setup"] = json!(setup.elapsed().as_secs_f64() * 1000.0);
-    let assembly_start = Instant::now();
     let target = if options.isolation == Isolation::Darwin {
         "aarch64-apple-darwin"
     } else {
-        "aarch64-unknown-linux-gnu"
+        linux::TARGET
     };
-    let input = isolation::work_path(options.isolation, &session.root, "candidate.s");
-    let object = isolation::work_path(options.isolation, &session.root, "candidate.o");
-    let arguments = vec![
-        "-target".into(),
-        target.into(),
-        "-c".into(),
-        "-x".into(),
-        "assembler".into(),
-        input,
-        "-o".into(),
-        object,
-    ];
-    let output = isolated(session, options, "assembly", &compiler, &arguments, true)?;
-    report["timings_ms"]["assembly"] = json!(assembly_start.elapsed().as_secs_f64() * 1000.0);
-    classify(&output, "malformed_assembly", "the assembler")?;
-    let object_bytes = read_limited(&session.root.join("candidate.o"), 4 * 1024 * 1024)?;
+    let (compiler, version, arguments, object_bytes) = if let Some(linux) = &linux {
+        report["timings_ms"]["isolation_setup"] = json!(setup.elapsed().as_secs_f64() * 1000.0);
+        let (version, arguments, object_bytes) = linux.assemble(session, report)?;
+        (None, version, arguments, object_bytes)
+    } else {
+        let compiler = if options.isolation == Isolation::AppleContainer {
+            options.assembler.clone()
+        } else {
+            find_tool(
+                options
+                    .assembler
+                    .to_str()
+                    .context("The compiler path is not UTF-8")?,
+            )
+            .map_err(|error| stop("toolchain_unavailable", format!("{error:#}")))?
+        };
+        let version = isolated(
+            session,
+            options,
+            "compiler-identity",
+            &compiler,
+            &["--version".into()],
+            true,
+        )?;
+        classify(&version, "isolation_unavailable", "the compiler identity probe")?;
+        report["tools"] = json!({"assembler": compiler, "version": version.stdout,
+            "executable_sha256": file_digest(&compiler).ok(),
+            "compiler_lab_executable_sha256": file_digest(&std::env::current_exe()?)?});
+        if options.isolation == Isolation::AppleContainer {
+            let mut inspect = Command::new(find_tool("container")?);
+            inspect.args(["image", "inspect", &options.image]);
+            let identity = session.run("container-image-identity", &mut inspect)?;
+            classify(&identity, "isolation_unavailable", "the container image probe")?;
+            session.write("container-image-identity.json", &identity)?;
+        }
+        report["timings_ms"]["isolation_setup"] = json!(setup.elapsed().as_secs_f64() * 1000.0);
+        let assembly_start = Instant::now();
+        let arguments = vec![
+            "-target".into(),
+            target.into(),
+            "-c".into(),
+            "-x".into(),
+            "assembler".into(),
+            isolation::work_path(options.isolation, &session.root, "candidate.s"),
+            "-o".into(),
+            isolation::work_path(options.isolation, &session.root, "candidate.o"),
+        ];
+        let output = isolated(session, options, "assembly", &compiler, &arguments, true)?;
+        report["timings_ms"]["assembly"] = json!(assembly_start.elapsed().as_secs_f64() * 1000.0);
+        classify(&output, "malformed_assembly", "the assembler")?;
+        let object_bytes = read_limited(&session.root.join("candidate.o"), 4 * 1024 * 1024)?;
+        (Some(compiler), version, arguments, object_bytes)
+    };
+    if linux.is_some()
+        && !matches!(object::FileKind::parse(object_bytes.as_slice()), Ok(object::FileKind::Elf64))
+    {
+        return Err(stop("unsupported_artifact", "Linux admission requires a 64-bit ELF object"));
+    }
     let (bytes, inspection) =
         inspect::inspect(&object_bytes, options.isolation == Isolation::Darwin)
             .map_err(|error| stop("unsupported_artifact", format!("{error:#}")))?;
@@ -653,6 +678,14 @@ fn evaluate(
     fs::write(session.root.join("final.bin"), &bytes)?;
     let mut retained = retained;
     retained["bytes_sha256"] = json!(digest(&bytes));
+    if linux.is_some() {
+        retained["object_sha256"] = report["object_sha256"].clone();
+        if let Some(expected) = report["previous_identity"]["object_sha256"].as_str()
+            && retained["object_sha256"] != expected
+        {
+            return Err(stop("replay_identity_mismatch", "Current ELF object bytes differ from retained bytes"));
+        }
+    }
     session.write("retained.json", &retained)?;
     if let Some(root) = &options.replay
         && root.join("final.bin").exists()
@@ -663,36 +696,29 @@ fn evaluate(
             "Current assembly bytes differ from retained bytes",
         ));
     }
-    let objdump = find_tool(
-        options
-            .objdump
-            .to_str()
-            .context("The inspection tool path is not UTF-8")?,
-    )?;
-    let mut identity_command = Command::new(&objdump);
-    identity_command.arg("--version");
-    let objdump_version = session.run("inspection-tool-identity", &mut identity_command)?;
-    classify(
-        &objdump_version,
-        "inspection_unavailable",
-        "the inspection tool identity probe",
-    )?;
-    report["tools"]["inspection"] = json!({"path": objdump, "sha256": file_digest(&objdump)?,
-        "version": objdump_version.stdout});
-    let mut disassembly = Command::new(&objdump);
-    disassembly
-        .args(["--disassemble", "--reloc", "--section-headers", "--syms"])
-        .arg(session.root.join("candidate.o"));
-    let inspection_output = session.run("assembly-inspection", &mut disassembly)?;
-    classify(
-        &inspection_output,
-        "inspection_unavailable",
-        "the inspection tool",
-    )?;
-    fs::write(
-        session.root.join("assembly-inspection.txt"),
-        &inspection_output.stdout,
-    )?;
+    if let Some(linux) = &linux {
+        linux.inspect(session, report, &object_bytes)?;
+    } else {
+        let objdump = find_tool(
+            options
+                .objdump
+                .to_str()
+                .context("The inspection tool path is not UTF-8")?,
+        )?;
+        let mut identity_command = Command::new(&objdump);
+        identity_command.arg("--version");
+        let objdump_version = session.run("inspection-tool-identity", &mut identity_command)?;
+        classify(&objdump_version, "inspection_unavailable", "the inspection tool identity probe")?;
+        report["tools"]["inspection"] = json!({"path": objdump, "sha256": file_digest(&objdump)?,
+            "version": objdump_version.stdout});
+        let mut disassembly = Command::new(&objdump);
+        disassembly
+            .args(["--disassemble", "--reloc", "--section-headers", "--syms"])
+            .arg(session.root.join("candidate.o"));
+        let inspection_output = session.run("assembly-inspection", &mut disassembly)?;
+        classify(&inspection_output, "inspection_unavailable", "the inspection tool")?;
+        fs::write(session.root.join("assembly-inspection.txt"), &inspection_output.stdout)?;
+    }
     report["artifact_size"] = json!(bytes.len());
     let bytes_sha256 = digest(&bytes);
     report["bytes_sha256"] = json!(bytes_sha256);
@@ -722,35 +748,27 @@ fn evaluate(
     session.write("native-artifact.json", &artifact)?;
     fs::write(session.root.join("runner.c"), source)?;
     fs::write(session.root.join("abi.S"), abi)?;
-    let compile_args = vec![
-        "-O2".into(),
-        "-fno-omit-frame-pointer".into(),
-        isolation::work_path(options.isolation, &session.root, "runner.c"),
-        isolation::work_path(options.isolation, &session.root, "abi.S"),
-        "-o".into(),
-        isolation::work_path(options.isolation, &session.root, "runner"),
-    ];
-    let setup_start = Instant::now();
-    let compiled = isolated(
-        session,
-        options,
-        "runner-build",
-        &compiler,
-        &compile_args,
-        true,
-    )?;
-    classify(&compiled, "toolchain_unavailable", "the runner build")?;
-    let old_setup = report["timings_ms"]["isolation_setup"]
-        .as_f64()
-        .unwrap_or(0.0);
-    report["timings_ms"]["isolation_setup"] =
-        json!(old_setup + setup_start.elapsed().as_secs_f64() * 1000.0);
-    let runner_path = PathBuf::from(isolation::work_path(
-        options.isolation,
-        &session.root,
-        "runner",
-    ));
-    let output = isolated(session, options, "execution", &runner_path, &[], false)?;
+    let output = if let Some(linux) = &linux {
+        linux.execute(session, report, &artifact.bytes)?
+    } else {
+        let compiler = compiler.as_deref().context("The assembler path is absent")?;
+        let compile_args = vec![
+            "-O2".into(),
+            "-fno-omit-frame-pointer".into(),
+            isolation::work_path(options.isolation, &session.root, "runner.c"),
+            isolation::work_path(options.isolation, &session.root, "abi.S"),
+            "-o".into(),
+            isolation::work_path(options.isolation, &session.root, "runner"),
+        ];
+        let setup_start = Instant::now();
+        let compiled = isolated(session, options, "runner-build", compiler, &compile_args, true)?;
+        classify(&compiled, "toolchain_unavailable", "the runner build")?;
+        let old_setup = report["timings_ms"]["isolation_setup"].as_f64().unwrap_or(0.0);
+        report["timings_ms"]["isolation_setup"] =
+            json!(old_setup + setup_start.elapsed().as_secs_f64() * 1000.0);
+        let runner_path = PathBuf::from(isolation::work_path(options.isolation, &session.root, "runner"));
+        isolated(session, options, "execution", &runner_path, &[], false)?
+    };
     report["timings_ms"]["execution"] = json!(output.elapsed_ms);
     report["execution"] = serde_json::to_value(&output)?;
     report["execution_cost"] = json!({"wall_ms": output.elapsed_ms, "inputs": case.inputs.len(),
