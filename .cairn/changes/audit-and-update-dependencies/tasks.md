@@ -10,10 +10,10 @@
 
 - [x] [serial] Test stale refresh evidence, network failure, lock drift, and an affected transitive crate. r[deps.audit]
 - [x] [serial] Test expiry at the exact UTC boundary and verify unrelated advisories still fail. r[deps.exceptions]
-- [ ] [serial] Inspect sample Cargo and Actions update diffs. Reject stale lockfiles, mutable pins, and unattended merges. r[deps.updates]
+- [x] [serial] Inspect sample Cargo and Actions update diffs. Reject stale lockfiles, mutable pins, and unattended merges. r[deps.updates]
 
-Twelve local controls passed.
-Branch protection, bot review settings, and the hosted audit still need live checks.
+Twelve local controls passed, including sample Cargo and Actions update diffs.
+The branch settings file is ready. A maintainer must apply it. The hosted audit did not run.
 
 ## Local update policy
 
@@ -51,5 +51,5 @@ Later checks:
 python3 -m unittest tests.test_dependency_advisories
 ```
 
-That suite can start Cargo. It did not run here.
+The twelve-test suite passed. It covers sample Cargo and Actions update diffs.
 No Dependabot pull request arrived for inspection. No hosted audit ran.
