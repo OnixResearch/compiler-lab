@@ -2,8 +2,8 @@
   "schema": 1,
   "status": "complete",
   "identities": {
-    "manifest": "1d33e63ebdbe71a8714c2b70b9afbc3165fc8122761bce0263d4ac423dd7c6ef",
-    "runner": "0d62cbea777b7529512e0c68bcaed07ab799f7121dcca972baf535f2e66136b6"
+    "manifest": "921939780eb20464e064f64d34c52ff19df1af0f12b9441aff8dbc620e5ef5fb",
+    "runner": "479e6793783583836cb83d5245bbba4f53943bd778f9c9ad076450d40c30cee8"
   },
   "manifest": {
     "schema": 1,
@@ -38,7 +38,8 @@
       "smt_ms": 1000
     },
     "discovery": {
-      "engine": "local-training-subterm-signature-miner-v1",
+      "engine": "ruler",
+      "cross-check": "local-training-subterm-signature-miner-v1",
       "samples": [
         [
           0,
@@ -70,10 +71,81 @@
         ]
       ],
       "pairs": 256,
+      "split_sha256": "d5cb59f8b8d3bf7cfae234476e72ce8cb670d260bd0283a7611966b4baf13768",
       "ruler": {
         "upstream": "https://github.com/uwplse/ruler",
-        "status": "not-run",
-        "prerequisite": "A pinned Ruler build and a training-only wrapping-u64 language integration are not available locally."
+        "revision": "7ed456de94df26fdddc0c15417a987d101dc57b5",
+        "status": "ok",
+        "adapter": {
+          "crate": "ruler-u64-adapter",
+          "path": "validation/rewrite_discovery/ruler_adapter",
+          "source_sha256": "4b99072c45ff03bc08f32d4044ddcb17e7d2d11060cd2f55a3f905465953da99",
+          "source_hash_recipe": "sha256 of the sorted sha256sum output for every file under the adapter directory except target",
+          "binary_sha256": "59271a4c3636769b4afa60ce2f606423905f1cdf7cedb6c3ac772cc8f88d213f",
+          "binary_path": "/tmp/ruler-build-target/release/ruler-u64-adapter",
+          "toolchain": "rustc 1.99.0 (b940084d7 2026-09-28)"
+        },
+        "grammar_sha256": "75298aa3616dc7d0a8349778f4fc5b65749c60eb38072d564bb5f6c049617644",
+        "z3": {
+          "version": "4.16.0.0",
+          "crate": "0.12.1",
+          "link": "system",
+          "library": "/nix/store/wz4nydkrx92f59b7zmgym6vsfnvjwl0n-z3-4.16.0-lib/lib/libz3.4.16.0.0.dylib",
+          "library_sha256": "a278732d6c44cfd02002a6fe647a7ece47b3e8a0d902b0987384033c5a1b04af",
+          "header": "validation/rewrite_discovery/ruler_adapter/vendor/z3-sys/include/z3.h",
+          "header_sha256": "e63c32b8ea9e23d56aaafd8613384de8dae5df517823c86641603ded294833c7",
+          "z3_sys_patch": "ruler_adapter/vendor/z3-sys",
+          "bundled_source_status": "The z3-sys 0.8.1 bundled Z3 source does not compile with clang 21 at src/math/lp/column_info.h:50 (m_low_bound). The patched z3-sys build script generates bindings from the supplied header and links the system library."
+        },
+        "workload": {
+          "source": "training",
+          "cases": [
+            "nested-xor"
+          ],
+          "terms": [
+            "(xor a (xor b a))"
+          ],
+          "terms_sha256": "b1d8c8f084c08d3722c8f68d873d476805cef6c855a1b9c56b69a8d218164fd4",
+          "holdout_used": false
+        },
+        "limits": {
+          "iter": 2,
+          "node": 300000,
+          "match": 200000,
+          "smt_ms": 1000
+        },
+        "fast_match": true,
+        "report": "ruler_training.json",
+        "report_sha256": "2057da60b0913748f70027dc1abe9018dc397ac34c12a7ead4a25c654e0c33a1",
+        "rules": [
+          [
+            [
+              "xor",
+              "?a",
+              [
+                "xor",
+                "?b",
+                "?a"
+              ]
+            ],
+            "?b"
+          ]
+        ],
+        "rule_costs": [
+          [
+            7,
+            1
+          ]
+        ],
+        "seconds": 0.0049075,
+        "build": [
+          "git clone --quiet --depth 1 --branch z3-4.16.0 https://github.com/Z3Prover/z3 /tmp/z3-src/z3",
+          "nix build nixpkgs#z3 --no-link --print-out-paths (failed: cannot find flake 'flake:nixpkgs' in the flake registries)",
+          "git clone --quiet https://github.com/uwplse/ruler /tmp/ruler-src/ruler",
+          "git -C /tmp/ruler-src/ruler rev-parse HEAD (7ed456de94df26fdddc0c15417a987d101dc57b5)",
+          "LIBCLANG_PATH=/nix/store/0zjvgq3biwh4z59qjsj1fp98mkm56lxk-clang-21.1.8-lib/lib Z3_SYS_Z3_HEADER=/Users/brittonr/git/compiler-lab/validation/rewrite_discovery/ruler_adapter/vendor/z3-sys/include/z3.h LIBRARY_PATH=/nix/store/wz4nydkrx92f59b7zmgym6vsfnvjwl0n-z3-4.16.0-lib/lib Z3_SYS_Z3_LIB=z3 CARGO_TARGET_DIR=/tmp/ruler-build-target cargo build --release --locked",
+          "/tmp/ruler-build-target/release/ruler-u64-adapter experiment.json ruler_training.json"
+        ]
       }
     },
     "tools": {
@@ -267,11 +339,64 @@
       "status": "ok"
     }
   },
+  "ruler": {
+    "engine": "ruler",
+    "revision": "7ed456de94df26fdddc0c15417a987d101dc57b5",
+    "report_sha256": "2057da60b0913748f70027dc1abe9018dc397ac34c12a7ead4a25c654e0c33a1",
+    "adapter_source_sha256": "4b99072c45ff03bc08f32d4044ddcb17e7d2d11060cd2f55a3f905465953da99",
+    "adapter_binary_sha256": "59271a4c3636769b4afa60ce2f606423905f1cdf7cedb6c3ac772cc8f88d213f",
+    "z3": {
+      "version": "4.16.0.0",
+      "crate": "0.12.1",
+      "link": "system",
+      "library": "/nix/store/wz4nydkrx92f59b7zmgym6vsfnvjwl0n-z3-4.16.0-lib/lib/libz3.4.16.0.0.dylib",
+      "library_sha256": "a278732d6c44cfd02002a6fe647a7ece47b3e8a0d902b0987384033c5a1b04af",
+      "header": "validation/rewrite_discovery/ruler_adapter/vendor/z3-sys/include/z3.h",
+      "header_sha256": "e63c32b8ea9e23d56aaafd8613384de8dae5df517823c86641603ded294833c7",
+      "z3_sys_patch": "ruler_adapter/vendor/z3-sys",
+      "bundled_source_status": "The z3-sys 0.8.1 bundled Z3 source does not compile with clang 21 at src/math/lp/column_info.h:50 (m_low_bound). The patched z3-sys build script generates bindings from the supplied header and links the system library."
+    },
+    "workload": {
+      "source": "experiment.json training",
+      "cases": [
+        "nested-xor"
+      ],
+      "terms": [
+        "(xor a (xor b a))"
+      ],
+      "count": 1
+    },
+    "rules": [
+      {
+        "lhs": [
+          "xor",
+          "?a",
+          [
+            "xor",
+            "?b",
+            "?a"
+          ]
+        ],
+        "rhs": "?b",
+        "lhs_cost": 7,
+        "rhs_cost": 1,
+        "z3": "valid",
+        "ruler_name": "(xor ?b (xor ?a ?b)) ==> ?a"
+      }
+    ],
+    "cost": [
+      [
+        7,
+        1
+      ]
+    ],
+    "seconds": 0.0049075
+  },
   "discovery": {
     "status": "ok",
     "comparisons": 1,
     "terms": 4,
-    "seconds": 5.9125013649463654e-05,
+    "seconds": 5.66248781979084e-05,
     "rules": [
       [
         [
@@ -380,7 +505,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.012699624989181757,
+                "seconds": 0.013152624946087599,
                 "verdict": "verified"
               },
               "reverse": {
@@ -396,7 +521,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010941667016595602,
+                "seconds": 0.01162512507289648,
                 "verdict": "verified"
               }
             }
@@ -478,7 +603,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010239667259156704,
+                "seconds": 0.011043375357985497,
                 "verdict": "verified"
               },
               "reverse": {
@@ -494,7 +619,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009928082581609488,
+                "seconds": 0.010462041944265366,
                 "verdict": "verified"
               }
             }
@@ -576,7 +701,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009952582884579897,
+                "seconds": 0.010688750073313713,
                 "verdict": "verified"
               },
               "reverse": {
@@ -592,7 +717,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009933624882251024,
+                "seconds": 0.010568125173449516,
                 "verdict": "verified"
               }
             }
@@ -607,7 +732,7 @@
             "stdout": "(\n   (Add (Xor (A) (Xor (Mul (A) (B)) (A))) (B))\n)\n",
             "stderr": "",
             "status": "ok",
-            "seconds": 0.003384541254490614,
+            "seconds": 0.0033033746294677258,
             "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(let $input (Add (Xor (A) (Xor (Mul (A) (B)) (A))) (B)))\n(run 4)\n(extract $input 32)\n",
             "variants": 1
           },
@@ -688,7 +813,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, %b\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.011365124955773354,
+                "seconds": 0.011915541719645262,
                 "verdict": "verified"
               },
               "reverse": {
@@ -704,7 +829,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, %b\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = xor i64 %t1, %a\n  %t3 = xor i64 %a, %t2\n  %t4 = add i64 %t3, %b\n  ret i64 %t4\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.011201666202396154,
+                "seconds": 0.011906541883945465,
                 "verdict": "verified"
               }
             }
@@ -719,7 +844,7 @@
             "stdout": "(\n   (Add (Mul (A) (B)) (B))\n)\n",
             "stderr": "",
             "status": "ok",
-            "seconds": 0.003392042126506567,
+            "seconds": 0.003424874972552061,
             "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Add (Xor (A) (Xor (Mul (A) (B)) (A))) (B)))\n(run 4)\n(extract $input 32)\n",
             "variants": 1
           },
@@ -805,7 +930,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010015083942562342,
+                "seconds": 0.010320249944925308,
                 "verdict": "verified"
               },
               "reverse": {
@@ -821,7 +946,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010187667328864336,
+                "seconds": 0.010389041155576706,
                 "verdict": "verified"
               }
             }
@@ -899,7 +1024,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010137834120541811,
+                "seconds": 0.01010229205712676,
                 "verdict": "verified"
               },
               "reverse": {
@@ -915,7 +1040,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010157209355384111,
+                "seconds": 0.01055908389389515,
                 "verdict": "verified"
               }
             }
@@ -993,7 +1118,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010044916998595,
+                "seconds": 0.01014245767146349,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1009,7 +1134,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009896042291074991,
+                "seconds": 0.01012541726231575,
                 "verdict": "verified"
               }
             }
@@ -1024,7 +1149,7 @@
             "stdout": "(\n   (Mul (B) (Xor (B) (Xor (A) (B))))\n)\n",
             "stderr": "",
             "status": "ok",
-            "seconds": 0.0032630828209221363,
+            "seconds": 0.0031925002112984657,
             "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(let $input (Mul (B) (Xor (B) (Xor (A) (B)))))\n(run 4)\n(extract $input 32)\n",
             "variants": 1
           },
@@ -1101,7 +1226,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %b, %a\n  ret i64 %t1\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.01099887490272522,
+                "seconds": 0.011499582789838314,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1117,7 +1242,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %b, %a\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  %t2 = xor i64 %b, %t1\n  %t3 = mul i64 %b, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.011373874731361866,
+                "seconds": 0.011777167208492756,
                 "verdict": "verified"
               }
             }
@@ -1132,7 +1257,7 @@
             "stdout": "(\n   (Mul (B) (A))\n)\n",
             "stderr": "",
             "status": "ok",
-            "seconds": 0.0032664169557392597,
+            "seconds": 0.003301082644611597,
             "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Mul (B) (Xor (B) (Xor (A) (B)))))\n(run 4)\n(extract $input 32)\n",
             "variants": 1
           },
@@ -1218,7 +1343,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.01019070902839303,
+                "seconds": 0.010478582698851824,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1234,7 +1359,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009886958170682192,
+                "seconds": 0.010365166701376438,
                 "verdict": "verified"
               }
             }
@@ -1312,7 +1437,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009919124655425549,
+                "seconds": 0.011011832859367132,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1328,7 +1453,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009924457874149084,
+                "seconds": 0.010832667350769043,
                 "verdict": "verified"
               }
             }
@@ -1406,7 +1531,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009952542372047901,
+                "seconds": 0.010034292005002499,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1422,7 +1547,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010177875403314829,
+                "seconds": 0.010329999960958958,
                 "verdict": "verified"
               }
             }
@@ -1437,7 +1562,7 @@
             "stdout": "(\n   (Xor (Add (A) (B)) (Mul (A) (B)))\n)\n",
             "stderr": "",
             "status": "ok",
-            "seconds": 0.003295792266726494,
+            "seconds": 0.0032599172554910183,
             "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(let $input (Xor (Add (A) (B)) (Mul (A) (B))))\n(run 4)\n(extract $input 32)\n",
             "variants": 1
           },
@@ -1522,7 +1647,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010081875137984753,
+                "seconds": 0.010278041940182447,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1538,7 +1663,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = add i64 %a, %b\n  %t2 = mul i64 %a, %b\n  %t3 = xor i64 %t1, %t2\n  ret i64 %t3\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009777666069567204,
+                "seconds": 0.010209457948803902,
                 "verdict": "verified"
               }
             }
@@ -1553,7 +1678,7 @@
             "stdout": "(\n   (Xor (Add (A) (B)) (Mul (A) (B)))\n)\n",
             "stderr": "",
             "status": "ok",
-            "seconds": 0.0032622921280562878,
+            "seconds": 0.0032194172963500023,
             "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Xor (Add (A) (B)) (Mul (A) (B))))\n(run 4)\n(extract $input 32)\n",
             "variants": 1
           },
@@ -1625,7 +1750,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010122915729880333,
+                "seconds": 0.010371749754995108,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1641,7 +1766,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct! (syntactically equal)\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.009857084136456251,
+                "seconds": 0.010583458002656698,
                 "verdict": "verified"
               }
             }
@@ -1711,7 +1836,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010715166106820107,
+                "seconds": 0.011090832762420177,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1727,7 +1852,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.011064291931688786,
+                "seconds": 0.01146674994379282,
                 "verdict": "verified"
               }
             }
@@ -1797,7 +1922,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.010943541768938303,
+                "seconds": 0.011433291714638472,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1813,7 +1938,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.011024417355656624,
+                "seconds": 0.011731915641576052,
                 "verdict": "verified"
               }
             }
@@ -1828,7 +1953,7 @@
             "stdout": "(\n   (Mul (A) (B))\n   (Add (Mul (A) (B)) (Zero))\n)\n",
             "stderr": "",
             "status": "ok",
-            "seconds": 0.0032711252570152283,
+            "seconds": 0.003343041054904461,
             "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(let $input (Add (Mul (A) (B)) (Zero)))\n(run 4)\n(extract $input 32)\n",
             "variants": 2
           },
@@ -1905,7 +2030,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.01113225007429719,
+                "seconds": 0.01177249988541007,
                 "verdict": "verified"
               },
               "reverse": {
@@ -1921,7 +2046,7 @@
                 "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = mul i64 %a, %b\n  %t2 = add i64 %t1, 0\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
                 "stderr": "",
                 "status": "ok",
-                "seconds": 0.01104958401992917,
+                "seconds": 0.011677209287881851,
                 "verdict": "verified"
               }
             }
@@ -1936,7 +2061,7 @@
             "stdout": "(\n   (Mul (A) (B))\n   (Add (Mul (A) (B)) (Zero))\n)\n",
             "stderr": "",
             "status": "ok",
-            "seconds": 0.003336207941174507,
+            "seconds": 0.003289957996457815,
             "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Add va (Zero)) va)\n(rewrite (Mul va (One)) va)\n(rewrite (Xor va va) (Zero))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Add (Mul (A) (B)) (Zero)))\n(run 4)\n(extract $input 32)\n",
             "variants": 2
           },
@@ -1999,7 +2124,7 @@
               "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %b, %a\n  %t2 = xor i64 %a, %t1\n  ret i64 %t2\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  ret i64 %b\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
               "stderr": "",
               "status": "ok",
-              "seconds": 0.011122792027890682,
+              "seconds": 0.011593583971261978,
               "verdict": "verified"
             },
             "reverse": {
@@ -2015,7 +2140,7 @@
               "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  ret i64 %b\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %b, %a\n  %t2 = xor i64 %a, %t1\n  ret i64 %t2\n}\nTransformation seems to be correct!\n\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
               "stderr": "",
               "status": "ok",
-              "seconds": 0.01097895810380578,
+              "seconds": 0.011642917059361935,
               "verdict": "verified"
             }
           }
@@ -2030,7 +2155,7 @@
           "stdout": "(\n   (B)\n   (Xor (A) (Xor (B) (A)))\n)\n",
           "stderr": "",
           "status": "ok",
-          "seconds": 0.003283916972577572,
+          "seconds": 0.0031812498345971107,
           "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Xor (A) (Xor (B) (A))))\n(run 4)\n(extract $input 32)\n",
           "variants": 2
         }
@@ -2083,7 +2208,7 @@
               "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  ret i64 %a\n}\nTransformation doesn't verify!\n\nERROR: Value mismatch\n\nExample:\ni64 %a = #x0000000000000000 (0)\ni64 %b = #x0000000000000001 (1)\n\nSource:\ni64 %t1 = #x0000000000000001 (1)\n\nTarget:\nSource value: #x0000000000000001 (1)\nTarget value: #x0000000000000000 (0)\n\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
               "stderr": "",
               "status": "ok",
-              "seconds": 0.013543792068958282,
+              "seconds": 0.01420120894908905,
               "verdict": "refuted"
             },
             "reverse": {
@@ -2099,7 +2224,7 @@
               "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  ret i64 %a\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = xor i64 %a, %b\n  ret i64 %t1\n}\nTransformation doesn't verify!\n\nERROR: Value mismatch\n\nExample:\ni64 %a = #x0000000000000000 (0)\ni64 %b = #x0000000000000001 (1)\n\nSource:\n\nTarget:\ni64 %t1 = #x0000000000000001 (1)\nSource value: #x0000000000000000 (0)\nTarget value: #x0000000000000001 (1)\n\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
               "stderr": "",
               "status": "ok",
-              "seconds": 0.013605041895061731,
+              "seconds": 0.01410629227757454,
               "verdict": "refuted"
             }
           }
@@ -2114,7 +2239,7 @@
           "stdout": "(\n   (A)\n   (Xor (A) (B))\n)\n",
           "stderr": "",
           "status": "ok",
-          "seconds": 0.003205417189747095,
+          "seconds": 0.003167916089296341,
           "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Xor va vb) va)\n(let $input (Xor (A) (B)))\n(run 4)\n(extract $input 32)\n",
           "variants": 2
         }
@@ -2204,7 +2329,7 @@
           "stdout": "(\n   (B)\n   (Xor (A) (Xor (B) (A)))\n)\n",
           "stderr": "",
           "status": "ok",
-          "seconds": 0.0034024170599877834,
+          "seconds": 0.003122250083833933,
           "program": "(datatype Term (A) (B) (Zero) (One) (Add Term Term) (Mul Term Term) (Xor Term Term))\n(rewrite (Xor va (Xor vb va)) vb)\n(let $input (Xor (A) (Xor (B) (A))))\n(run 4)\n(extract $input 32)\n",
           "variants": 2
         }

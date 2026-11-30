@@ -1,0 +1,17 @@
+[package]
+name = "ruler-u64-adapter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+ruler = { git = "https://github.com/uwplse/ruler", rev = "7ed456de94df26fdddc0c15417a987d101dc57b5" }
+egg = "0.9"
+z3 = { version = "0.12.1", features = ["static-link-z3"] }
+z3-sys = "0.8.1"
+serde_json = "1"
+
+[patch.crates-io]
+z3-sys = { path = "vendor/z3-sys" }

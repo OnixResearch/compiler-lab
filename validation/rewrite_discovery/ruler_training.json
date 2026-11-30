@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "engine": "ruler",
+  "ruler_revision": "7ed456de94df26fdddc0c15417a987d101dc57b5",
+  "grammar": {
+    "bits": 64,
+    "ops": [
+      "add",
+      "mul",
+      "xor"
+    ],
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "constants": [
+      0,
+      1
+    ]
+  },
+  "z3": {
+    "crate": "0.12.1",
+    "feature": "system-link",
+    "version": "4.16.0.0"
+  },
+  "training_only": true,
+  "holdout_used": false,
+  "workload": {
+    "source": "experiment.json training",
+    "cases": [
+      "nested-xor"
+    ],
+    "terms": [
+      "(xor a (xor b a))"
+    ],
+    "count": 1
+  },
+  "limits": {
+    "iter": 2,
+    "node": 300000,
+    "match": 200000,
+    "smt_ms": 1000
+  },
+  "fast_match": true,
+  "seconds": 0.0049075,
+  "rules": [
+    {
+      "lhs": [
+        "xor",
+        "?a",
+        [
+          "xor",
+          "?b",
+          "?a"
+        ]
+      ],
+      "rhs": "?b",
+      "lhs_cost": 7,
+      "rhs_cost": 1,
+      "z3": "valid",
+      "ruler_name": "(xor ?b (xor ?a ?b)) ==> ?a"
+    }
+  ]
+}

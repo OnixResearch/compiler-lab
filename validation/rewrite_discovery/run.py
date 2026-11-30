@@ -75,7 +75,44 @@ def load(path, lock_path):
     for case, term in holdout.items():
         if family(term) in seen:
             raise Refused("family-overlap", case=case, family=family(term))
+    ruler_discovery(manifest, path.parent)
     return manifest, identities
+
+
+def sexp(term):
+    if isinstance(term, list):
+        return "(" + " ".join(sexp(item) for item in term) + ")"
+    return str(term)
+
+
+def ruler_discovery(manifest, here=HERE):
+    """Bind the frozen rule set to a pinned Ruler run on the training split."""
+    pin = manifest["discovery"]["ruler"]
+    raw = (here / pin["report"]).read_bytes()
+    observed = sha(raw)
+    if observed != pin["report_sha256"]:
+        raise Refused("ruler-report-drift", expected=pin["report_sha256"], observed=observed)
+    report = json.loads(raw)
+    if report["engine"] != "ruler" or report["ruler_revision"] != pin["revision"]:
+        raise Refused("ruler-identity-drift", expected=pin["revision"],
+                      observed=report["ruler_revision"], engine=report["engine"])
+    if report.get("training_only") is not True or report.get("holdout_used") is not False:
+        raise Refused("ruler-split-violation", training_only=report.get("training_only"),
+                      holdout_used=report.get("holdout_used"))
+    expected = sorted(sexp(term) for term in manifest["training"].values())
+    if sorted(report["workload"]["terms"]) != expected:
+        raise Refused("ruler-workload-drift", expected=expected, observed=report["workload"]["terms"])
+    observed_rules = [[rule["lhs"], rule["rhs"]] for rule in report["rules"]]
+    if observed_rules != manifest["inferred_rules"]:
+        raise Refused("ruler-rule-drift", expected=manifest["inferred_rules"], observed=observed_rules)
+    if any(rule["z3"] != "valid" for rule in report["rules"]):
+        raise Refused("ruler-rule-unvalidated", rules=report["rules"])
+    return {"engine": "ruler", "revision": pin["revision"], "report_sha256": observed,
+            "adapter_source_sha256": pin["adapter"]["source_sha256"],
+            "adapter_binary_sha256": pin["adapter"]["binary_sha256"],
+            "z3": pin["z3"], "workload": report["workload"], "rules": report["rules"],
+            "cost": [[rule["lhs_cost"], rule["rhs_cost"]] for rule in report["rules"]],
+            "seconds": report["seconds"]}
 
 
 def subterms(term):
@@ -339,9 +376,12 @@ def outcome(row, baseline):
 
 
 def evaluate(manifest, identities, tools):
+    ruler = ruler_discovery(manifest)
     discovery = discover(manifest["training"], manifest["discovery"])
     if discovery["status"] != "ok" or discovery["rules"] != manifest["inferred_rules"]:
         raise Refused("discovery-drift-or-bound", expected=manifest["inferred_rules"], observed=discovery)
+    if ruler["rules"] and [[rule["lhs"], rule["rhs"]] for rule in ruler["rules"]] != discovery["rules"]:
+        raise Refused("ruler-cross-check-drift", expected=discovery["rules"], observed=ruler["rules"])
     fixed = manifest["fixed_rules"]
     learned = fixed + discovery["rules"]
     strategies = dict(zip(manifest["strategies"], ([], fixed, fixed, learned)))
@@ -375,7 +415,8 @@ def evaluate(manifest, identities, tools):
         for strategy, row in case["rows"].items():
             counts[strategy][row["outcome"]] += 1
     return {"schema": 1, "status": "complete", "identities": identities, "manifest": manifest,
-            "tools": tools, "discovery": discovery, "cases": cases, "controls": controls,
+            "tools": tools, "ruler": ruler, "discovery": discovery, "cases": cases,
+            "controls": controls,
             "denominator": {"cases": len(cases), "cells": len(cases) * len(strategies)},
             "totals": totals, "family_totals": family_totals}
 
@@ -386,7 +427,8 @@ def main():
         epilog="Use Python 3, the egglog build from nix/setup-egglog.py, and the repository "
                "LLVM translation tools' alive-tv. The manifest pins exact executable hashes. "
                "Use --egglog and --alive-tv for copies of those binaries. Other builds need "
-               "a new freeze. The local miner is not Ruler.",
+               "a new freeze. The inferred rules come from the pinned Ruler training report, "
+               "and the local miner is a cross-check.",
     )
     parser.add_argument("--manifest", type=Path, default=HERE / "experiment.json")
     parser.add_argument("--egglog", type=Path)

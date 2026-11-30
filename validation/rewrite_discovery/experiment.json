@@ -6,10 +6,59 @@
   "strategies": ["identity", "greedy", "fixed-egglog", "inferred-egglog"],
   "budget": {"rounds": 4, "variants": 32, "seconds": 5, "smt_ms": 1000},
   "discovery": {
-    "engine": "local-training-subterm-signature-miner-v1",
+    "engine": "ruler",
+    "cross-check": "local-training-subterm-signature-miner-v1",
     "samples": [[0, 0], [1, 2], [2, 1], [7, 13], [13, 7], [18446744073709551615, 3], [9223372036854775808, 18446744073709551615]],
     "pairs": 256,
-    "ruler": {"upstream": "https://github.com/uwplse/ruler", "status": "not-run", "prerequisite": "A pinned Ruler build and a training-only wrapping-u64 language integration are not available locally."}
+    "split_sha256": "d5cb59f8b8d3bf7cfae234476e72ce8cb670d260bd0283a7611966b4baf13768",
+    "ruler": {
+      "upstream": "https://github.com/uwplse/ruler",
+      "revision": "7ed456de94df26fdddc0c15417a987d101dc57b5",
+      "status": "ok",
+      "adapter": {
+        "crate": "ruler-u64-adapter",
+        "path": "validation/rewrite_discovery/ruler_adapter",
+        "source_sha256": "4b99072c45ff03bc08f32d4044ddcb17e7d2d11060cd2f55a3f905465953da99",
+        "source_hash_recipe": "sha256 of the sorted sha256sum output for every file under the adapter directory except target",
+        "binary_sha256": "59271a4c3636769b4afa60ce2f606423905f1cdf7cedb6c3ac772cc8f88d213f",
+        "binary_path": "/tmp/ruler-build-target/release/ruler-u64-adapter",
+        "toolchain": "rustc 1.99.0 (b940084d7 2026-09-28)"
+      },
+      "grammar_sha256": "75298aa3616dc7d0a8349778f4fc5b65749c60eb38072d564bb5f6c049617644",
+      "z3": {
+        "version": "4.16.0.0",
+        "crate": "0.12.1",
+        "link": "system",
+        "library": "/nix/store/wz4nydkrx92f59b7zmgym6vsfnvjwl0n-z3-4.16.0-lib/lib/libz3.4.16.0.0.dylib",
+        "library_sha256": "a278732d6c44cfd02002a6fe647a7ece47b3e8a0d902b0987384033c5a1b04af",
+        "header": "validation/rewrite_discovery/ruler_adapter/vendor/z3-sys/include/z3.h",
+        "header_sha256": "e63c32b8ea9e23d56aaafd8613384de8dae5df517823c86641603ded294833c7",
+        "z3_sys_patch": "ruler_adapter/vendor/z3-sys",
+        "bundled_source_status": "The z3-sys 0.8.1 bundled Z3 source does not compile with clang 21 at src/math/lp/column_info.h:50 (m_low_bound). The patched z3-sys build script generates bindings from the supplied header and links the system library."
+      },
+      "workload": {
+        "source": "training",
+        "cases": ["nested-xor"],
+        "terms": ["(xor a (xor b a))"],
+        "terms_sha256": "b1d8c8f084c08d3722c8f68d873d476805cef6c855a1b9c56b69a8d218164fd4",
+        "holdout_used": false
+      },
+      "limits": {"iter": 2, "node": 300000, "match": 200000, "smt_ms": 1000},
+      "fast_match": true,
+      "report": "ruler_training.json",
+      "report_sha256": "2057da60b0913748f70027dc1abe9018dc397ac34c12a7ead4a25c654e0c33a1",
+      "rules": [[["xor", "?a", ["xor", "?b", "?a"]], "?b"]],
+      "rule_costs": [[7, 1]],
+      "seconds": 0.0049075,
+      "build": [
+        "git clone --quiet --depth 1 --branch z3-4.16.0 https://github.com/Z3Prover/z3 /tmp/z3-src/z3",
+        "nix build nixpkgs#z3 --no-link --print-out-paths (failed: cannot find flake 'flake:nixpkgs' in the flake registries)",
+        "git clone --quiet https://github.com/uwplse/ruler /tmp/ruler-src/ruler",
+        "git -C /tmp/ruler-src/ruler rev-parse HEAD (7ed456de94df26fdddc0c15417a987d101dc57b5)",
+        "LIBCLANG_PATH=/nix/store/0zjvgq3biwh4z59qjsj1fp98mkm56lxk-clang-21.1.8-lib/lib Z3_SYS_Z3_HEADER=/Users/brittonr/git/compiler-lab/validation/rewrite_discovery/ruler_adapter/vendor/z3-sys/include/z3.h LIBRARY_PATH=/nix/store/wz4nydkrx92f59b7zmgym6vsfnvjwl0n-z3-4.16.0-lib/lib Z3_SYS_Z3_LIB=z3 CARGO_TARGET_DIR=/tmp/ruler-build-target cargo build --release --locked",
+        "/tmp/ruler-build-target/release/ruler-u64-adapter experiment.json ruler_training.json"
+      ]
+    }
   },
   "tools": {
     "egglog": {"path": ".tools/egglog/bin/egglog", "rev": "d89bc58adc9b9a87a8f571c5b9ad75d686d226e6", "sha256": "4033cd008b2771c286bfb71d1ab4a675e941d1089f785bb96e43514c48d3ef6a"},
