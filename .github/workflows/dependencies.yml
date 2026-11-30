@@ -1,0 +1,92 @@
+name: Dependencies
+
+on:
+  pull_request:
+  schedule:
+    - cron: '23 5 * * *'
+
+permissions: {}
+
+jobs:
+  rustsec:
+    name: RustSec lockfile audit
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # Include the first parent of the PR merge commit for review renewal checks.
+      - name: Install the pinned scanner
+        working-directory: ${{ runner.temp }}
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal
+          cargo +1.99.0 install cargo-audit --version '=0.23.0' --locked --no-default-features \
+            --root "$RUNNER_TEMP/dependency-audit"
+      - name: Test dependency gate controls
+        run: python3 -m unittest discover -s tests -p 'test_dependency_advisories.py'
+      - name: Refresh RustSec and scan the committed Cargo.lock
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          options=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            options+=(--pull-request)
+          fi
+          python3 nix/check-dependency-advisories.py audit "${options[@]}" \
+            --scanner "$RUNNER_TEMP/dependency-audit/bin/cargo-audit" \
+            --report "$RUNNER_TEMP/dependency-audit.json"
+      - name: Retain the audit evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dependency-audit
+          path: ${{ runner.temp }}/dependency-audit.json
+          if-no-files-found: error
+
+  pins:
+    name: Dependency pins
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install the YAML parser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-yaml
+      - name: Check committed Cargo and GitHub Actions references
+        run: /usr/bin/python3 nix/check-dependency-advisories.py pins
+
+  locked-build:
+    name: Locked build and test (${{ matrix.toolchain }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: ['1.99.0', stable]
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install and identify the selected compiler
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustc +"$RUSTUP_TOOLCHAIN" -Vv
+      - name: Build and check the package version
+        run: |
+          cargo +"$RUSTUP_TOOLCHAIN" build --locked --bin compiler-lab
+          python3 nix/check-package-version.py target/debug/compiler-lab
+      - name: Test the locked resolution
+        run: cargo +"$RUSTUP_TOOLCHAIN" test --locked
