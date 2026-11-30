@@ -18,8 +18,7 @@ A successful build does not establish universal compiler correctness or acceptan
 
 ## Define the delivery
 
-The current package version is `0.1.1` in [Cargo.toml](../Cargo.toml).
-Use that manifest as the version source.
+Read the current package version from `[package].version` in [Cargo.toml](../Cargo.toml).
 Keep the [changelog](../CHANGELOG.md), CLI version, and delivery notes consistent.
 This guide does not define a public registry publication or an automated release service.
 
@@ -81,11 +80,13 @@ The recipe leaves an existing `result` link unchanged:
 
 ```sh
 PACKAGE="$(nix build .#compiler-lab --no-link --print-out-paths)"
-nix develop --command "$PACKAGE/bin/compiler-lab" --version
+nix develop --command python3 nix/check-package-version.py "$PACKAGE/bin/compiler-lab"
 nix hash file "$PACKAGE/bin/compiler-lab"
 cmp LICENSE-MIT "$PACKAGE/share/licenses/compiler-lab/LICENSE-MIT"
 cmp LICENSE-APACHE "$PACKAGE/share/licenses/compiler-lab/LICENSE-APACHE"
 ```
+
+The version check compares the selected executable with Cargo metadata. It stops on a mismatch and names the executable and both identities.
 
 Create a unique evidence parent, then exercise the installed executable:
 
@@ -110,7 +111,7 @@ For a Cargo release-profile build without the Nix package:
 
 ```sh
 cargo build --release --locked
-./target/release/compiler-lab --version
+python3 nix/check-package-version.py ./target/release/compiler-lab
 ```
 
 Record this profile separately from debug measurements and Nix package evidence.

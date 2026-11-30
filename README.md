@@ -37,6 +37,7 @@ Native execution and process control need **Linux or macOS**.
 Optional language lanes need their selected compilers or runtimes on `PATH`.
 The pinned development shell supplies these tools.
 See [setup](docs/getting-started.md) for devenv, package builds, offline dependencies, and platform limits.
+Use the [release checks](docs/releasing.md#build-and-exercise-a-package) to verify an installed executable against the Cargo package version.
 
 ### 2. Compare native compiler lanes
 
