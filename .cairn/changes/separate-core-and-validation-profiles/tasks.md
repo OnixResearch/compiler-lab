@@ -61,6 +61,23 @@ The manifest at that commit gives no `serde_json` `raw_value` feature.
 The source also names `validation::DISABLED_CHECKS`, `validation::disabled_checks_help`, and `Toolchain::resolve_with`.
 The split commit adds these items.
 The baseline tasks stay open.
+The historical revision does not compile.
+The reconstruction occurs after the split.
+
+## Reconstructed baseline
+
+The worktree at `28959f60` received one reverse patch for the core-profile gates.
+The patch keeps the unrelated fixes in that commit.
+The reverse patch is `validation/profile_measurements/reverse-gates.patch`.
+The reconstructed default release compiled in 316.892 seconds.
+The target directory held 1322633291 bytes.
+The executable held 62175920 bytes.
+The compiled package set has 256 packages and equals the split default set.
+The resolved trees agree except for the worktree path.
+The reconstructed bytes differ from the split default by less than 0.06 percent.
+The host load1 reached 10.96 during the build.
+The elapsed time is not comparable with the split samples.
+The source is a reconstruction. It is not a historical commit.
 
 The default profile at `28959f60` built in 204.599 seconds.
 The target directory held 1322921891 bytes and the executable held 62210064 bytes.

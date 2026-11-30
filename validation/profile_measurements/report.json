@@ -151,6 +151,92 @@
       "tree_sha256": "0f202c8cebe3dddc2d957f27a62221bf33af91ce5065f91130e90a01808efba0"
     }
   ],
+  "reconstructed_baseline": {
+    "label": "reconstructed pre-split feature state",
+    "historical_commit": false,
+    "base_commit": "28959f60d5b53fb523f692bf272488c9528a768f",
+    "method": "Reverse the core-profile feature gates from 28959f60. Keep the unrelated fixes in the same commit.",
+    "reversed_gates": [
+      "Cargo default features and optional dependencies",
+      "Validation module and dispatch cfg attributes",
+      "DISABLED_CHECKS and disabled_checks_help",
+      "Validate after-help text and the early command refusal",
+      "Capability profile rows and the Wasm mode filter",
+      "The inventory scripts and the gated repair test"
+    ],
+    "kept_fixes": [
+      "serde_json raw_value feature",
+      "Toolchain::resolve_with",
+      "The final storage check in Session::finish"
+    ],
+    "patch": "validation/profile_measurements/reverse-gates.patch",
+    "patch_sha256": "424c989f3ca4471015ec4059b0fb22b52e0b1c81a1af67d0bd49984ae6c4a7ff",
+    "patch_stat": "7 files changed, 8 insertions(+), 521 deletions(-)",
+    "sample": "reconstructed-default-s1",
+    "result": "compile_success",
+    "exit_code": 0,
+    "elapsed_seconds": 316.892,
+    "target_bytes": 1322633291,
+    "executable_bytes": 62175920,
+    "executable_sha256": "f9e428ec50445a27d4db0539f5faa293ccbcf3fcc3dc9e1300be49ed13bcbf69",
+    "resolved_packages": 256,
+    "compiled_packages": 256,
+    "load1_start": 5.06,
+    "load1_end": 10.96,
+    "disk_free_bytes_start": 5310578688,
+    "disk_free_bytes_after_removal": 3755655168,
+    "log": "validation/profile_measurements/logs/reconstructed-default-s1.log",
+    "log_sha256": "d595d56e1671c085a9b11e31311f3901d1b2c89845abef24265b36f4b94e9e3a",
+    "raw": "validation/profile_measurements/raw/reconstructed-default-s1.json",
+    "raw_sha256": "b3ffcc7cce4ba598dab5e0cd8599b72966255d13c1c7fad63a51c8c33571e968",
+    "tree": "validation/profile_measurements/trees/reconstructed-default.txt",
+    "tree_sha256": "9968a35942dad82c15ef4cd53f0ba350b818b30fb1d10f042e709de6b321bee3",
+    "environment": "NIX_* variables, DEVELOPER_DIR, and SDKROOT are absent. They select a nix apple-sdk without clang. cc uses the host CommandLineTools clang 21.0.0.",
+    "limitation": "The source is a reconstruction. It is not a historical commit. The elapsed time is not comparable. Host load1 reached 10.96 during the build."
+  },
+  "reconstruction_comparison": {
+    "label": "reconstructed pre-split feature state compared with the retained split samples",
+    "against_split_default": {
+      "sample": "split-default-s1",
+      "compatible": {
+        "host": true,
+        "rustc": true,
+        "target": true,
+        "lockfile": true,
+        "cargo_args": true,
+        "jobs": true,
+        "cold_target": true,
+        "offline": true
+      },
+      "compiled_package_sets_equal": true,
+      "resolved_trees_equal_except_root_path": true,
+      "delta": {
+        "elapsed_seconds": 112.293,
+        "elapsed_percent": 54.884,
+        "target_bytes": -288600,
+        "target_percent": -0.022,
+        "executable_bytes": -34144,
+        "executable_percent": -0.055,
+        "resolved_packages": 0,
+        "compiled_packages": 0
+      },
+      "elapsed_note": "The reconstructed sample ran at load1 5.06 to 10.96. The split default sample ran at load1 3.59 to 5.02. Use the byte and package deltas. Do not use the elapsed delta as a speed claim."
+    },
+    "against_split_core": {
+      "sample": "split-core-s1",
+      "delta": {
+        "elapsed_seconds": 170.667,
+        "target_bytes": 393722713,
+        "target_percent": 42.385,
+        "executable_bytes": 16214112,
+        "executable_percent": 35.277,
+        "resolved_packages": 109,
+        "resolved_packages_percent": 74.15
+      },
+      "elapsed_note": "The two samples ran at different host loads. The elapsed value is not comparable."
+    },
+    "interpretation": "The split leaves the default profile cost almost unchanged. The core profile removes 109 packages and 29.78 percent of the target bytes."
+  },
   "profile_pair": {
     "default_sample": "split-default-s1",
     "core_sample": "split-core-s1",
@@ -190,34 +276,39 @@
   },
   "samples_per_profile": {
     "default": 1,
-    "core": 1
+    "core": 1,
+    "reconstructed_default": 1
   },
   "three_sample_claim": false,
   "median_reported": false,
   "sample_limit": {
     "requested_per_profile": 3,
-    "reason": "The named baseline commit does not compile. The parent stopped further builds.",
+    "reason": "The historical baseline commit does not compile. A labeled reconstruction provides a comparable default sample. The parent stopped further builds.",
     "disk_floor_bytes": 1073741824,
     "minimum_free_bytes_during_samples": 7761080320,
     "disk_floor_breached": false,
     "disk_limit_stopped_a_build": false
   },
-  "first_unmet_gate": "r[profiles.baseline]: commit eae7a32b does not compile. The first error is E0432 at src/lab/campaign_store.rs:9:5. No baseline release receipt exists.",
+  "first_unmet_gate": "r[profiles.baseline] has no historical pre-split receipt. Commit eae7a32b does not compile. The labeled reconstruction at 28959f60 compiles and matches the split default. The retained set has one sample per profile, not three.",
   "changed_files": [
     "validation/profile_measurements/contract.json",
     "validation/profile_measurements/report.json",
+    "validation/profile_measurements/reverse-gates.patch",
     "validation/profile_measurements/logs/eae7a32b-default.log",
     "validation/profile_measurements/logs/6ff35874-default.log",
     "validation/profile_measurements/logs/split-default-s1.log",
     "validation/profile_measurements/logs/split-core-s1.log",
+    "validation/profile_measurements/logs/reconstructed-default-s1.log",
     "validation/profile_measurements/trees/eae7a32b-default.txt",
     "validation/profile_measurements/trees/6ff35874-default.txt",
     "validation/profile_measurements/trees/split-default.txt",
     "validation/profile_measurements/trees/split-core.txt",
+    "validation/profile_measurements/trees/reconstructed-default.txt",
     "validation/profile_measurements/trees/removed-packages.txt",
     "validation/profile_measurements/raw/eae7a32b-default.json",
     "validation/profile_measurements/raw/6ff35874-default.json",
     "validation/profile_measurements/raw/split-default-s1.json",
-    "validation/profile_measurements/raw/split-core-s1.json"
+    "validation/profile_measurements/raw/split-core-s1.json",
+    "validation/profile_measurements/raw/reconstructed-default-s1.json"
   ]
 }
