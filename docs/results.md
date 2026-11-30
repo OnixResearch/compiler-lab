@@ -9,6 +9,7 @@ Keep the complete output directory when a result needs reproduction.
 ## Contents
 
 - [Campaign reports](#campaign-reports).
+- [CI report exports](#ci-report-exports).
 - [Case reports](#case-reports).
 - [Integer precision](#integer-precision).
 - [Replay bundles](#replay-bundles).
@@ -58,6 +59,24 @@ Historical readers can ignore them.
 A historical campaign report can omit these fields, and a consumer must not require them.
 
 A single case can contribute more than one failed observation.
+
+### CI report exports
+
+Use [the campaign exporter](../nix/export-campaign-reports.py) to write JUnit XML, SARIF 2.1.0, or both from a complete campaign report.
+Use `RUN_DIR` from the quick start:
+
+```sh
+python3 nix/export-campaign-reports.py "$RUN_DIR/comparison/campaign.json" \
+  --junit "$RUN_DIR/campaign.xml" --sarif "$RUN_DIR/campaign.sarif"
+```
+
+The exporter does not run compilers. It rejects checkpoints, partial reports, and inconsistent case counts.
+JUnit uses one test per case and keeps every backend observation in the details.
+SARIF records findings and unresolved observations separately. It adds a source location only when the campaign records one.
+
+Portable evidence properties encode full 64-bit words as decimal strings.
+JUnit marks each JSON text field with `encoding=json`. Decode it with a JSON reader to restore control characters.
+Check [the disclosure rules](#share-evidence) before you upload either export.
 
 For the four-case quick start, this projection describes a successful complete campaign:
 
