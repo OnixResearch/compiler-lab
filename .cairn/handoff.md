@@ -27,7 +27,7 @@ The task file is the retained record for each Cairn.
 | [isolate-linux-campaign-workers](changes/isolate-linux-campaign-workers/tasks.md) | 2 | Three worker tests pass. | Native and JIT worker controls on Linux. |
 | [admit-linux-model-targets](changes/admit-linux-model-targets/tasks.md) | 1 | Eight Linux target tests pass. | Live AAPCS64 and SysV AMD64 calls on Linux. |
 | [publish-verified-cli-deliveries](changes/publish-verified-cli-deliveries/tasks.md) | 3 | Local delivery and OCI pin checks pass. PR 286 check run 46511295016 failed before step 1. | Hosted Actions billing for the private repository. |
-| [separate-core-and-validation-profiles](changes/separate-core-and-validation-profiles/tasks.md) | 2 | Core lanes, cross-replay, reduce, and refusal pass. | Paired release measurements. |
+| [separate-core-and-validation-profiles](changes/separate-core-and-validation-profiles/tasks.md) | 2 | Split default: 205 s, 1.32 GB, 62 MB. Core: 146 s, 929 MB, 46 MB. Baseline fails to compile. | A compile-clean baseline and repeated samples. |
 | [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. PR 286 package jobs failed before step 1. | Hosted Actions billing for the private repository. |
 | [execute-target-cases-with-qemu](changes/execute-target-cases-with-qemu/tasks.md) | 3 | Six local target checks pass. | Three pinned QEMU user programs and guests. |
 | [exercise-case-semantics-with-libfuzzer](changes/exercise-case-semantics-with-libfuzzer/tasks.md) | 1 | One bounded local run retains its witness. | OSS-Fuzz image and service enrollment. |
@@ -86,6 +86,7 @@ d412164e Close the public witness reply checks
 | Scalar holdout | 147 bytes for each producer, baseline 241 |
 | Octet facts | 11 controls and eight facts on both rustc pins |
 | Learned replay | Negative passes, positive admitted, proof identity differs |
+| Core release sample | 205 s and 62 MB default, 146 s and 46 MB core |
 | Linux target controls | 8 passed, 1 ignored |
 | Bisect controls | 8 passed |
 | Dependency controls | 12 passed |

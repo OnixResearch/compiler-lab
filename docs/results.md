@@ -494,6 +494,8 @@ The local controls pass:
 - 7 scalar library controls.
 - 11 Octet fact controls and eight facts on both rustc pins.
 - The learned negative replay passes and the positive artifact is admitted.
+- The split default release takes 205 s and 62 MB. The core release takes 146 s and 46 MB.
+- The pre-split baseline does not compile.
 
 The default and core binaries both build.
 The core binary passes six lanes and cross-profile replay.
