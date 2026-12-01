@@ -474,10 +474,10 @@ See [compiler validation](validation.md), [formal verification](formal-verificat
 ## Current delivery gates
 
 The local `main` branch holds the current delivery.
-Code HEAD is `3c378a5f Record the full container isolation control`.
-The snapshot is 103 commits ahead of `origin/main`.
-Eight Cairns have an open task.
-The open task count is 13.
+Code HEAD is `6ff0e341 Run the Linux host and campaign controls in a Debian VM`.
+The snapshot is 108 commits ahead of `origin/main`.
+Six Cairns have an open task.
+The open task count is 9.
 
 All other Cairns have a closed task list and a merged implementation.
 The open tasks need an external host, a private input, or a paired release measurement.
@@ -485,7 +485,8 @@ The open tasks need an external host, a private input, or a paired release measu
 The local controls pass:
 - 18 explicit SIMD tests.
 - 6 operation-mask CLI tests and 5 core tests.
-- 8 Linux target tests.
+- 8 AArch64 target tests. The x86-64 profile stays open.
+- The Debian aarch64 guest passes the host control, refusal matrix, full control, campaign worker test, and replay.
 - 6 packet example tests and 6 contract tests.
 - 12 dependency controls and 4 downstream tests.
 - 8 bisect tests.
@@ -514,10 +515,12 @@ The delivery handoff in `.cairn/handoff.md` records each open Cairn, its local e
 
 External inputs remain absent:
 - hosted Actions billing for the private repository.
-- an eligible Linux AArch64 host.
+- an eligible x86-64 Linux host and an x86-64 candidate boundary.
 - third-party custody for the local timing supervisor.
-- a working LLDB for live values.
-- the Noble held-out export and the OCI registry.
+- an interactive developer-tools enable for LLDB.
+- the Noble XOR opcode and certificate profile.
+- the Mantle source bundle, distinct candidate, and 11.11 GiB free.
+- the OCI registry.
 
 The pinned Lattice and scalar producer runs completed here.
 

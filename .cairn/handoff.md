@@ -1,8 +1,8 @@
 # Delivery handoff
 
-Snapshot: 2026-11-30 15:45 EST.
-Code HEAD: `3c378a5f Record the full container isolation control`.
-The snapshot holds 103 commits ahead of `origin/main`.
+Snapshot: 2026-11-30 16:30 EST.
+Code HEAD: `6ff0e341 Run the Linux host and campaign controls in a Debian VM`.
+The snapshot holds 108 commits ahead of `origin/main`.
 This record adds one documentation commit.
 All source and Cairn changes from this session are in HEAD.
 The worktree holds this record and `docs/results.md`.
@@ -10,8 +10,8 @@ No source change is uncommitted.
 
 ## Summary
 
-- Eight Cairns have an open task.
-- The open task count is 13.
+- Six Cairns have an open task.
+- The open task count is 9.
 - All other Cairns have a closed task list and a merged implementation.
 - The open tasks need an external host, a private input, or a paired release measurement.
 
@@ -23,18 +23,17 @@ The task file is the retained record for each Cairn.
 
 | Cairn | Open | Local evidence | Unmet gate |
 | --- | ---: | --- | --- |
-| [isolate-linux-native-candidates](changes/isolate-linux-native-candidates/tasks.md) | 2 | Darwin refusal and six refusal rows pass. | Eligible Linux AArch64 host. |
-| [isolate-linux-campaign-workers](changes/isolate-linux-campaign-workers/tasks.md) | 2 | Three worker tests pass. | Native and JIT worker controls on Linux. |
-| [admit-linux-model-targets](changes/admit-linux-model-targets/tasks.md) | 1 | Eight Linux target tests pass. | Live AAPCS64 and SysV AMD64 calls on Linux. |
+| [admit-linux-model-targets](changes/admit-linux-model-targets/tasks.md) | 1 | AArch64 guest passes eight tests and the ignored roundtrip. | x86-64 guest and x86-64 candidate boundary. |
 | [publish-verified-cli-deliveries](changes/publish-verified-cli-deliveries/tasks.md) | 3 | Local delivery and OCI pin checks pass. PR 286 check run 46511295016 failed before step 1. | Hosted Actions billing for the private repository. |
 | [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. PR 286 package jobs failed before step 1. | Hosted Actions billing for the private repository. |
-| [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit and product controls pass. | Pinned x86-64 Linux tools and a candidate. |
-| [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | Static locations match. Local and Nix LLDB cannot launch a process. | A working debugger host. |
-| [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Four archive controls pass. | Held-out two-strategy export and certificates. |
+| [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit controls pass. Baseline cannot start. No distinct candidate. | Source bundle, distinct candidate, and 11.11 GiB free. |
+| [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | LLDB creates a target and resolves inline sites. Launch needs a permission. | Interactive `sudo DevToolsSecurity -enable`. |
+| [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Gap record and five tests pass. No XOR opcode or certificate. | Noble XOR opcode and certificate profile. |
 
 ## Merged work
 
 The session closed the unsafe audit and the leaked package selector.
+It closed the Linux native isolation and campaign worker Cairns with a Debian 13 aarch64 VM.
 It merged the dependency policy and the downstream Action.
 It merged the campaign journal, the packet exporter, and the mask integration.
 It merged the public witness reply, the core profile, and explicit SIMD.
@@ -85,7 +84,9 @@ d412164e Close the public witness reply checks
 | Local fuzz image | 1000 runs pass. Wrong-result replay exits 77. Service absent. |
 | QEMU target adapter | 25 of 25 stages pass on three emulated guests. |
 | Core release median | 205.930 s and 62.2 MB default, 148.410 s and 46.0 MB core |
-| Linux target controls | 8 passed, 1 ignored |
+| Linux host controls | Debian 13.8 aarch64: host, refusals, and full controls pass |
+| Linux campaign workers | Native campaign and replay pass. Bubblewrap absence returns unavailable. |
+| AArch64 target controls | 8 passed, 1 ignored. The x86-64 profile stays open. |
 | Bisect controls | 8 passed |
 | Dependency controls | 12 passed |
 | Downstream Action controls | 4 passed |
@@ -105,11 +106,12 @@ A disabled command exits 2 and names its feature.
 ## External inputs
 
 Hosted Actions billing for the private repository is unavailable here.
-A Linux AArch64 isolation host is not available here.
+A qualified x86-64 Linux host and an x86-64 candidate boundary are absent.
 The timed board uses a local independent supervisor, not third-party custody.
-An LLDB entitlement is not available here.
+An interactive `sudo DevToolsSecurity -enable` is not available here.
 
-The Noble held-out export is absent.
+The Noble XOR opcode and certificate profile are absent.
+The Mantle source bundle, distinct candidate, and 11.11 GiB free are absent.
 The OCI registry is absent.
 The pinned Lattice and scalar producer runs completed here.
 
