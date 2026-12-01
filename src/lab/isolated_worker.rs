@@ -257,8 +257,10 @@ mod linux {
 
         fn snapshot(&self, name: &str, bytes: &[u8], executable: bool) -> Result<PathBuf> {
             let path = self.0.join(name);
+            // The read-only bind mount, not the file mode, must deny writes.
+            // A 0400 sentinel would fail with EACCES before the mount check.
             fs::OpenOptions::new().write(true).create_new(true)
-                .mode(if executable { 0o500 } else { 0o400 })
+                .mode(if executable { 0o500 } else { 0o600 })
                 .open(&path)?.write_all(bytes)?;
             Ok(path)
         }
@@ -297,13 +299,18 @@ mod linux {
                 continue;
             }
             if let Some((name, path)) = line.split_once(" => ") {
-                ensure!(name != "." && name != ".." && !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._+-".contains(&byte)), "Invalid runtime library name: {name}");
                 let path = path.split_ascii_whitespace().next().context("The runtime library path is absent")?;
                 ensure!(path.starts_with("/lib/") || path.starts_with("/usr/lib/"), "The runtime library is not a system library: {path}");
                 let source = system_file(path, false)?;
-                if source != loader {
-                    insert(bindings, format!("/libraries/{name}"), source)?;
+                if source == loader {
+                    // A merged-/usr host prints the program interpreter as
+                    // `/lib/ld-linux-aarch64.so.1 => <canonical loader>`. The loader
+                    // is already bound at its canonical path.
+                    ensure!(name.starts_with('/'), "Unexpected runtime listing: {line}");
+                    continue;
                 }
+                ensure!(name != "." && name != ".." && !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._+-".contains(&byte)), "Invalid runtime library name: {name}");
+                insert(bindings, format!("/libraries/{name}"), source)?;
             } else {
                 let path = line.split_ascii_whitespace().next().context("The loader entry is absent")?;
                 ensure!(path.starts_with('/') && system_file(path, false)? == loader, "Unexpected runtime listing: {line}");
@@ -856,7 +863,7 @@ mod linux {
 
         let boundary = Boundary::prepare_from(Lane::Clif, &executable)?;
         let config = RunConfig { execution_policy: Some(RunPolicy::Linux), ..RunConfig::default() };
-        let case = super::super::generate_with_profile(14, 3, config.generation);
+        let case = compiler_lab::case::generate_with_profile(14, 3, config.generation);
         let bytes = serde_json::to_vec_pretty(&case)?;
         let mut evidence = Evidence::new(&case, &config)?;
         evidence.manifest = Some(boundary.manifest.clone());

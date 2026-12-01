@@ -206,10 +206,17 @@ mod supported {
             if line.is_empty() || line.starts_with("linux-vdso.so.1 ") { continue; }
             if let Some((soname, rest)) = line.split_once(" => ") {
                 let path = rest.split_ascii_whitespace().next().context("The runtime library path is absent")?;
-                ensure!(!soname.is_empty() && soname.bytes().all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b)) && soname != "." && soname != "..", "Invalid runtime library name: {soname}");
                 ensure!(path.starts_with("/lib/") || path.starts_with("/usr/lib/"), "The runtime library is outside the system toolchain: {path}");
                 let library = system_file(path, false)?;
-                if library != loader { bindings.push(Binding::new(library, format!("/libraries/{soname}"))); }
+                if library == loader {
+                    // A merged-/usr host prints the program interpreter as
+                    // `/lib/ld-linux-aarch64.so.1 => <canonical loader>`. The loader
+                    // is already bound at its canonical path under LOADER.
+                    ensure!(soname.starts_with('/'), "Unrecognized loader entry: {line}");
+                    continue;
+                }
+                ensure!(!soname.is_empty() && soname.bytes().all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b)) && soname != "." && soname != "..", "Invalid runtime library name: {soname}");
+                bindings.push(Binding::new(library, format!("/libraries/{soname}")));
             } else {
                 let path = line.split_ascii_whitespace().next().context("The loader entry is absent")?;
                 ensure!(path.starts_with('/') && system_file(path, false)? == loader, "Unrecognized loader entry: {line}");

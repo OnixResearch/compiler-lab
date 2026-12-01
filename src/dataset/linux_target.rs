@@ -86,7 +86,17 @@ impl Profile {
 
     pub(super) fn byte_source(self, bytes: &[u8]) -> String {
         let mut source = self.source_start();
-        super::append_byte_directives(&mut source, bytes);
+        // `.byte` marks `.text` with a `$d` mapping symbol, so the pinned
+        // disassembler prints data words. `.inst` keeps the `$x` mapping and
+        // the exact instruction bytes.
+        if self == Self::Aarch64 && bytes.len().is_multiple_of(4) {
+            for word in bytes.chunks_exact(4) {
+                let value = u32::from_le_bytes([word[0], word[1], word[2], word[3]]);
+                source.push_str(&format!(".inst 0x{value:08x}\n"));
+            }
+        } else {
+            super::append_byte_directives(&mut source, bytes);
+        }
         source.push_str(Self::source_end());
         source
     }

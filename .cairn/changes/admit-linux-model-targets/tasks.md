@@ -27,7 +27,35 @@ It holds candidate object admission, isolation, execution, and replay at `not_ru
 The refusal matrix keeps the five refusal rows apart from malformed candidate bytes.
 
 Eight local Linux target tests passed on arm64 macOS. One native tool roundtrip stays ignored.
-No eligible Linux host supplied a native assembly, execution, replay, or timing result.
+No eligible bare-metal Linux host supplied a native assembly, execution, replay, or timing result.
 The Debian 13 arm64 Apple container guest does not supply the native AAPCS64 boundary.
 [attempt.md](../../../src/native_candidate/attempt.md) records the Bubblewrap and `/proc` mount refusals.
-The native result stays absent.
+The native result stayed absent before the QEMU run.
+
+### QEMU Debian 13 guest
+
+The AArch64 half now passes on a Debian 13.8 aarch64 guest.
+The kernel is `6.12.118+deb13-cloud-arm64`.
+The binary is `/home/lab/compiler-lab` with SHA-256 `4990925fd0c0444db68e6556c283ced323d8992281cc80a19c91190254afe54f`.
+The full native candidate control passes with `correct`, `buffers`, `wrong`, `denied`, `malformed`, and `deadline` cases.
+The `correct` run checks AAPCS64 calls, preserved state, and replay identity.
+The `buffers` run checks the two pointers and the output words.
+The `wrong` run records a mismatch.
+The ignored test `dataset::linux_target::tests::linux_teacher_round_trips_with_pinned_tools` passes.
+It compiles a native AArch64 program and calls it.
+It round-trips the full `.text` bytes through `clang-19` and `llvm-objdump-19`.
+
+The first live roundtrip failed with status `non-round-tripping` and reason `Unsupported instruction or data at 0x0`.
+The `.byte` byte source created a `$d` mapping symbol.
+`llvm-objdump` then printed `.word` for valid instructions.
+The byte source now emits `.inst` directives for AArch64.
+
+The SysV AMD64 half does not run in this guest.
+The Linux candidate boundary and worker compile only for AArch64.
+The x86_64 profile has `host_build_matches` false and runtime status `isolation_unavailable`.
+Exact blocker: a qualified x86_64 Linux host and an x86_64 candidate boundary are absent.
+The ABI task stays open for the live x86_64 call, register, buffer, and replay checks.
+
+The implemented gate accepts the QEMU guest for the AArch64 runs.
+The admit design still says a guest pass cannot satisfy the native isolation gate.
+The receipts are `/tmp/debian13-vm/upload/evidence4.tar.gz`, `roundtrip3.log`, and `final-summary.txt`.
