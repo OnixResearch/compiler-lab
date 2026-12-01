@@ -38,7 +38,7 @@ spacewasm = { git = "https://github.com/nasa/spacewasm", rev = "778a37dd52c37af1
 spacewasm_util = { git = "https://github.com/nasa/spacewasm", rev = "778a37dd52c37af1a12179f9f7c4aa296c2e60c6", optional = true }
 stateright = "=0.31.0"
 syn = { version = "2", features = ["full", "visit", "visit-mut", "extra-traits"] }
-toml = "0.9"
+toml = "1.2"
 tar = { version = "0.4", default-features = false }
 target-lexicon = "=0.13.5"
 verus_syn = { version = "=0.0.0-2026-09-06-0133", features = ["full", "visit-mut", "extra-traits"], optional = true }
