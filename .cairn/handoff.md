@@ -1,8 +1,8 @@
 # Delivery handoff
 
-Snapshot: 2026-11-30 18:00 EST.
-Code HEAD: `02470943 Bind the x86-64 linker in the candidate gate`.
-The snapshot holds 112 commits ahead of `origin/main`.
+Snapshot: 2026-11-30 18:30 EST.
+Code HEAD: `88ffdec3 Add the Noble XOR producer and held-out replay`.
+The snapshot holds 114 commits ahead of `origin/main`.
 This record adds one documentation commit.
 All source and Cairn changes from this session are in HEAD.
 The worktree holds this record and `docs/results.md`.
@@ -10,8 +10,8 @@ No source change is uncommitted.
 
 ## Summary
 
-- Five Cairns have an open task.
-- The open task count is 8.
+- Four Cairns have an open task.
+- The open task count is 6.
 - All other Cairns have a closed task list and a merged implementation.
 - The open tasks need an external host, a private input, or a paired release measurement.
 
@@ -27,7 +27,6 @@ The task file is the retained record for each Cairn.
 | [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. PR 286 package jobs failed before step 1. | Hosted Actions billing for the private repository. |
 | [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit controls pass. Baseline cannot start. No distinct candidate. | Source bundle, distinct candidate, and 11.11 GiB free. |
 | [check-optimized-debugger-locations](changes/check-optimized-debugger-locations/tasks.md) | 1 | LLDB creates a target and resolves inline sites. Launch needs a permission. | Interactive `sudo DevToolsSecurity -enable`. |
-| [compare-noble-rewrites-on-held-out-graphs](changes/compare-noble-rewrites-on-held-out-graphs/tasks.md) | 2 | Gap record and five tests pass. No XOR opcode or certificate. | Noble XOR opcode and certificate profile. |
 
 ## Merged work
 
@@ -87,6 +86,7 @@ d412164e Close the public witness reply checks
 | Linux campaign workers | Native campaign and replay pass. Bubblewrap absence returns unavailable. |
 | AArch64 target controls | 8 passed, 1 ignored |
 | x86-64 admit | Full control and ABI rows pass. Replay bytes match. |
+| Noble XOR | Four held-out graphs report identical code. No timing row. |
 | Shared gate source | The access fix is guarded. The AArch64 path uses faccessat. |
 | Bisect controls | 8 passed |
 | Dependency controls | 12 passed |
@@ -110,7 +110,6 @@ Hosted Actions billing for the private repository is unavailable here.
 The timed board uses a local independent supervisor, not third-party custody.
 An interactive `sudo DevToolsSecurity -enable` is not available here.
 
-The Noble XOR opcode and certificate profile are absent.
 The Mantle source bundle, distinct candidate, and 11.11 GiB free are absent.
 The OCI registry is absent.
 The pinned Lattice and scalar producer runs completed here.

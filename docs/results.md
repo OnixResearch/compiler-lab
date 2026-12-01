@@ -474,10 +474,10 @@ See [compiler validation](validation.md), [formal verification](formal-verificat
 ## Current delivery gates
 
 The local `main` branch holds the current delivery.
-Code HEAD is `02470943 Bind the x86-64 linker in the candidate gate`.
-The snapshot is 112 commits ahead of `origin/main`.
-Five Cairns have an open task.
-The open task count is 8.
+Code HEAD is `88ffdec3 Add the Noble XOR producer and held-out replay`.
+The snapshot is 114 commits ahead of `origin/main`.
+Four Cairns have an open task.
+The open task count is 6.
 
 All other Cairns have a closed task list and a merged implementation.
 The open tasks need an external host, a private input, or a paired release measurement.
@@ -487,6 +487,7 @@ The local controls pass:
 - 6 operation-mask CLI tests and 5 core tests.
 - The AArch64 target tests pass 8 with 1 ignored. The x86-64 gate passes.
 - The x86-64 guest passes the full control. The ABI rows pass with 5 comparisons. Replay bytes match.
+- The Noble XOR export replays four held-out graphs with identical code. No timing row exists.
 - The Debian aarch64 guest passes the host control, refusal matrix, full control, campaign worker test, and replay.
 - 6 packet example tests and 6 contract tests.
 - 12 dependency controls and 4 downstream tests.
@@ -518,7 +519,6 @@ External inputs remain absent:
 - hosted Actions billing for the private repository.
 - third-party custody for the local timing supervisor.
 - an interactive developer-tools enable for LLDB.
-- the Noble XOR opcode and certificate profile.
 - the Mantle source bundle, distinct candidate, and 11.11 GiB free.
 - the OCI registry.
 
