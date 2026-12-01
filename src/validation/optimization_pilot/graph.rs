@@ -12,12 +12,20 @@ use serde::{Deserialize, Serialize};
 pub(super) const GRAPH_HEADER: &str = "ngraph-ir/0 ngraph-i64/0";
 /// The certificate envelope that the producer exports beside its graph pair.
 pub(super) const CERTIFICATE_SCHEMA: &str = "ngraph-certificate-pair/v1";
+/// The legacy rule set that the independent replay admits.
+pub(super) const FOLD_REVISION: &str = "ngraph-cert/0";
+/// The extended rule set that adds shared-XOR cancellation.
+pub(super) const ALGEBRA_REVISION: &str = "ngraph-cert/3";
 /// The only rule that the independent replay admits.
 pub(super) const FOLD_RULE: &str = "fold-add-constants";
+/// The shared-XOR cancellation rule in `ngraph-cert/3`.
+pub(super) const XOR_RULE: &str = "cancel-shared-xor";
 /// The node bound keeps parser and evaluator work small.
 const MAX_NODES: usize = 4096;
-/// The producer's declared step bound for one derivation.
+/// The producer's declared step bound for one `ngraph-cert/0` derivation.
 const MAX_STEPS: usize = 64;
+/// The producer's declared step bound for one `ngraph-cert/3` derivation.
+const ALGEBRA_MAX_STEPS: usize = 256;
 /// The subject kinds that the producer's graph format names.
 const SUBJECT_KINDS: [&str; 4] = ["authored", "authored-nickel", "extracted", "captured"];
 
@@ -30,6 +38,7 @@ pub(super) enum Node {
     Add { left: usize, right: usize },
     Sub { left: usize, right: usize },
     Mul { left: usize, right: usize },
+    Xor { left: usize, right: usize },
 }
 
 /// A parsed graph: two input slots, a node table, and one selected output.
@@ -113,6 +122,7 @@ impl Graph {
                 Node::Add { left, right } => values[left].wrapping_add(values[right]),
                 Node::Sub { left, right } => values[left].wrapping_sub(values[right]),
                 Node::Mul { left, right } => values[left].wrapping_mul(values[right]),
+                Node::Xor { left, right } => values[left] ^ values[right],
             };
             values.push(value);
         }
@@ -123,7 +133,8 @@ impl Graph {
     pub(super) fn arithmetic_nodes(&self) -> usize {
         self.nodes
             .iter()
-            .filter(|node| matches!(node, Node::Add { .. } | Node::Sub { .. } | Node::Mul { .. }))
+            .filter(|node| matches!(node, Node::Add { .. } | Node::Sub { .. } | Node::Mul { .. }
+                | Node::Xor { .. }))
             .count()
     }
 
@@ -215,17 +226,18 @@ fn parse_node(line: &str, index: usize, inputs: &mut [bool; 2]) -> Result<Node, 
         ["const", "i64", literal] => Ok(Node::Const {
             bits: signed_decimal(literal)?,
         }),
-        [opcode @ ("i64.add" | "i64.sub" | "i64.mul"), left, right] => {
+        [opcode @ ("i64.add" | "i64.sub" | "i64.mul" | "i64.xor"), left, right] => {
             let left = node_reference(left, index)?;
             let right = node_reference(right, index)?;
             Ok(match *opcode {
                 "i64.add" => Node::Add { left, right },
                 "i64.sub" => Node::Sub { left, right },
-                _ => Node::Mul { left, right },
+                "i64.mul" => Node::Mul { left, right },
+                _ => Node::Xor { left, right },
             })
         }
         [opcode, ..] => Err(format!(
-            "The operation {opcode:?} is outside the Input, Const, and wrapping Add, Sub, and Mul subset"
+            "The operation {opcode:?} is outside the Input, Const, and wrapping Add, Sub, Mul, and Xor subset"
         )),
         [] => Err("The node has no operation".to_owned()),
     }
@@ -269,6 +281,8 @@ struct CertificateFile {
     revision: String,
     left: String,
     right: String,
+    #[serde(default)]
+    prune: bool,
     steps: Vec<StepRecord>,
 }
 
@@ -278,6 +292,8 @@ struct StepRecord {
     rule: String,
     node: usize,
     operands: [usize; 2],
+    #[serde(default)]
+    aux: Option<usize>,
     first_bits: String,
     second_bits: String,
     claimed: String,
@@ -312,13 +328,16 @@ pub(super) struct Binding<'a> {
 pub(super) struct Replay {
     pub(super) steps: usize,
     pub(super) folded_nodes: Vec<usize>,
+    pub(super) rewired_nodes: Vec<usize>,
 }
 
-/// Replay one `ngraph-cert/0` fold derivation against the parsed endpoints.
+/// Replay one `ngraph-cert/0` or `ngraph-cert/3` derivation against the parsed endpoints.
 ///
-/// Each premise reads the original graph: the node adds two earlier constants with the
-/// recorded bits, and the claim is their wrapping sum. Each fold replaces its node in place.
-/// The replayed graph must equal the candidate graph exactly.
+/// Each premise reads the current replayed graph: a fold adds two earlier constants with the
+/// recorded bits, and the claim is their wrapping sum. A shared-XOR cancellation requires
+/// `node = xor(a, inner)` and `inner = xor(aux, a)`, then rewires every use of `node` to `aux`
+/// without replacing the node itself. A `ngraph-cert/3` derivation may end with the producer's
+/// creation-order prune. The replayed graph must equal the candidate graph exactly.
 pub(super) fn replay_certificate(
     original: &Graph,
     candidate: &Graph,
@@ -339,6 +358,13 @@ pub(super) fn replay_certificate(
             certificate.revision, binding.revision
         )));
     }
+    let algebra = certificate.revision == ALGEBRA_REVISION;
+    if !algebra && certificate.revision != FOLD_REVISION {
+        return Err(Refusal::Unsupported(format!(
+            "The certificate names revision {:?}, and the replay admits {FOLD_REVISION:?} and {ALGEBRA_REVISION:?}",
+            certificate.revision
+        )));
+    }
     for (side, named, expected) in [
         ("left", &certificate.left, binding.left),
         ("right", &certificate.right, binding.right),
@@ -349,31 +375,50 @@ pub(super) fn replay_certificate(
             )));
         }
     }
-    if certificate.steps.len() > MAX_STEPS {
+    let bound = if algebra { ALGEBRA_MAX_STEPS } else { MAX_STEPS };
+    if certificate.steps.len() > bound {
         return Err(Refusal::Refused(format!(
-            "The certificate holds {} steps, and the bound is {MAX_STEPS}",
+            "The certificate holds {} steps, and the bound is {bound}",
             certificate.steps.len()
         )));
     }
     let mut replayed = original.clone();
     let mut folded_nodes = Vec::with_capacity(certificate.steps.len());
+    let mut rewired_nodes = Vec::with_capacity(certificate.steps.len());
+    let mut last = None;
     for (position, step) in certificate.steps.iter().enumerate() {
-        if step.rule != FOLD_RULE {
+        if step.rule != FOLD_RULE && !(algebra && step.rule == XOR_RULE) {
             return Err(Refusal::Unsupported(format!(
-                "Step {position} names rule {:?}, and the replay admits {FOLD_RULE:?} only",
-                step.rule
+                "Step {position} names rule {:?}, and the replay admits {FOLD_RULE:?}{} only",
+                step.rule,
+                if algebra { format!(" and {XOR_RULE:?}") } else { String::new() }
             )));
         }
-        if folded_nodes.last().is_some_and(|last| *last >= step.node) {
+        if last.is_some_and(|last| last >= step.node) {
             return Err(Refusal::Refused(format!(
                 "Step {position} names node {}, and step nodes must strictly increase",
                 step.node
             )));
         }
-        let premise = fold_premise(original, step)
-            .map_err(|reason| Refusal::Refused(format!("Step {position}: {reason}")))?;
-        replayed.nodes[step.node] = Node::Const { bits: premise };
-        folded_nodes.push(step.node);
+        last = Some(step.node);
+        match step.rule.as_str() {
+            FOLD_RULE => {
+                let premise = fold_premise(&replayed, step)
+                    .map_err(|reason| Refusal::Refused(format!("Step {position}: {reason}")))?;
+                replayed.nodes[step.node] = Node::Const { bits: premise };
+                folded_nodes.push(step.node);
+            }
+            XOR_RULE => {
+                let surviving = xor_premise(&replayed, step)
+                    .map_err(|reason| Refusal::Refused(format!("Step {position}: {reason}")))?;
+                rewire_references(&mut replayed, step.node, surviving);
+                rewired_nodes.push(step.node);
+            }
+            _ => unreachable!("the rule was checked above"),
+        }
+    }
+    if algebra && certificate.prune {
+        prune_unreachable(&mut replayed);
     }
     if let Some(difference) = replayed.first_difference(candidate) {
         return Err(Refusal::Refused(format!(
@@ -383,10 +428,147 @@ pub(super) fn replay_certificate(
     Ok(Replay {
         steps: certificate.steps.len(),
         folded_nodes,
+        rewired_nodes,
     })
 }
 
-/// Check one fold premise against the original graph and return the claimed bits.
+/// Check one shared-XOR premise against the current graph and return the surviving node.
+fn xor_premise(graph: &Graph, step: &StepRecord) -> Result<usize, String> {
+    let node = graph
+        .nodes
+        .get(step.node)
+        .ok_or_else(|| format!("node {} is outside the replayed graph", step.node))?;
+    let [first, inner] = step.operands;
+    if *node
+        != (Node::Xor {
+            left: first,
+            right: inner,
+        })
+    {
+        return Err(format!(
+            "node {} is not the exclusive or of nodes {first} and {inner}",
+            step.node
+        ));
+    }
+    let surviving = step
+        .aux
+        .ok_or_else(|| "the step names no surviving node".to_owned())?;
+    if surviving >= step.node {
+        return Err(format!(
+            "the surviving node {surviving} is not earlier than node {}",
+            step.node
+        ));
+    }
+    match graph.nodes.get(inner) {
+        Some(Node::Xor {
+            left,
+            right,
+        }) if *left == surviving && *right == first => {}
+        _ => {
+            return Err(format!(
+                "node {inner} is not the exclusive or of nodes {surviving} and {first}"
+            ))
+        }
+    }
+    for recorded in [&step.first_bits, &step.second_bits, &step.claimed] {
+        if hex_word(recorded)? != 0 {
+            return Err("the XOR step records a nonzero bit field".to_owned());
+        }
+    }
+    Ok(surviving)
+}
+
+/// Rewire every use of `from` to `to` and keep the replaced node itself in place.
+fn rewire_references(graph: &mut Graph, from: usize, to: usize) {
+    let replace = |node| if node == from { to } else { node };
+    for node in &mut graph.nodes {
+        *node = match *node {
+            Node::Add { left, right } => Node::Add {
+                left: replace(left),
+                right: replace(right),
+            },
+            Node::Sub { left, right } => Node::Sub {
+                left: replace(left),
+                right: replace(right),
+            },
+            Node::Mul { left, right } => Node::Mul {
+                left: replace(left),
+                right: replace(right),
+            },
+            Node::Xor { left, right } => Node::Xor {
+                left: replace(left),
+                right: replace(right),
+            },
+            other => other,
+        };
+    }
+    graph.output = replace(graph.output);
+}
+
+/// Remove unreachable non-interface nodes in creation order, as the producer's prune does.
+fn prune_unreachable(graph: &mut Graph) {
+    let mut live = vec![false; graph.nodes.len()];
+    let mut work = vec![graph.output];
+    work.extend(
+        graph
+            .nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(index, node)| matches!(node, Node::Input { .. }).then_some(index)),
+    );
+    while let Some(index) = work.pop() {
+        if index >= live.len() || std::mem::replace(&mut live[index], true) {
+            continue;
+        }
+        match graph.nodes[index] {
+            Node::Input { .. } | Node::Const { .. } => {}
+            Node::Add { left, right }
+            | Node::Sub { left, right }
+            | Node::Mul { left, right }
+            | Node::Xor { left, right } => {
+                work.push(left);
+                work.push(right);
+            }
+        }
+    }
+    let mut mapping = vec![None; graph.nodes.len()];
+    let mut nodes = Vec::with_capacity(graph.nodes.len());
+    for (old, node) in graph.nodes.iter().copied().enumerate() {
+        if live[old] {
+            mapping[old] = Some(nodes.len());
+            nodes.push(node);
+        }
+    }
+    let Some(output) = mapping.get(graph.output).copied().flatten() else {
+        return;
+    };
+    let remap = |node: usize| mapping.get(node).copied().flatten().unwrap_or(node);
+    for node in &mut nodes {
+        *node = match *node {
+            Node::Add { left, right } => Node::Add {
+                left: remap(left),
+                right: remap(right),
+            },
+            Node::Sub { left, right } => Node::Sub {
+                left: remap(left),
+                right: remap(right),
+            },
+            Node::Mul { left, right } => Node::Mul {
+                left: remap(left),
+                right: remap(right),
+            },
+            Node::Xor { left, right } => Node::Xor {
+                left: remap(left),
+                right: remap(right),
+            },
+            other => other,
+        };
+    }
+    graph.nodes = nodes;
+    graph.output = output;
+}
+
+/// Check one fold premise against the current graph and return the claimed bits.
 fn fold_premise(original: &Graph, step: &StepRecord) -> Result<u64, String> {
     let node = original
         .nodes
@@ -547,12 +729,45 @@ mod tests {
             replay,
             Replay {
                 steps: 1,
-                folded_nodes: vec![4]
+                folded_nodes: vec![4],
+                rewired_nodes: Vec::new(),
             }
         );
         for input in [[0, 0], [7, 9], [u64::MAX, 1 << 63]] {
             assert_eq!(original.evaluate(input), candidate.evaluate(input));
         }
+    }
+
+    #[test]
+    fn shared_xor_cancellation_rewires_and_prunes() {
+        let original = "ngraph-ir/0 ngraph-i64/0\nsubject authored 3e9521c9ef5e3dc4000000000000000000000000000000000000000000000000 closure -\nslot input i64\nslot input i64\n%0 = input 0\n%1 = input 1\n%2 = i64.xor %1 %0\n%3 = i64.xor %0 %2\nout %3\n";
+        let candidate = "ngraph-ir/0 ngraph-i64/0\nsubject authored 3e9521c9ef5e3dc4000000000000000000000000000000000000000000000000 closure -\nslot input i64\nslot input i64\n%0 = input 0\n%1 = input 1\nout %1\n";
+        let original = Graph::parse(original.as_bytes()).unwrap();
+        let candidate = Graph::parse(candidate.as_bytes()).unwrap();
+        assert_eq!(original.evaluate([7, 9]), original.evaluate([0, 9]));
+        assert_eq!(original.evaluate([7, 9]), 9);
+        let witness = "{{\"schema\": \"ngraph-certificate-pair/v1\", \"revision\": \"ngraph-cert/3\", \"left\": \"{LEFT}\", \"right\": \"{RIGHT}\", \"prune\": true, \"steps\": [{{\"rule\": \"cancel-shared-xor\", \"node\": 3, \"operands\": [0, 2], \"aux\": 1, \"first_bits\": \"0x0000000000000000\", \"second_bits\": \"0x0000000000000000\", \"claimed\": \"0x0000000000000000\"}}]}}";
+        let binding = Binding {
+            revision: "ngraph-cert/3",
+            left: LEFT,
+            right: RIGHT,
+        };
+        assert_eq!(
+            replay_certificate(&original, &candidate, witness.as_bytes(), &binding).unwrap(),
+            Replay {
+                steps: 1,
+                folded_nodes: Vec::new(),
+                rewired_nodes: vec![3],
+            }
+        );
+        let swapped = witness.replace("\"operands\": [0, 2]", "\"operands\": [2, 0]");
+        let error =
+            replay_certificate(&original, &candidate, swapped.as_bytes(), &binding).unwrap_err();
+        assert!(error.detail().contains("exclusive or"), "{error:?}");
+        let no_prune = witness.replace("\"prune\": true", "\"prune\": false");
+        let unpruned = "ngraph-ir/0 ngraph-i64/0\nsubject authored 3e9521c9ef5e3dc4000000000000000000000000000000000000000000000000 closure -\nslot input i64\nslot input i64\n%0 = input 0\n%1 = input 1\n%2 = i64.xor %1 %0\n%3 = i64.xor %0 %2\nout %1\n";
+        let unpruned = Graph::parse(unpruned.as_bytes()).unwrap();
+        assert!(replay_certificate(&original, &unpruned, no_prune.as_bytes(), &binding).is_ok());
     }
 
     #[test]
@@ -570,7 +785,8 @@ mod tests {
             replay_certificate(&graph, &graph, empty.as_bytes(), &binding).unwrap(),
             Replay {
                 steps: 0,
-                folded_nodes: Vec::new()
+                folded_nodes: Vec::new(),
+                rewired_nodes: Vec::new(),
             }
         );
         let changed = Graph::parse(rewritten().as_bytes()).unwrap();

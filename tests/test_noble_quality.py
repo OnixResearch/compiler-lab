@@ -34,15 +34,20 @@ class NobleQuality(unittest.TestCase):
         (self.root / path).write_bytes(data)
         return {'path': path, 'sha256': run.sha(data)}
 
-    def proposal(self, name, code, samples, *, omit=None, host='test-host', rule=None):
+    def proposal(self, name, code, samples, *, omit=None, host='test-host', rule=None,
+                 graph=None, certificate=None):
         terms = {key: self.contract[key] for key in
                  ('budget', 'target', 'tools', 'build', 'workload', 'measurement')}
         terms.update(input=self.graph['sha256'], strategy=self.contract['strategies'][name])
         artifacts = {key: self.store(name + key, (name + key).encode())
                      for key in ('module', 'optimized', 'object')}
         artifacts['graph'] = self.store(name + 'graph',
+            graph if graph is not None else
             (FIXTURE / 'artifacts/foldable-rewritten.graph').read_bytes())
-        certificate = json.loads((FIXTURE / 'pair/certificate.json').read_bytes())
+        if certificate is None:
+            certificate = json.loads((FIXTURE / 'pair/certificate.json').read_bytes())
+        else:
+            certificate = json.loads(json.dumps(certificate))
         if rule:
             certificate['steps'][0]['rule'] = rule
         artifacts['certificate'] = self.store(name + 'certificate', certificate)
@@ -117,13 +122,42 @@ class NobleQuality(unittest.TestCase):
         self.assertIn('graph-rewrite', row['strategies']['inferred']['missing'])
 
     # r[verify noble_quality.checked_code]
-    def test_inferred_xor_rule_is_outside_the_certificate_profile(self):
-        greedy = self.proposal('greedy', b'x', [5] * 15)
+    def test_inferred_xor_rule_is_inside_the_certificate_profile(self):
+        original = (b'ngraph-ir/0 ngraph-i64/0\n'
+                    b'subject authored ' + b'0' * 64 + b' closure -\n'
+                    b'slot input i64\nslot input i64\n'
+                    b'%0 = input 0\n%1 = input 1\n'
+                    b'%2 = i64.xor %1 %0\n%3 = i64.xor %0 %2\nout %3\n')
+        candidate = (b'ngraph-ir/0 ngraph-i64/0\n'
+                     b'subject authored ' + b'0' * 64 + b' closure -\n'
+                     b'slot input i64\nslot input i64\n'
+                     b'%0 = input 0\n%1 = input 1\nout %1\n')
+        certificate = {
+            'schema': 'ngraph-certificate-pair/v1', 'revision': 'ngraph-cert/3',
+            'left': '0' * 64, 'right': '1' * 64, 'prune': True,
+            'steps': [{'rule': 'cancel-shared-xor', 'node': 3, 'operands': [0, 2],
+                       'aux': 1, 'first_bits': run.ZERO_BITS,
+                       'second_bits': run.ZERO_BITS, 'claimed': run.ZERO_BITS}],
+        }
+        self.graph = self.store('xor-original', original)
+        self.contract['holdout']['held']['graph'] = self.graph
+        greedy = self.proposal('greedy', b'x', [5] * 15, graph=original, certificate={
+            'schema': 'ngraph-certificate-pair/v1', 'revision': 'ngraph-cert/0',
+            'left': '0' * 64, 'right': '0' * 64, 'steps': []})
         inferred = self.proposal('inferred', b'y', [1] * 15,
-                                 rule='xor-cancel-shared')
+                                 graph=candidate, certificate=certificate)
         row = self.replay(greedy, inferred)['graphs'][0]
+        self.assertEqual(row['decision'], 'inferred-faster')
+        self.assertFalse(row['strategies']['inferred']['missing'])
+        self.assertTrue(run.replay_algebra(original, candidate, certificate))
+        wrong = json.loads(json.dumps(certificate))
+        wrong['steps'][0]['operands'] = [2, 0]
+        self.assertFalse(run.replay_algebra(original, candidate, wrong))
+        bad = self.proposal('inferred', b'y', [1] * 15,
+                            graph=candidate, certificate=wrong)
+        row = self.replay(greedy, bad)['graphs'][0]
         self.assertEqual(row['decision'], 'ineligible')
-        self.assertIn('unsupported-certificate-profile',
+        self.assertIn('certificate-replay-failed',
                       row['strategies']['inferred']['missing'])
 
     def test_retained_fold_and_wrong_fold(self):
@@ -131,5 +165,25 @@ class NobleQuality(unittest.TestCase):
         candidate = (FIXTURE / 'artifacts/foldable-rewritten.graph').read_bytes()
         certificate = json.loads((FIXTURE / 'pair/certificate.json').read_bytes())
         self.assertTrue(run.replay_fold(original, candidate, certificate))
+        algebra = json.loads(json.dumps(certificate))
+        algebra['revision'] = run.ALGEBRA_REVISION
+        self.assertTrue(run.replay_algebra(original, candidate, algebra))
         certificate['steps'][0]['claimed'] = '0x0000000000000009'
         self.assertFalse(run.replay_fold(original, candidate.replace(b'i64 8', b'i64 9'), certificate))
+        algebra['steps'][0]['claimed'] = '0x0000000000000009'
+        self.assertFalse(run.replay_algebra(original, candidate.replace(b'i64 8', b'i64 9'), algebra))
+
+    def test_recorded_held_out_export_replays(self):
+        root = Path(__file__).parents[1] / 'validation/noble_quality'
+        contract = root / 'export/contract.json'
+        evidence = root / 'export/evidence.json'
+        report = run.replay(root, {'path': 'export/contract.json',
+                                   'sha256': run.sha(contract.read_bytes())},
+                            {'path': 'export/evidence.json',
+                             'sha256': run.sha(evidence.read_bytes())})
+        self.assertEqual(report['status'], 'replayed')
+        self.assertEqual(len(report['graphs']), 4)
+        for graph in report['graphs']:
+            self.assertEqual(graph['decision'], 'identical-code')
+            for side in graph['strategies'].values():
+                self.assertEqual(side['missing'], [])

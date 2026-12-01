@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/opt "$@"

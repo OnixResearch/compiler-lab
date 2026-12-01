@@ -1,0 +1,8 @@
+ngraph-ir/0 ngraph-i64/0
+subject authored 0b114506bfcee2aa000000000000000000000000000000000000000000000000 closure -
+slot input i64
+slot input i64
+%0 = input 0
+%1 = input 1
+%2 = i64.mul %1 %0
+out %2

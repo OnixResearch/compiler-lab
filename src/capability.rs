@@ -1305,8 +1305,8 @@ const PROFILES: &[ProfileFact] = &[
         host_constraints: &["The profile pins checker binary digests for x86_64-linux only."],
         unsupported_case_features: &[],
         restrictions: &[
-            "Only ngraph-ir/0 ngraph-i64/0 graphs with input, const, i64.add, and i64.mul nodes.",
-            "Only ngraph-cert/0 FoldAddConstants certificates.",
+            "Only ngraph-ir/0 ngraph-i64/0 graphs with input, const, i64.add, i64.mul, and i64.xor nodes.",
+            "ngraph-cert/0 FoldAddConstants and ngraph-cert/3 CancelSharedXor certificates.",
             "An accepted certificate is model-level evidence and grants no Lean or deployment authority.",
         ],
     },
@@ -1335,8 +1335,8 @@ const PROFILES: &[ProfileFact] = &[
         host_constraints: &["The frozen target must run natively on the host."],
         unsupported_case_features: &["guards", "facts", "f32-graphs", "chained-certificates"],
         restrictions: &[
-            "Graphs outside Input, Const, and wrapping Add, Sub, and Mul report unsupported.",
-            "A certificate rule other than fold-add-constants reports unsupported.",
+            "Graphs outside Input, Const, and wrapping Add, Sub, Mul, and Xor report unsupported.",
+            "A certificate rule other than fold-add-constants or cancel-shared-xor reports unsupported.",
             "An absent checker leaves the LLVM relation unknown, so no candidate becomes eligible.",
             "Native results are concrete observations. Identical machine code is no runtime improvement.",
         ],

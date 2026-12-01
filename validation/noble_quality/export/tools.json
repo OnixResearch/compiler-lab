@@ -1,0 +1,22 @@
+{
+  "alive-tv": {
+    "target": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv",
+    "sha256": "d1822308f8d2877e973dd51f9194cbdb7efd233b898bfee5801d94abaeca572d"
+  },
+  "opt": {
+    "target": "/nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/opt",
+    "sha256": "cbeb10a1e0117ff39965b4402e56685f07daa8e3d251f5660c376f0d4c04e8ee"
+  },
+  "llc": {
+    "target": "/nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/llc",
+    "sha256": "36d181d5076e041a34df61d85393ca830bfb63f5a97cd98ea4e6609482695981"
+  },
+  "clang": {
+    "target": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+    "sha256": "3c7c4adf62a892c612c843fc924fee4d8a2206602cdaccbbb121fd50f0b12453"
+  },
+  "compiler-lab": {
+    "target": "/Users/brittonr/git/compiler-lab/target/debug/compiler-lab",
+    "sha256": "dc447b58851055e7d993a009114619568bbd9523cb8214fe28e6576c88f2fc43"
+  }
+}
