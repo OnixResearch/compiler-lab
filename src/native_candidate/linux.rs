@@ -149,11 +149,7 @@ mod supported {
     const INSPECTOR: &str = "/tools/llvm-objdump-19";
     const LINKER: &str = "/tools/ld.lld";
     const NAMESPACES: &[&str] = &["user", "mnt", "pid", "net", "ipc", "uts"];
-    const LINKER_ARG: &str = if cfg!(target_arch = "aarch64") {
-        "--ld-path=/tools/ld.lld"
-    } else {
-        "-B/tools"
-    };
+    const LINKER_ARG: &str = "--ld-path=/tools/ld.lld";
 
     #[derive(Clone, Serialize)]
     struct Binding {
@@ -491,11 +487,6 @@ mod supported {
             let mut bindings = self.tools[0].clone();
             bindings.extend(self.tools[2].iter().cloned());
             bindings.extend(self.sdk.iter().cloned());
-            // The x86-64 clang driver links with the system BFD linker. The
-            // AArch64 Debian driver accepts the bound LLD path directly.
-            if cfg!(target_arch = "x86_64") {
-                bindings.push(Binding::new(system_file("/usr/bin/ld", false)?, "/tools/ld"));
-            }
             for file in ["runner.c", "abi.S"] {
                 bindings.push(Binding::new(session.root.join(file), format!("/work/{file}")));
             }
@@ -503,10 +494,13 @@ mod supported {
             let identity = json!({"object_sha256": report["object_sha256"], "text_sha256": digest(bytes),
                 "runner_source_sha256": file_digest(&session.root.join("runner.c"))?,
                 "abi_source_sha256": file_digest(&session.root.join("abi.S"))?});
+            // The tool boundary has no /proc. Without -no-canonical-prefixes the
+            // driver cannot read /proc/self/exe and loses its own cc1 path.
             let output = self.stage(session, "runner-build", Stage::Build, &bindings, &[
                 ASSEMBLER, "--no-default-config", "-target", RUNNER_TARGET, "-fintegrated-as",
                 "-nostdinc", "-isystem", "/sdk/clang", "-isystem", "/sdk/musl", "-O2", "-fno-omit-frame-pointer",
                 "-fno-stack-protector", "-fno-pie", "-static", "-no-pie", "-nostdlib",
+                "-no-canonical-prefixes",
                 LINKER_ARG,
                 "-Wl,--threads=1,-z,noexecstack", "/sdk/crt1.o", "/sdk/crti.o", "/work/runner.c", "/work/abi.S",
                 "/sdk/libc.a", "/sdk/libgcc.a", "/sdk/crtn.o", "-o", "/tmp/runner",

@@ -197,6 +197,11 @@ static void filter(int tool, int build) {
         SYS_sched_yield, SYS_fsync, SYS_fdatasync, SYS_unlinkat, SYS_renameat,
         SYS_renameat2, SYS_fchmod, SYS_fchmodat, SYS_dup, SYS_dup3, SYS_pipe2,
         SYS_mremap, SYS_getrusage, SYS_times,
+        /* LLVM and the x86-64 clang driver check executables with access(2).
+           AArch64 has no separate access syscall and uses faccessat. */
+#ifdef SYS_access
+        SYS_access,
+#endif
         LAB_ARCH_PRCTL
     };
     static const int build_only[] = {SYS_wait4, SYS_waitid};

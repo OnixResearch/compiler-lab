@@ -12,7 +12,7 @@
 
 - [x] [serial] Check native, guest, missing-host, and teacher-only status rows. r[linux_model.matrix]
 - [x] [serial] Check wrong machine, ambiguous symbol, relocation, extra data, and valid non-word-sized x86 text. r[linux_model.elf]
-- [ ] [serial] Check correct calls, register changes, buffer faults, wrong output words, and replay identity for both ABIs. r[linux_model.abi]
+- [x] [serial] Check correct calls, register changes, buffer faults, wrong output words, and replay identity for both ABIs. r[linux_model.abi]
 - [x] [serial] Check branch labels, inline data, tool absence, different encodings, and unchanged Darwin output. r[linux_model.mnemonic]
 - [x] [serial] Check refusal before tool launch and reject guest receipts as native boundary evidence. r[linux_model.isolation]
 
@@ -54,7 +54,7 @@ The SysV AMD64 half does not run in this guest.
 The Linux candidate boundary and worker compile only for AArch64.
 The x86_64 profile has `host_build_matches` false and runtime status `isolation_unavailable`.
 Exact blocker: a qualified x86_64 Linux host and an x86_64 candidate boundary are absent.
-The ABI task stays open for the live x86_64 call, register, buffer, and replay checks.
+The ABI task stayed open at that point for the live x86_64 call, register, buffer, and replay checks. The x86-64 ABI closure below clears it.
 
 The implemented gate accepts the QEMU guest for the AArch64 runs.
 The admit design still says a guest pass cannot satisfy the native isolation gate.
@@ -107,7 +107,7 @@ The ignored roundtrip test fails because the mnemonic export is `unavailable`.
 The assembler arguments include `-target-feature -apxf` and several `-avx512` features.
 The reason string is not retained in the evidence. The feature list is the likely cause.
 
-The Phase 2 ABI checkbox stays open.
+The Phase 2 ABI checkbox stayed open on that block. The x86-64 ABI closure below clears it.
 The x86-64 call, register, buffer, wrong-word, and replay checks did not run.
 The AArch64 checks were not repeated.
 
@@ -116,3 +116,63 @@ The evidence tarballs in `/tmp/debian13-vm/upload` stay.
 
 The x86-64 receipts are `/tmp/amd64-guest/http/evidence-amd64.tar.gz`, `/tmp/amd64-guest/http/run.log`, and `/tmp/amd64-guest/serial.log`.
 The guest overlay stays at `/tmp/amd64-guest/disk.qcow2`.
+
+### x86-64 ABI closure
+
+The SysV AMD64 half now passes on the Debian 13.8 amd64 guest.
+The kernel is `6.12.118+deb13-cloud-amd64`.
+The user is `lab`, uid 1001, gid 1001, not root.
+The package `lld-19` was present at version `1:19.1.7-3+b1`.
+The file `/usr/bin/ld.lld-19` links to `../lib/llvm-19/bin/ld.lld`.
+The version is `Debian LLD 19.1.7 (compatible with GNU linkers)`.
+No install command ran.
+The path `/usr/bin/ld.lld` is absent, so the gate uses the versioned target path only.
+
+The first failure was a source defect, not a missing linker.
+The gate seccomp list omitted `access(2)`.
+On x86-64, `access` is syscall 21 and `faccessat` is a different call.
+On AArch64, `access` is `faccessat` syscall 48, which the list allows.
+The trace shows `access("/tools/clang-19", F_OK) = -1 EPERM`.
+Clang then reported an empty executable name.
+The tool stage has no `/proc`.
+Clang could not read `/proc/self/exe`, so `InstalledDir` was empty.
+The `-B/tools` argument selected the BFD linker `/tools/ld`.
+That linker needs `libbfd-2.44-system.so`, which the jail does not bind.
+
+I changed three items:
+- `src/native_candidate/linux_gate.c` adds the guarded `SYS_access` entry to the tool call list.
+- `src/native_candidate/linux.rs` adds `-no-canonical-prefixes` to `runner-build`.
+- `src/native_candidate/linux.rs` sets `--ld-path=/tools/ld.lld` for both targets and removes the `/usr/bin/ld` bind.
+
+I cross-built the x86-64 binary on macOS with Rust 1.99.0 and the Ubuntu sysroot.
+The build script is `/tmp/local-build.sh`.
+The binary is `/home/lab/compiler-lab-new`.
+Its SHA-256 is `198adb8b87fad0534da7be5b9e69d27dd0364c0b0b5f7dbe1c2c7a55781bbb31`.
+
+I ran `sh src/native_candidate/check-linux.sh /home/lab/compiler-lab-new` in `/home/lab/repo`.
+The command exited 0.
+The rows are:
+- `correct`: pass, 5 comparisons, agreement.
+- `buffers`: pass, 4 comparisons.
+- `wrong`: mismatch.
+- `abi`: abi_failure, detail "The input [0, 0] returned ABI state 2, and a pass needs 0."
+- `buffers-abi`: abi_failure with the same detail.
+- `input-write`: crash, exit 139.
+- `output-oob`: crash, exit 139.
+- `wrong-output`: mismatch.
+- `replay`: pass, agreement, and the previous identity.
+- `denied`: malformed_assembly, detail names the private path.
+- `malformed`: malformed_assembly, no private path.
+- `deadline`: timeout, wall 3000 ms.
+
+The stages `linux-policy-probe`, `assembly`, `assembly-inspection`, `runner-build`, and `execution` are `verified`.
+Each stage records `cleanup` as `verified_init_exit` and a 64-character policy digest.
+The `runner-build` identity holds object `b14fb1472d53430e4333b5fd9b889d40b0a7066b3f9778f40c2a2b06ca38a792` and text `5de1f50d65879323d9e4e5b4173507b02f485723e37b69789ea02238ee598233`.
+The `execution` identity adds `runner_sha256` `41d348728b0901e3fccad0e677aea18d868d21f029a60ca3addd55fec62b086e`.
+The replay `candidate.o` and `final.bin` are byte-identical to the correct case.
+The recorded runner build uses `-no-canonical-prefixes` and `--ld-path=/tools/ld.lld`.
+
+The receipt is `/tmp/amd64-guest/http/evidence-amd64-lld.tar.gz`.
+The earlier block receipt `/tmp/amd64-guest/http/evidence-amd64.tar.gz` stays.
+The guest overlay stays at `/tmp/amd64-guest/disk.qcow2`.
+The AArch64 checks did not repeat.
