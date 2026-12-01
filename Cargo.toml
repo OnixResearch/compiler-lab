@@ -21,7 +21,7 @@ clap = { version = "4", features = ["derive"] }
 cranelift-codegen = { version = "=0.137.0", features = ["riscv64", "x86"] }
 cranelift-frontend = "=0.137.0"
 cranelift-interpreter = "=0.137.0"
-cranelift-jit = "=0.137.0"
+cranelift-jit = "=0.138.0"
 cranelift-module = "=0.137.0"
 cranelift-native = "=0.137.0"
 libc = "0.2"
