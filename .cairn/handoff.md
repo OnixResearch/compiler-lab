@@ -1,8 +1,8 @@
 # Delivery handoff
 
-Snapshot: 2026-11-30 16:30 EST.
-Code HEAD: `6ff0e341 Run the Linux host and campaign controls in a Debian VM`.
-The snapshot holds 108 commits ahead of `origin/main`.
+Snapshot: 2026-11-30 17:30 EST.
+Code HEAD: `54da36b9 Add the x86-64 candidate runner support`.
+The snapshot holds 110 commits ahead of `origin/main`.
 This record adds one documentation commit.
 All source and Cairn changes from this session are in HEAD.
 The worktree holds this record and `docs/results.md`.
@@ -23,7 +23,7 @@ The task file is the retained record for each Cairn.
 
 | Cairn | Open | Local evidence | Unmet gate |
 | --- | ---: | --- | --- |
-| [admit-linux-model-targets](changes/admit-linux-model-targets/tasks.md) | 1 | AArch64 guest passes eight tests and the ignored roundtrip. | x86-64 guest and x86-64 candidate boundary. |
+| [admit-linux-model-targets](changes/admit-linux-model-targets/tasks.md) | 1 | AArch64 guest passes eight tests. x86-64 guest builds. clang-19 cannot resolve the bound linker. | An x86-64 clang toolchain with a bound linker. |
 | [publish-verified-cli-deliveries](changes/publish-verified-cli-deliveries/tasks.md) | 3 | Local delivery and OCI pin checks pass. PR 286 check run 46511295016 failed before step 1. | Hosted Actions billing for the private repository. |
 | [fix-package-ci-selector](changes/fix-package-ci-selector/tasks.md) | 1 | Dry runs select `compiler-lab-0.1.1` for both targets. PR 286 package jobs failed before step 1. | Hosted Actions billing for the private repository. |
 | [check-mantle-rebuilds-after-a-dependency-edit](changes/check-mantle-rebuilds-after-a-dependency-edit/tasks.md) | 1 | Seven edit controls pass. Baseline cannot start. No distinct candidate. | Source bundle, distinct candidate, and 11.11 GiB free. |
@@ -87,6 +87,7 @@ d412164e Close the public witness reply checks
 | Linux host controls | Debian 13.8 aarch64: host, refusals, and full controls pass |
 | Linux campaign workers | Native campaign and replay pass. Bubblewrap absence returns unavailable. |
 | AArch64 target controls | 8 passed, 1 ignored. The x86-64 profile stays open. |
+| x86-64 admit | Guest builds. `check-linux.sh` stops at `runner-build` with `toolchain_unavailable`. |
 | Bisect controls | 8 passed |
 | Dependency controls | 12 passed |
 | Downstream Action controls | 4 passed |
@@ -106,7 +107,7 @@ A disabled command exits 2 and names its feature.
 ## External inputs
 
 Hosted Actions billing for the private repository is unavailable here.
-A qualified x86-64 Linux host and an x86-64 candidate boundary are absent.
+An x86-64 clang toolchain with a bound linker is absent for the ABI gate.
 The timed board uses a local independent supervisor, not third-party custody.
 An interactive `sudo DevToolsSecurity -enable` is not available here.
 
