@@ -66,7 +66,7 @@ jobs:
           cat runs/campaign/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Retain reports, failure bundles, and throughput
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: campaign-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: runs/campaign
@@ -96,7 +96,7 @@ jobs:
             --work "$RUNNER_TEMP/planted" --out runs/planted-bugs
       - name: Retain the planted-bug report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: planted-bugs-${{ github.run_id }}-${{ github.run_attempt }}
           path: runs/planted-bugs
@@ -140,7 +140,7 @@ jobs:
           cat runs/lane-sweep/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the sweep report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lane-sweep-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: runs/lane-sweep
@@ -171,7 +171,7 @@ jobs:
             --fixed "$fixed/bin/clang" --out runs/historical-clang
       - name: Retain historical compiler evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: historical-clang-${{ github.run_id }}-${{ github.run_attempt }}
           path: runs/historical-clang
