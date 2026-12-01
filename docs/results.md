@@ -9,6 +9,7 @@ Keep the complete output directory when a result needs reproduction.
 ## Contents
 
 - [Campaign reports](#campaign-reports).
+- [CI report exports](#ci-report-exports).
 - [Case reports](#case-reports).
 - [Integer precision](#integer-precision).
 - [Replay bundles](#replay-bundles).
@@ -16,6 +17,7 @@ Keep the complete output directory when a result needs reproduction.
 - [Exit codes](#exit-codes).
 - [Triage a failure](#triage-a-failure).
 - [Validation and proof reports](#validation-and-proof-reports).
+- [Current delivery gates](#current-delivery-gates).
 - [Native feedback and score reports](#native-feedback-and-score-reports).
 - [Unavailable external targets](#unavailable-external-targets).
 - [Unavailable model evaluations](#unavailable-model-evaluations).
@@ -23,9 +25,15 @@ Keep the complete output directory when a result needs reproduction.
 
 ## Campaign reports
 
-`run` writes `campaign.json` after each completed case.
-A report can describe partial progress if the command stops before completion.
-Compare requested and completed counts before you treat the campaign as complete.
+`run` appends one case report per line to `campaign-cases.jsonl`.
+It flushes the case record before it replaces `campaign-progress.json` with a rename.
+This checkpoint has schema 1, status `partial`, and the requested, completed, passed, failed, and unverified case counts.
+Read only the first `completed_cases` lines. Ignore later bytes and temporary files.
+
+At completion, `run` copies the committed records in order into a temporary report and renames it to `campaign.json`.
+A checkpoint does not establish a pass, even if all requested cases passed.
+Older versions also wrote partial reports to `campaign.json`. Compare the requested and completed counts when you read those reports.
+A rename prevents a partial read. It does not guarantee recovery after a power loss.
 
 | Field | Interpretation |
 | --- | --- |
@@ -42,10 +50,19 @@ Compare requested and completed counts before you treat the campaign as complete
 | `failure_subgroups` | Bundle names grouped under a 16-character digest of the versioned failure signature |
 | `failure_signatures` | Each digest and its inspectable backend, phase, outcome, process status, normalized diagnostic, and value witness |
 | `results` | Ordered per-case reports |
-| `detail` | Campaign summary with its requested-case count, or the first outcome that is not `pass` |
+| `detail` | Summary of the requested cases and the campaign outcome |
 
 The campaign advances the seed for each case with unsigned wrap semantics.
-A passing case needs a nonempty observation list in which every observation has outcome `pass`.
+Each completed case increments one counter. A failure takes precedence over `unavailable` and `unverified`, regardless of backend order.
+The case outcome names the first failure, and the detail identifies its backend. All observations stay in their original order.
+
+With no failure, a case with an unresolved observation counts as unverified and retains the first unresolved outcome.
+A pass needs at least one value vector and a `pass` outcome for every observation.
+Checked CLIF observations also need successful IR verification, allocation checks, and compilation.
+Without a failure or enough evidence for a pass, the case outcome is `unverified`.
+
+The campaign also gives failures precedence across cases. It reports `pass` only after all requested cases pass.
+A failed case count does not establish a compiler defect.
 Failure groups are diagnostic categories, not unique-bug counts.
 Subgroups and signatures are diagnostic clusters, not confirmed unique bugs.
 
@@ -58,6 +75,54 @@ Historical readers can ignore them.
 A historical campaign report can omit these fields, and a consumer must not require them.
 
 A single case can contribute more than one failed observation.
+
+### CI report exports
+
+Use [the campaign exporter](../nix/export-campaign-reports.py) to write JUnit XML, SARIF 2.1.0, or both from a complete campaign report.
+Use `RUN_DIR` from the quick start:
+
+```sh
+python3 nix/export-campaign-reports.py "$RUN_DIR/comparison/campaign.json" \
+  --junit "$RUN_DIR/campaign.xml" --sarif "$RUN_DIR/campaign.sarif"
+```
+
+The exporter does not run compilers. It rejects checkpoints, partial reports, and inconsistent case counts.
+JUnit uses one test per case and keeps every backend observation in the details.
+SARIF records findings and unresolved observations separately. It adds a source location only when the campaign records one.
+
+Portable evidence properties encode full 64-bit words as decimal strings.
+JUnit marks `json-ascii-v1` in `evidence_encoding`. Decode the suite's `campaign` property and each case's `system-out` with a JSON reader to restore control characters.
+Check [the disclosure rules](#share-evidence) before you upload either export.
+
+### Index campaign history
+
+Use Python 3 to index campaign reports in a local SQLite database.
+The database does not replace the original reports.
+Use a stable key that identifies one run across snapshots:
+
+```sh
+python3 nix/campaign-history.py ingest --db "$RUN_DIR/history.sqlite" \
+  --run-key first-comparison "$RUN_DIR/comparison/campaign.json"
+python3 nix/campaign-history.py query --db "$RUN_DIR/history.sqlite"
+```
+
+A second import of the same report does not add cases. To index a checkpoint, use `ingest --partial` with `campaign-progress.json` and its journal. Use the same key for the final report.
+
+By default, queries count only final cases. An empty selection has no rate. Coverage and time use separate series for each measurement identity.
+Use `query --help` for date, lane, and measured compiler filters.
+
+### View offline campaign evidence
+
+Use [the dashboard renderer](../nix/render-campaign-dashboard.py) with a local evidence root and a new output directory. Open `index.html` in a browser.
+
+```sh
+python3 nix/render-campaign-dashboard.py --root "$RUN_DIR" \
+  --report comparison/campaign.json --out "$RUN_DIR/dashboard"
+```
+
+Supply `--history` to include a history query result from the same evidence root. The dashboard keeps different coverage maps in separate series.
+Only a matched retained witness can supply reduced source or exact expected and actual words.
+The default dashboard is private. Use `--public` for an empty public projection or supply explicitly reviewed text and its SHA-256.
 
 For the four-case quick start, this projection describes a successful complete campaign:
 
@@ -405,6 +470,59 @@ Proof admission needs the exact checker gates, artifact identities, assumptions,
 A zero process exit, cached success marker, fingerprint, or matching output cannot replace those gates.
 `unknown`, `unsupported`, `unavailable`, incomplete evidence, and resource stops do not establish a proof.
 See [compiler validation](validation.md), [formal verification](formal-verification.md), and [proof workflows](proof-workflows.md).
+
+## Current delivery gates
+
+The local `main` branch holds the current delivery.
+Code HEAD is `88ffdec3 Add the Noble XOR producer and held-out replay`.
+The snapshot is 114 commits ahead of `origin/main`.
+Four Cairns have an open task.
+The open task count is 6.
+
+All other Cairns have a closed task list and a merged implementation.
+The open tasks need an external host, a private input, or a paired release measurement.
+
+The local controls pass:
+- 18 explicit SIMD tests.
+- 6 operation-mask CLI tests and 5 core tests.
+- The AArch64 target tests pass 8 with 1 ignored. The x86-64 gate passes.
+- The x86-64 guest passes the full control. The ABI rows pass with 5 comparisons. Replay bytes match.
+- The Noble XOR export replays four held-out graphs with identical code. No timing row exists.
+- The Debian aarch64 guest passes the host control, refusal matrix, full control, campaign worker test, and replay.
+- 6 packet example tests and 6 contract tests.
+- 12 dependency controls and 4 downstream tests.
+- 8 bisect tests.
+- 7 inventory tests.
+- 11 Lattice controls and 4 normalizer tests.
+- 7 scalar library controls.
+- 11 Octet fact controls and eight facts on both rustc pins.
+- The Qwen positive proof passes with 33 controls. The DiffusionGemma negative rejects as malformed assembly.
+- A missing checker returns unverified and names the absent tool.
+- The pinned Ruler adapter produces two checked wins and one tie.
+- A sealed held-out bundle replays the accepted source and one retained failure.
+- Thirty matched timing pairs give intervals that exclude one for both positions.
+- The amd64 fuzz image passes 1000 runs and replays the wrong result.
+- The QEMU target adapter passes 25 of 25 stages on three emulated guests.
+- The split default median is 205.930 s, 1.32 GB, and 62.2 MB. The core median is 148.410 s, 929 MB, and 46.0 MB.
+- The reconstructed pre-split baseline matches the split default size. The historical baseline does not compile.
+
+The default and core binaries both build.
+The core binary passes six lanes and cross-profile replay.
+The core binary reduces a masked C failure and keeps its mask.
+Both Lattice branches match with 10 events each.
+The syntax-only and equation-aware scalar libraries each use 147 holdout bytes.
+The no-library baseline uses 241 bytes.
+
+The delivery handoff in `.cairn/handoff.md` records each open Cairn, its local evidence, and its unmet gate.
+
+External inputs remain absent:
+- hosted Actions billing for the private repository.
+- third-party custody for the local timing supervisor.
+- an interactive developer-tools enable for LLDB.
+- the Mantle source bundle, distinct candidate, and 11.11 GiB free.
+- the OCI registry.
+
+The pinned Lattice and scalar producer runs completed here.
 
 ## Unavailable external targets
 

@@ -1,0 +1,1 @@
+{"inputs":[[[0,1,2,3],[4,5,6,7]]],"profile":"i32x4","seed":23,"size":1,"steps":[{"args":[0,1],"lanes":[7,0,8,4],"op":"shuffle"}],"version":1}

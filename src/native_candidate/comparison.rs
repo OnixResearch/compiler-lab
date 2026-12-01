@@ -2,6 +2,8 @@
 use super::*;
 use crate::dataset::partition::Partition;
 use std::fs::OpenOptions;
+#[path = "public_witness.rs"]
+mod public_witness;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -18,6 +20,8 @@ struct Ledger {
     submissions: Vec<Submission>,
     feedback_calls: u32,
     finalized: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    public_witness_version: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -70,7 +74,7 @@ fn retain_submission(
     Ok(ledger.submissions.len() - 1)
 }
 
-fn prepare(options: &Options) -> Result<Snapshot> {
+fn prepare(options: &Options) -> Result<(Snapshot, Lock)> {
     let root = options
         .comparison
         .as_ref()
@@ -112,6 +116,8 @@ fn prepare(options: &Options) -> Result<Snapshot> {
             ledger.feedback_calls < policy.feedback_budget,
             "The feedback budget is exhausted"
         );
+        ensure!(ledger.public_witness_version.is_none_or(|version| version == public_witness::VERSION), "The public witness policy differs");
+        ledger.public_witness_version = Some(public_witness::VERSION);
     }
     let assembly = read_limited(
         options
@@ -160,14 +166,15 @@ fn prepare(options: &Options) -> Result<Snapshot> {
         );
         Some(cases)
     };
-    Ok(Snapshot {
-        schema: 1,
+    let snapshot = Snapshot {
+        schema: if options.feedback { 2 } else { 1 },
         policy,
         ledger,
         feedback,
         scored,
         feedback_only: options.feedback,
-    })
+    };
+    Ok((snapshot, _lock))
 }
 
 fn evaluate_set(
@@ -177,6 +184,7 @@ fn evaluate_set(
     submission: &Submission,
     cases: &[Case],
     proof: bool,
+    deadline: Option<Instant>,
 ) -> Result<Value> {
     let mut results = Vec::new();
     let source = root.join(format!("{label}-candidate.s"));
@@ -186,6 +194,10 @@ fn evaluate_set(
         fs::write(&metadata, bytes)?;
     }
     for (index, case) in cases.iter().enumerate() {
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            results.push(json!({"outcome": "timeout", "agreement": false}));
+            break;
+        }
         let input = root.join(format!("{label}-{index}-input.json"));
         fs::write(&input, serde_json::to_vec_pretty(case)?)?;
         let mut child = options.clone();
@@ -215,7 +227,7 @@ fn evaluate_set(
         if !proof {
             child.proofs_root = None;
         }
-        run_single(child.clone(), None)?;
+        run_single_bound(child.clone(), None, None, deadline)?;
         let report: Value = load(&child.common.out.join("report.json"))?;
         results.push(
             json!({"bundle": format!("{label}-{index}"), "outcome": report["outcome"],
@@ -232,13 +244,16 @@ fn evaluate_set(
 
 pub(super) fn run(options: Options) -> Result<bool> {
     let session = options.common.session()?;
-    let snapshot: Snapshot = if let Some(root) = &options.replay {
-        load(&root.join("comparison-run.json"))?
+    let deadline = Instant::now() + public_witness::DEADLINE;
+    let (snapshot, _feedback_lock): (Snapshot, Option<Lock>) = if let Some(root) = &options.replay {
+        (load(&root.join("comparison-run.json"))?, None)
     } else {
-        prepare(&options)?
+        let (snapshot, lock) = prepare(&options)?;
+        let feedback = snapshot.feedback_only.then_some(lock);
+        (snapshot, feedback)
     };
     ensure!(
-        snapshot.schema == 1,
+        snapshot.schema == 1 || (snapshot.schema == 2 && snapshot.feedback_only),
         "The comparison snapshot schema differs"
     );
     ensure!(
@@ -287,7 +302,11 @@ pub(super) fn run(options: Options) -> Result<bool> {
         final_candidate,
         &snapshot.feedback,
         false,
+        (snapshot.schema == 2).then_some(deadline),
     )?;
+    if snapshot.schema == 2 {
+        public_witness::finish(&options, &session, &snapshot, deadline)?;
+    }
     let mut report = json!({"schema": 1, "kind": "native_candidate_comparison",
         "comparison_identity": snapshot.ledger.comparison_identity,
         "feedback_identity": snapshot.policy.feedback_identity, "scored_identity": snapshot.policy.scored_identity,
@@ -301,7 +320,7 @@ pub(super) fn run(options: Options) -> Result<bool> {
         snapshot.policy.validate_cases(scored, true)?;
         if snapshot.ledger.submissions.len() > 1 {
             report["first_attempt"] =
-                evaluate_set(&options, &session.root, "first-score", first, scored, false)?;
+                evaluate_set(&options, &session.root, "first-score", first, scored, false, None)?;
         }
         // Freeze the final submission before either score. Neither result can select a replacement.
         report["scored_set"] = evaluate_set(
@@ -311,6 +330,7 @@ pub(super) fn run(options: Options) -> Result<bool> {
             final_candidate,
             scored,
             true,
+            None,
         )?;
         if snapshot.ledger.submissions.len() == 1 {
             report["first_attempt"] = report["scored_set"].clone();

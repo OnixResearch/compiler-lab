@@ -1,0 +1,11 @@
+{
+  "error": null,
+  "limits": {
+    "max_bytes": 268435456,
+    "min_free_bytes": 1073741824
+  },
+  "usage": {
+    "free_bytes": 9538170880,
+    "used_bytes": 178945
+  }
+}

@@ -40,7 +40,7 @@ pub fn preserve_revision(session: &Session, root: &Path, revision: &Revision) ->
         &super::super::revisions::Revision {
             name: revision.name.into(),
             sources,
-            expected: revision.expected(),
+            expected: super::super::revisions::Expectation::Execution(revision.expected()),
         },
     )
 }
@@ -232,6 +232,60 @@ checksum = "{checksum}"
     Ok(())
 }
 
+/// Each required test must pass in a completed, unfiltered corpus harness.
+pub(super) fn check_test_results(stdout: &str) -> Result<()> {
+    let mut required = [
+        ("tests::exact_answer", false),
+        ("tests::exact_unicode_text", false),
+        ("tests::feature_and_build_script_value", false),
+    ];
+    let mut running = None;
+    let mut passes = 0_usize;
+    for line in stdout.lines() {
+        if let Some(header) = line.strip_prefix("running ") {
+            let count = header
+                .strip_suffix(" tests")
+                .or_else(|| header.strip_suffix(" test"))
+                .context("Invalid Cargo corpus test header")?
+                .parse::<usize>()?;
+            ensure!(
+                running.replace(count).is_none(),
+                "Missing Cargo corpus test summary"
+            );
+            continue;
+        }
+        if let Some(name) = line
+            .strip_prefix("test ")
+            .and_then(|test| test.strip_suffix(" ... ok"))
+        {
+            passes += 1;
+            if let Some((_, seen)) = required.iter_mut().find(|(test, _)| *test == name) {
+                *seen = true;
+            }
+        } else if let Some(summary) = line.strip_prefix("test result:") {
+            let count = summary
+                .strip_prefix(" ok. ")
+                .and_then(|s| {
+                    s.split_once(" passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;")
+                })
+                .and_then(|(count, _)| count.parse::<usize>().ok());
+            ensure!(
+                count == Some(passes) && running.take() == count,
+                "Invalid Cargo corpus test summary: {line}"
+            );
+            passes = 0;
+        }
+    }
+    ensure!(
+        running.is_none() && passes == 0,
+        "The Cargo corpus lacks a final test summary"
+    );
+    for (test, seen) in required {
+        ensure!(seen, "The Cargo corpus lacks a pass for {test}");
+    }
+    Ok(())
+}
+
 #[derive(Serialize)]
 struct FileIdentity {
     path: PathBuf,
@@ -297,30 +351,48 @@ fn identities(root: &Path, directory: &Path, output: &mut Vec<FileIdentity>) -> 
 
 pub fn copy_source(source: &Path, destination: &Path, excluded: &[&Path]) -> Result<()> {
     ensure!(source != destination, "Source and destination must differ");
+    copy_source_directory(source, destination, destination, excluded)
+}
+
+fn copy_source_directory(
+    source: &Path,
+    destination: &Path,
+    snapshot: &Path,
+    excluded: &[&Path],
+) -> Result<()> {
     fs::create_dir_all(destination)?;
+    let root = destination == snapshot;
     for entry in fs::read_dir(source)? {
         let entry = entry?;
-        if [".git", "target", ".tools", ".devenv", "runs", "result"]
-            .iter()
-            .any(|name| entry.file_name() == *name)
-            || excluded
-                .iter()
-                .any(|excluded| entry.path().as_path() == *excluded)
-            || destination.starts_with(entry.path())
+        let path = entry.path();
+        let name = path.file_name().context("The source entry has no name")?;
+        if path == snapshot
+            || excluded.contains(&path.as_path())
+            || matches!(
+                name.to_str(),
+                Some(".git" | ".tools" | ".devenv" | ".direnv")
+            )
+            || root && matches!(name.to_str(), Some("target" | "runs" | "result" | ".hol"))
         {
             continue;
         }
         let kind = entry.file_type()?;
+        if root && kind.is_symlink() && name.as_encoded_bytes().starts_with(b"result-") {
+            continue;
+        }
+        if name == "target" && kind.is_dir() && crate::storage::has_cache_tag(&path) {
+            continue;
+        }
         ensure!(
             !kind.is_symlink(),
             "Source links are not supported: {}",
-            entry.path().display()
+            path.display()
         );
-        let target = destination.join(entry.file_name());
+        let target = destination.join(name);
         if kind.is_dir() {
-            copy_source(&entry.path(), &target, excluded)?;
+            copy_source_directory(&path, &target, snapshot, excluded)?;
         } else if kind.is_file() {
-            fs::copy(entry.path(), target)?;
+            fs::copy(path, target)?;
         }
     }
     Ok(())
@@ -329,6 +401,23 @@ pub fn copy_source(source: &Path, destination: &Path, excluded: &[&Path]) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn corpus_tests_need_both_crates_and_their_completed_results() {
+        let library = "running 2 tests\ntest tests::exact_answer ... ok\ntest tests::exact_unicode_text ... ok\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
+        let consumer = "running 1 test\ntest tests::feature_and_build_script_value ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
+        let empty = "running 0 tests\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
+        let complete = format!("{library}{consumer}{empty}");
+        assert!(check_test_results(&complete).is_ok());
+        for incomplete in [
+            empty.to_owned(),
+            format!("{library}{empty}"),
+            complete.replace("1 passed", "0 passed"),
+            format!("{complete}running 1 test\n"),
+        ] {
+            assert!(check_test_results(&incomplete).is_err(), "{incomplete}");
+        }
+    }
 
     #[test]
     fn source_revisions_change_the_expected_product() {
@@ -406,5 +495,67 @@ mod tests {
         copy_source(&source, &destination, &[setup.as_path()]).unwrap();
         assert!(destination.join("Cargo.toml").is_file());
         assert!(!destination.join("custom-build-tools").exists());
+    }
+
+    #[test]
+    fn snapshot_keeps_nested_sources_beside_the_output() -> Result<()> {
+        let temporary = tempfile::tempdir()?;
+        let source = temporary.path();
+        let snapshot = source.join("inputs/receipts/current");
+        let module = "define i64 @answer() { ret i64 42 }\n";
+        let inputs = [
+            "inputs/target/module.ll",
+            "inputs/runs/module.ll",
+            "inputs/result/module.ll",
+        ];
+        for name in inputs {
+            put(source, name, module)?;
+        }
+        put(
+            source,
+            "inputs/target/CACHEDIR.TAG",
+            "not a cache signature",
+        )?;
+        put(
+            source,
+            "crate/target/CACHEDIR.TAG",
+            "Signature: 8a477f597d28d172789f06886806bc55\n# Cargo cache\n",
+        )?;
+        put(source, "crate/target/debug/compiled", "build output")?;
+        put(source, "target/compiled", "root build output")?;
+        copy_source(source, &snapshot, &[])?;
+        for name in inputs {
+            assert_eq!(fs::read_to_string(snapshot.join(name))?, module);
+        }
+        for name in ["target", "crate/target", "inputs/receipts/current"] {
+            assert!(!snapshot.join(name).try_exists()?, "{name}");
+        }
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn snapshot_omits_root_result_links_but_rejects_a_source_link() -> Result<()> {
+        use std::os::unix::fs::symlink;
+
+        let temporary = tempfile::tempdir()?;
+        let source = temporary.path().join("source");
+        put(&source, "result-layout.rs", "pub const WORDS: usize = 2;\n")?;
+        let product = temporary.path().join("product");
+        fs::write(&product, "build output")?;
+        symlink(&product, source.join("result-dev"))?;
+        let snapshot = temporary.path().join("snapshot");
+        copy_source(&source, &snapshot, &[])?;
+        assert!(!snapshot.join("result-dev").try_exists()?);
+        assert_eq!(
+            fs::read(snapshot.join("result-layout.rs"))?,
+            b"pub const WORDS: usize = 2;\n"
+        );
+        fs::create_dir(source.join("inputs"))?;
+        let link = source.join("inputs/result-dev");
+        symlink(&product, &link)?;
+        let error = copy_source(&source, &temporary.path().join("second"), &[]).unwrap_err();
+        assert!(error.to_string().contains(link.to_str().unwrap()));
+        Ok(())
     }
 }

@@ -10,7 +10,11 @@
       "properties": {
         "schema":{"const":1},"case":{"type":"string","minLength":1},
         "fixture_blake3":{"type":"string","pattern":"^[0-9a-f]{64}$"},
-        "proofs":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"string","minLength":1}}
+        "proofs":{"type":"array","minItems":2,"maxItems":2,"items":{
+          "type":"string",
+          "$comment":"The character class excludes Unicode White_Space without Unicode property escapes.",
+          "pattern":"[^\\u0009-\\u000d \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"
+        }}
       }
     },
     "fixture": {

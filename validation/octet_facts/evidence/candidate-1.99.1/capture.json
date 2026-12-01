@@ -1,0 +1,113 @@
+{
+  "binding": {
+    "default_features": false,
+    "dependencies": [],
+    "features": [],
+    "files": {
+      "Cargo.lock": "35f21dcfad0e5ccf8c3d5cb017649d21e2f20e1e690515a4add6a787fe899a0d",
+      "Cargo.toml": "3cd2ccd3bc38e0f91ebce7cd6799424024d6bdab615b0f46e9cb10c01f49e5a3",
+      "fixture.rs": "a6ddfb7f58f6035a0fc5363dc08cb2b40bacd359352238af3963f95b68f62ad2"
+    },
+    "inventory_sha256": "cd7aaf2a14ddc67787553e20c9ac42dd524c0ebc71181787d7ff6fb34949e30d",
+    "target": "aarch64-apple-darwin"
+  },
+  "collector_sha256": "0a72afaa482372ccb2592a76fee657d6714909571f7a2ad8e6a16455895f15d3",
+  "compiler_commit": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+  "extractor_sha256": "1c96ba5dfb73696a273a55a02482fa7515599d4fc4f4125e4d3ce28cb9bf76bc",
+  "outcome": "success",
+  "producer": "lab",
+  "raw_files_sha256": {
+    "extractor-build.stderr": "af003f7ce561cb4c2e85bf1f5ce72248689251f4ad9a5cf2739bacb6b36bb1ef",
+    "extractor-build.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "lab.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "lab.stdout": "5db1ee2c534cbc34bfa84e3140a89a393676aa8dd5d39bad7d60eece54e22ca9",
+    "rustc-sysroot.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rustc-sysroot.stdout": "cc48ddd6340b5583c689a3517b2c73480344d888af1b1f6e64970c1fe8c2b241",
+    "rustc-version.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rustc-version.stdout": "e003fd3d385fcd0de16bc6b049124efb20207831dd810fd4ab39ff079bbb12a5"
+  },
+  "rustc_sha256": "4afca48d3441ebcd6b839feebff337f16938dddd2c77e442332523215d53e9df",
+  "schema": "octet-facts-capture/v1",
+  "sysroot": {
+    "driver_sha256": "ebf983c7473eac96e90a4201ca969801ac53a3cf4abc8f27b0021d53fb148395",
+    "path": "/Users/brittonr/.rustup/toolchains/1.99.1-aarch64-apple-darwin",
+    "target_rlibs": {
+      "libaddr2line-08f0edee42a4c49b.rlib": "70159ea977faea883cbdd95b33b666af002a1466199d06e6137c88bdfa4d3451",
+      "libadler2-54c19590125dd9e2.rlib": "462a2882b404c57562b8691376240cc39aee5c5ba13c148f473ded1ecc362dd0",
+      "liballoc-2ce5006d2257bd69.rlib": "36ff6b263aced406c2e8026cf5ee40d48182683d5e9e5ad6deeb41f3b351612e",
+      "libcfg_if-bbfe70cbecdf7ce8.rlib": "ba0afa0e0f23bf4180ed73a4cf5f1b2f7a561daf8ed95d3305cc3f0e2c00d7ed",
+      "libcompiler_builtins-a927747ff7623fdf.rlib": "4aa5f1bdef4d0981e68c795ab1ad84c39675e08e3035603b3b7dc57349c0e369",
+      "libcore-3e4eb39a5fe4e537.rlib": "0205c70e6755f55478c511adb5231ff6b10cbd46f4198f0991354d0b20c702a4",
+      "libgetopts-7b4cf10fb0e02c69.rlib": "888961c58c5c5ab0b5e55d2c1ecb8fb06e51aee189cf294d689f03a248ef9b1c",
+      "libgimli-1079be98f2838d30.rlib": "5078018f58b14382a0cd7dd30e9d84200f4e2a9797e4be9e29720a991a5c6767",
+      "libhashbrown-639f7d199d9c8267.rlib": "409a9b577ab05ad32b00d664be5f585dd5b85e8e93df46d644c1ddf1f347dbab",
+      "liblibc-579e11f86ada60ba.rlib": "f03eabb49a5489b770a94f592d496061705c35ccf56e32832005eaaa678ef341",
+      "libmemchr-b0b55649f474dca6.rlib": "64656b608f486d27f497ca633377cbcb976d4014255b1bc8e03761c15d4747a0",
+      "libminiz_oxide-9ee848d4774d78c4.rlib": "34bf5ec1d5b20ecb2b468b70378e6ba5766dd2ff90fce180390ec9b60370e772",
+      "libobject-4b3070f37e07e40b.rlib": "198bd493c11cbbf10c976e89d0625f4549aa76b7c9fc2011837a70943a7c3a08",
+      "libpanic_abort-4484cc89514c4237.rlib": "3a8da2365ca39a4624dd69e2cec1c792869313846c27f260c3aaa5eff1d222d7",
+      "libpanic_unwind-0d2a8d932c521e40.rlib": "e8e119bd64f2e52adcc3702d3abe07021b00262ff1567c8f5d8b58c72ada6153",
+      "libproc_macro-977a81cadb47f16e.rlib": "687d968721f7fd0d075eab0c8730d1f5b3dccc76d1de1d1be7e9421825c0d7fa",
+      "libprofiler_builtins-171326553d613158.rlib": "e1b16226b935c8c138d0018704f25c7ba8053c65c7bcd82aebc6e84f4c15f521",
+      "librustc_demangle-8e926a16fd9d545f.rlib": "7dedfe9cf33ca08693142981ac5c37e001f673d25b6614f930026a1df088ff68",
+      "librustc_literal_escaper-ff6df5519f382782.rlib": "29850ac336eaa6fde1d6fecbb3e7b39a23c2b645d7e2886da999ce46eec6e954",
+      "librustc_public-da83cc14e184c0f6.rlib": "b74ba800ad02c3288e9f105bd9f24044722466017ecd6de99d83e66e8f60db6c",
+      "librustc_public_bridge-76a395081d45945a.rlib": "14ecd4ae714f2883f99745148c469527011e2930d6f119d26c878c2e35ac4ec6",
+      "librustc_std_workspace_alloc-9832aa6c943fd4b0.rlib": "a13eb6840cf8b987c6241610277453064aa35404e6b851dda08f39ce27792132",
+      "librustc_std_workspace_core-192a9e0e4496d7f1.rlib": "cd5aea0ce99f7e73f078b48faf37fca1049f3a1170ea9be6d58381507470ad04",
+      "librustc_std_workspace_std-e2d0d2db8f40be79.rlib": "3e36fad2cdfa6a06685b928984cfa37814b8924843aa77b13df274b9f17bb4e2",
+      "libstd-c8df3f17af30326b.rlib": "7421245549290b5b40d81ebdd6dc294a2003b946bebb1ed16d614336226d1dca",
+      "libstd_detect-d1fe2d3a6ae07ab4.rlib": "323d7f28f3024edb4400f841469536999b596cbdca5fce9a7c23178862a28f6b",
+      "libsysroot-ee74c77bdeae9951.rlib": "92e3fec785402573e19868a869d978479fa9250b40fc11746c9c2715db2b3088",
+      "libtest-90fc19920763074e.rlib": "4477addfb0ff302833679598aae1895e09e131a9bb215f202d7634c45014b66b",
+      "libtikv_jemalloc_sys-2ce18f4f15d125f8.rlib": "11c38fd22c367eeab5822f8bc57c978f4c7ff58ec0f6c58d0e7fd767c262b729",
+      "libunwind-3351a02e98833bd4.rlib": "a8e1f2f50b9cb163c004bf47e7a4c9bb926913b9ae5ec391297145f2d12ec7ea"
+    }
+  },
+  "tools": {
+    "build": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/octet-facts-2026-11-30/tools/rustc-1.99.1",
+        "--edition=2024",
+        "/Users/brittonr/git/compiler-lab/validation/smir_extract/extractor.rs",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/octet-facts-2026-11-30/candidate-1.99.1b/extractor",
+        "-L",
+        "/Users/brittonr/.rustup/toolchains/1.99.1-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/lib"
+      ],
+      "exit": 0,
+      "outcome": "success"
+    },
+    "collect": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/octet-facts-2026-11-30/candidate-1.99.1b/extractor",
+        "fixture.rs",
+        "--crate-name=fixture",
+        "--edition=2021",
+        "--crate-type=lib",
+        "--target=aarch64-apple-darwin",
+        "--out-dir",
+        "/Users/brittonr/git/compiler-lab/runs/octet-facts-2026-11-30/candidate-1.99.1b/rustc-output"
+      ],
+      "exit": 0,
+      "outcome": "success"
+    },
+    "compiler": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/octet-facts-2026-11-30/tools/rustc-1.99.1",
+        "-vV"
+      ],
+      "exit": 0,
+      "outcome": "success"
+    },
+    "sysroot": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/octet-facts-2026-11-30/tools/rustc-1.99.1",
+        "--print",
+        "sysroot"
+      ],
+      "exit": 0,
+      "outcome": "success"
+    }
+  }
+}

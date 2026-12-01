@@ -1,0 +1,32 @@
+{
+  "schema": "compiler-lab.abi-cafe-float-profile/v1",
+  "target": "aarch64-apple-darwin",
+  "abi": "AAPCS64 Darwin",
+  "convention": "c",
+  "repr": "c",
+  "interface": "tests/float_records.kdl",
+  "interface_sha256": "f5c7cf24c7058f962347e498bf636ff815f872df43bef013cf7b85473fe4fdbc",
+  "toolchains": ["cc", "rustc"],
+  "pairs": ["cc_calls_rustc", "rustc_calls_cc"],
+  "generator": "graffiti",
+  "writer": "harness",
+  "tests": ["float_records"],
+  "functions": ["carry4", "carry5"],
+  "tool": {"name": "abi-cafe", "version": "1.1.0"},
+  "layouts": {
+    "Float4": {"size": 16, "align": 4, "fields": ["a", "b", "c", "d"], "offsets": [0, 4, 8, 12]},
+    "Float5": {"size": 20, "align": 4, "fields": ["a", "b", "c", "d", "e"], "offsets": [0, 4, 8, 12, 16]}
+  },
+  "calls": {
+    "carry4": {
+      "record": "Float4",
+      "argument": ["03020100", "13121110", "23222120", "33323130"],
+      "return": ["43424140", "53525150", "63626160", "73727170"]
+    },
+    "carry5": {
+      "record": "Float5",
+      "argument": ["83828180", "93929190", "a3a2a1a0", "b3b2b1b0", "c3c2c1c0"],
+      "return": ["d3d2d1d0", "e3e2e1e0", "f3f2f1f0", "03020100", "13121110"]
+    }
+  }
+}

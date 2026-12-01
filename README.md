@@ -37,6 +37,7 @@ Native execution and process control need **Linux or macOS**.
 Optional language lanes need their selected compilers or runtimes on `PATH`.
 The pinned development shell supplies these tools.
 See [setup](docs/getting-started.md) for devenv, package builds, offline dependencies, and platform limits.
+Use the [release checks](docs/releasing.md#build-and-exercise-a-package) to verify an installed executable against the Cargo package version.
 
 ### 2. Compare native compiler lanes
 
@@ -180,7 +181,7 @@ See [development checks](docs/development.md) for individual commands, Nix packa
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) for focused changes, defect reports, and review evidence.
 Use the [handoff and release guide](docs/releasing.md) for source delivery, binary records, checks, and distribution limits.
-The package version is `0.1.0`.
+Find the current package version in [Cargo.toml](Cargo.toml).
 The changelog records project changes, not a guarantee that every optional check passes on every host.
 
 ## Scope and limits

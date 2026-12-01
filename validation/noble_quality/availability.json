@@ -1,0 +1,74 @@
+{
+  "kind": "compiler-lab-noble-held-out-quality/v1",
+  "status": "source-unavailable",
+  "checked_at": "2026-11-30",
+  "source": {
+    "repository": "https://github.com/OnixResearch/noble-lang",
+    "retained_control_commit": "62bc01091fea653e2f9e6df7572e7989944c71c6",
+    "inspected_quality_commit": "49042340b26f8dfcf75dab7772f0109a9137650c",
+    "inspected_head": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+    "sibling_repository": "https://github.com/OnixResearch/rsi-lab",
+    "inspected_sibling_head": "3f76dd8a264f8a44c8608cbaf3039b82661ee0c1",
+    "supported_rule": "fold-add-constants",
+    "quality_inventory": "verification/ngraph/rewrite-quality-v2.txt",
+    "old_export": "verification/llvm-lowering/bundle.json"
+  },
+  "first_missing": {
+    "item": "A producer contract for the held-out graph families and both frozen strategy rule sets.",
+    "detail": "The archive consumer needs this contract to bind an inventory and equal limits. No inspected producer file declares a held-out split with greedy and inferred sides."
+  },
+  "inspected": [
+    {
+      "path": "https://github.com/OnixResearch/noble-lang/blob/62bc01091fea653e2f9e6df7572e7989944c71c6/verification/llvm-lowering/bundle.json",
+      "blob": "4723311e371843615a8b75839da981cf03792f86",
+      "finding": "The schema is noble-llvm-lowering-bundle/v1. The bundle holds one foldable pair. The llvm-optimisation and native-artifact stages are not-run. No strategy field exists. This is the retained #107 control."
+    },
+    {
+      "path": "https://github.com/OnixResearch/noble-lang/blob/49042340b26f8dfcf75dab7772f0109a9137650c/verification/ngraph/rewrite-quality-v2.txt",
+      "blob": "a36f48fb12e1d8a1b6999d95f744e76538ef82e1",
+      "finding": "The manifest declares eight small fixtures and the rule fold-add-constants. It declares no greedy or inferred rule set and no export."
+    },
+    {
+      "path": "https://github.com/OnixResearch/noble-lang/blob/49042340b26f8dfcf75dab7772f0109a9137650c/crates/noble-ngraph/src/cert.rs",
+      "blob": "489f022f4d82e2903ec1a4535462a33238b7cd83",
+      "finding": "The Proposer enum lists Identity, FirstEligible, SinglePass and FixedPoint. It lists no inferred strategy."
+    },
+    {
+      "path": "https://github.com/OnixResearch/noble-lang/blob/49042340b26f8dfcf75dab7772f0109a9137650c/crates/noble-ngraph/tests/rewrite_quality/acceptance.rs",
+      "blob": "653a52df84323140ac768ad81a47c1a32b1b5263",
+      "finding": "The harness measures four proposers on small fixtures. It runs no LLVM check, no native timing and no two-strategy held-out comparison."
+    },
+    {
+      "path": "https://github.com/OnixResearch/noble-lang/blob/9b6a8d76c54d26d1670d9837e62edda144d29835/verification/egglog/run.mjs",
+      "blob": "02809410362ac822bd342075a1b823d1074f8706",
+      "finding": "The runner covers EGG-CASE-01 through EGG-CASE-10. It publishes no held-out two-strategy export."
+    },
+    {
+      "path": "https://github.com/OnixResearch/rsi-lab/blob/3f76dd8a264f8a44c8608cbaf3039b82661ee0c1/runs/wave-n3/20261129-noble-egglog-cert/WAVE_N3_NOBLE_EGGLOG_CERT_RESULTS.json",
+      "blob": "f8843365ed61fd04f17be67f1daf147746feefdb",
+      "finding": "The run reports ngraph-cert/3 rewrites and runtime on four corpora. It keeps no LLVM module, no native object, no greedy or inferred rule set and no per-object timing samples."
+    },
+    {
+      "path": "validation/noble/receipt.json",
+      "sha256": "4902243f885320afe74053c974cf9e453f6795a0bfd20d06b11399ac318ac7ef",
+      "finding": "The receipt records blocked. The noble, graph_artifact and transition_oracle checks are false."
+    },
+    {
+      "path": "runs/egglog-noble-multi/receipt.json",
+      "sha256": "e4a66ff26dbeeb1faa2bc7723e0c2d9e765e14e7bcbaff5b7724fbed1f51221d",
+      "finding": "The receipt records a pass on one foldable graph family. It is the retained #107 control and holds no held-out split."
+    }
+  ],
+  "missing": [
+    "A producer contract for held-out two-input I64 graphs. It must name both frozen strategies and equal limits.",
+    "Exact certificate and lowering evidence for each strategy. The scalar inferred XOR rule is outside the checked Noble certificate profile.",
+    "Independent LLVM and native evidence for each held-out pair. The retained #107 bundle is a control and is not a held-out comparison."
+  ],
+  "commands": {
+    "noble_retained_control_export": "cargo test -p noble-ngraph --test cert_differential -- --ignored write_the_artifacts",
+    "noble_retained_control_replay": "node verification/llvm-lowering/replay.mjs",
+    "lab_retained_control_on_x86_64_linux": "./target/debug/compiler-lab validate optimization-pilot --contract src/validation/optimization_pilot/noble-i64.json --bundle tests/fixtures/optimization-pilot/noble/bundle.json --alive-tv .tools/llvm-translation/bin/alive-tv --opt .tools/llvm-translation/bin/opt --llc .tools/llvm-translation/bin/llc --clang .tools/llvm-translation/bin/clang --out runs/noble-quality-control",
+    "held_out_archive_replay": "python3 -m validation.noble_quality.run --root EVIDENCE_DIR --contract contract.json --contract-sha256 CONTRACT_SHA256 --evidence comparison.json --evidence-sha256 COMPARISON_SHA256"
+  },
+  "trust": "The archive consumer requires independently trusted contract and comparison digests. It does not obtain those pins from producer claims or rerun the checkers."
+}

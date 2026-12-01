@@ -1,0 +1,124 @@
+{
+  "kind": "compiler-lab-noble-held-out-quality/v1",
+  "training": {
+    "nested-xor": {
+      "family": "nested-chain",
+      "graph": {
+        "path": "export/nested-xor.original.graph",
+        "sha256": "f97e72bad16cab0df97086cc731288ec1068d30dc5a3c9629815ae45ccc5f5c7"
+      }
+    }
+  },
+  "holdout": {
+    "add-context": {
+      "family": "add-context",
+      "graph": {
+        "path": "export/add-context.original.graph",
+        "sha256": "11280c406b63819467bb6516bf321c5c60f17864c2c2236b836497ddc4ddf32b"
+      }
+    },
+    "multiply-context": {
+      "family": "multiply-context",
+      "graph": {
+        "path": "export/multiply-context.original.graph",
+        "sha256": "6cdf911fce81f92f48020dd662f45f132ddf77f95c6c212b8b6333db2ae4e26d"
+      }
+    },
+    "no-pattern": {
+      "family": "no-pattern",
+      "graph": {
+        "path": "export/no-pattern.original.graph",
+        "sha256": "7cca5c51e4ffaff4186bf49d3991b45ec257f0d707bd5380fc6362ac36c08bc0"
+      }
+    },
+    "fixed-tie": {
+      "family": "fixed-tie",
+      "graph": {
+        "path": "export/fixed-tie.original.graph",
+        "sha256": "90beaa1e8cab46cb9b92f0ba0f861be1b2b5e02a28f163f9fd6c39f19147e5fb"
+      }
+    }
+  },
+  "budget": {
+    "rounds": 4,
+    "variants": 32,
+    "seconds": 5,
+    "smt_ms": 1000
+  },
+  "target": "x86_64-unknown-linux-gnu",
+  "measurement": {
+    "protocol": "optimization-pilot-kernel-batch-v1",
+    "clock": "CLOCK_MONOTONIC_RAW",
+    "warmups": 3,
+    "samples": 15,
+    "repetitions": 4096
+  },
+  "strategies": {
+    "greedy": {
+      "revision": "greedy",
+      "budget": {
+        "rounds": 4,
+        "variants": 32,
+        "seconds": 5,
+        "smt_ms": 1000
+      },
+      "rules": {
+        "path": "export/greedy.rules",
+        "sha256": "975bffb15713d1286263d839d039e4e3ed193318eb6963179dab6215e9eb88a5"
+      }
+    },
+    "inferred": {
+      "revision": "inferred",
+      "budget": {
+        "rounds": 4,
+        "variants": 32,
+        "seconds": 5,
+        "smt_ms": 1000
+      },
+      "rules": {
+        "path": "export/inferred.rules",
+        "sha256": "cfd550a448660044a21c76a2d8d6380f480e02bed207385d2ce08e10f9c953c1"
+      }
+    }
+  },
+  "tools": {
+    "alive-tv": {
+      "path": "export/tools/alive-tv",
+      "sha256": "de5d49c31bf24ad25694e96652be2d947dd3d15a0d089b96dea3b155956a597c"
+    },
+    "opt": {
+      "path": "export/tools/opt",
+      "sha256": "29c2359c5417e38913a91db429c2377342fb3d8d5c19df243fdc9e2f84f7180d"
+    },
+    "llc": {
+      "path": "export/tools/llc",
+      "sha256": "3e3e19d078caa6a848c4d0b939243227b11592cc01faa92cac5701e08b1f1e99"
+    },
+    "clang": {
+      "path": "export/tools/clang",
+      "sha256": "ea189341e7df1aec0f1703f472d35867b5523c50f325e306a9f52fb1312057cb"
+    },
+    "compiler-lab": {
+      "path": "export/tools/compiler-lab",
+      "sha256": "24fef87d83a0e91ae870d3396308ccea01b1de1c59215e07936e6d65d752b379"
+    }
+  },
+  "source": [
+    {
+      "path": "export/producer-source.json",
+      "sha256": "3edf536043bf2f85c0ceea4e57117e4e3f7b97284a40d587af5cdece4a9c861b"
+    },
+    {
+      "path": "export/noble-xor.patch",
+      "sha256": "b31ce605f50cf0fdd8261107672555e1f616e772dbd9fbba8ca3d4de0e1bcbf5"
+    }
+  ],
+  "workload": {
+    "path": "export/workload.json",
+    "sha256": "0bf20f0af685dab49d84737754b34b55568b62a0a70b44445002060811c69c65"
+  },
+  "build": {
+    "path": "export/build.json",
+    "sha256": "5d6d6eeaeb1f0d52d0bbb83577ea5e8c510cc48958a7313954f9ee43f56a2a78"
+  }
+}

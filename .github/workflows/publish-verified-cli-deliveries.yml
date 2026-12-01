@@ -1,0 +1,316 @@
+name: Verified CLI deliveries
+
+# The build jobs produce an archive and a digest for one named target.
+# The verify jobs check the bytes of the same run on a clean host with no checkout and no Nix.
+# docs/releasing.md records the receipt fields, the clean-host list, and the gates.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  DELIVERY_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  rust-minimum:
+    name: Minimum Rust 1.99.0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: bash nix/delivery-locked.sh test 1.99.0 "$RUNNER_TEMP/rust-receipt"
+      - name: Check the delivery controls and core fixture
+        env:
+          DELIVERY_CLI: target/debug/compiler-lab
+        run: python3 -B nix/test-delivery.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: rust-minimum-${{ env.DELIVERY_RUN }}
+          path: ${{ runner.temp }}/rust-receipt
+          if-no-files-found: error
+          retention-days: 14
+
+  rust-stable:
+    name: Current stable Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: bash nix/delivery-locked.sh test stable "$RUNNER_TEMP/rust-receipt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: rust-stable-${{ env.DELIVERY_RUN }}
+          path: ${{ runner.temp }}/rust-receipt
+          if-no-files-found: error
+          retention-days: 14
+
+  build-linux:
+    # This gate runs only for a dispatch on the default branch. A pull request never builds a candidate.
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    needs: [rust-minimum, rust-stable]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TARGET: x86_64-unknown-linux-gnu
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.pack.outputs.digest }}
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build and pack the Linux candidate
+        id: pack
+        shell: bash
+        run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/cargo-target"
+          evidence="$RUNNER_TEMP/rust-receipt"
+          bash nix/delivery-locked.sh release 1.99.0 "$evidence" "$TARGET"
+          version=$(cat "$evidence/version.txt")
+          digest=$(python3 nix/delivery-native.py pack --target "$TARGET" \
+            --version "$version" --revision "$GITHUB_SHA" --run "$DELIVERY_RUN" \
+            --binary "$CARGO_TARGET_DIR/$TARGET/release/compiler-lab" \
+            --rustc "$evidence/rustc.txt" --output "$RUNNER_TEMP/native")
+          printf 'version=%s\ndigest=%s\n' "$version" "$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: upload
+        with:
+          name: candidate-linux-${{ env.DELIVERY_RUN }}
+          path: ${{ runner.temp }}/native
+          if-no-files-found: error
+          retention-days: 14
+
+  build-macos:
+    # This gate runs only for a dispatch on the default branch. A pull request never builds a candidate.
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    needs: [rust-minimum, rust-stable]
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TARGET: aarch64-apple-darwin
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.pack.outputs.digest }}
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build and pack the macOS candidate
+        id: pack
+        shell: bash
+        run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/cargo-target"
+          evidence="$RUNNER_TEMP/rust-receipt"
+          bash nix/delivery-locked.sh release 1.99.0 "$evidence" "$TARGET"
+          version=$(cat "$evidence/version.txt")
+          digest=$(python3 nix/delivery-native.py pack --target "$TARGET" \
+            --version "$version" --revision "$GITHUB_SHA" --run "$DELIVERY_RUN" \
+            --binary "$CARGO_TARGET_DIR/$TARGET/release/compiler-lab" \
+            --rustc "$evidence/rustc.txt" --output "$RUNNER_TEMP/native")
+          printf 'version=%s\ndigest=%s\n' "$version" "$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: upload
+        with:
+          name: candidate-macos-${{ env.DELIVERY_RUN }}
+          path: ${{ runner.temp }}/native
+          if-no-files-found: error
+          retention-days: 14
+
+  verify-linux:
+    # This gate checks the artifact of the same run. It uses no checkout, no Nix, and no token.
+    needs: build-linux
+    runs-on: ubuntu-22.04
+    permissions: {}
+    timeout-minutes: 15
+    env:
+      ARTIFACT: ${{ needs.build-linux.outputs.artifact }}
+      DIGEST: ${{ needs.build-linux.outputs.digest }}
+      VERSION: ${{ needs.build-linux.outputs.version }}
+      TARGET: x86_64-unknown-linux-gnu
+    steps:
+      - name: Require the candidate identity
+        shell: bash
+        run: |
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ env.ARTIFACT }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/native
+      - name: Check the original bytes on the Ubuntu floor
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          args=(--target "$TARGET" --version "$VERSION" --revision "$GITHUB_SHA" \
+            --run "$DELIVERY_RUN" --expected-digest "$DIGEST" --input native)
+          python3 native/delivery-native.py controls "${args[@]}"
+          python3 native/delivery-native.py check "${args[@]}" --output evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-linux-${{ env.DELIVERY_RUN }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: error
+          retention-days: 14
+
+  verify-macos:
+    # This gate checks the artifact of the same run. It uses no checkout, no Nix, and no token.
+    needs: build-macos
+    runs-on: macos-15
+    permissions: {}
+    timeout-minutes: 15
+    env:
+      ARTIFACT: ${{ needs.build-macos.outputs.artifact }}
+      DIGEST: ${{ needs.build-macos.outputs.digest }}
+      VERSION: ${{ needs.build-macos.outputs.version }}
+      TARGET: aarch64-apple-darwin
+    steps:
+      - name: Require the candidate identity
+        shell: bash
+        run: |
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ env.ARTIFACT }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/native
+      - name: Check the original bytes on the macOS floor
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          args=(--target "$TARGET" --version "$VERSION" --revision "$GITHUB_SHA" \
+            --run "$DELIVERY_RUN" --expected-digest "$DIGEST" --input native)
+          python3 native/delivery-native.py controls "${args[@]}"
+          python3 native/delivery-native.py check "${args[@]}" --output evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-macos-${{ env.DELIVERY_RUN }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: error
+          retention-days: 14
+
+  build-image:
+    needs: [build-linux, verify-linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      ARTIFACT: ${{ needs.build-linux.outputs.artifact }}
+      DIGEST: ${{ needs.build-linux.outputs.digest }}
+      VERSION: ${{ needs.build-linux.outputs.version }}
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      manifest: ${{ steps.build.outputs.manifest }}
+      archive_sha: ${{ steps.build.outputs.archive_sha }}
+      version: ${{ needs.build-linux.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Require the verified Linux candidate identity
+        shell: bash
+        run: |
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ env.ARTIFACT }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/native
+      - name: Verify pins and export a Linux amd64 OCI archive
+        id: build
+        shell: bash
+        run: |
+          python3 nix/delivery-image/verify.py pins
+          context="$RUNNER_TEMP/image-context"
+          out="$RUNNER_TEMP/image"
+          mkdir "$context" "$out"
+          cp nix/delivery-image/{Dockerfile,check-tools.sh,pins.json} "$context/"
+          python3 nix/delivery-native.py stage-image --target x86_64-unknown-linux-gnu \
+            --version "$VERSION" --revision "$GITHUB_SHA" --run "$DELIVERY_RUN" \
+            --expected-digest "$DIGEST" --input "$RUNNER_TEMP/native" --output "$context"
+          docker buildx create --name delivery --driver docker-container
+          docker buildx build --builder delivery --platform linux/amd64 --pull --network none \
+            --provenance=false --sbom=false \
+            --build-arg REVISION="$GITHUB_SHA" --build-arg VERSION="$VERSION" \
+            --output "type=oci,dest=$out/compiler-lab.oci.tar" "$context"
+          docker buildx rm delivery
+          cp nix/delivery-image/{verify.py,pins.json} "$out/"
+          python3 "$out/verify.py" inspect --archive "$out/compiler-lab.oci.tar" \
+            --revision "$GITHUB_SHA" --version "$VERSION" > "$out/image-receipt.json"
+          jq -r '"manifest=\(.manifest)\narchive_sha=\(.archive_sha256)"' "$out/image-receipt.json" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: upload
+        with:
+          name: candidate-oci-${{ env.DELIVERY_RUN }}
+          path: ${{ runner.temp }}/image
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  verify-image:
+    # This gate checks the image archive of the same run. It uses no checkout and no token.
+    needs: build-image
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 30
+    env:
+      ARTIFACT: ${{ needs.build-image.outputs.artifact }}
+      MANIFEST: ${{ needs.build-image.outputs.manifest }}
+      ARCHIVE_SHA: ${{ needs.build-image.outputs.archive_sha }}
+      VERSION: ${{ needs.build-image.outputs.version }}
+    steps:
+      - name: Require the OCI candidate identity
+        shell: bash
+        run: |
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "$MANIFEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$ARCHIVE_SHA" =~ ^sha256:[0-9a-f]{64}$ ]]
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ env.ARTIFACT }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/image
+      - name: Check the digest and run the named probes offline
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/image/compiler-lab.oci.tar"
+          args=(--archive "$archive" --revision "$GITHUB_SHA" --version "$VERSION" --expected "$MANIFEST")
+          python3 image/verify.py controls "${args[@]}"
+          python3 image/verify.py inspect "${args[@]}" --archive-sha "$ARCHIVE_SHA" > image-receipt.json
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends skopeo
+          skopeo copy "oci-archive:$archive" docker-daemon:compiler-lab:delivery
+          test "$(docker image inspect -f '{{.Id}} {{.Os}}/{{.Architecture}}' compiler-lab:delivery)" = \
+            "$(jq -r '.config + " " + .platform' image-receipt.json)"
+          image_id=$(jq -r .config image-receipt.json)
+          python3 image/verify.py probes --image "$image_id" --version "$VERSION" --output evidence
+          cp image-receipt.json image/pins.json evidence/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-oci-${{ env.DELIVERY_RUN }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: error
+          retention-days: 14

@@ -5,6 +5,9 @@ use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
+mod operation_mask;
+pub use operation_mask::OperationMask;
+
 /// Case schema 1: the result observes the final accumulator.
 pub const SCHEMA: u32 = 1;
 /// Case schema 2 adds operand kinds, save slots, narrow steps, masked equality,
@@ -249,13 +252,26 @@ impl Case {
         let mut source = format!(
             "#[inline(never)]\n{allow}pub {safety}extern \"C\" fn {entry}(mut x: u64, y: u64{parameters}) -> u64 {{\n"
         );
-        self.append_rust_steps(&mut source);
+        self.append_rust_body(&mut source);
+        source
+    }
+
+    /// Emit the loop-free kernel for one fixed switch corpus case.
+    pub(crate) fn rust_const_switch(&self) -> String {
+        assert!(self.buffers.is_none() && matches!(self.steps.as_slice(), [Step::Switch { .. }]));
+        let mut source =
+            String::from("#[inline(never)]\npub const fn kernel(mut x: u64, y: u64) -> u64 {\n");
+        self.append_rust_body(&mut source);
+        source
+    }
+
+    fn append_rust_body(&self, source: &mut String) {
+        self.append_rust_steps(source);
         source.push_str(if self.observes_every_step() {
             "    h ^ y.rotate_left(17)\n}\n"
         } else {
             "    x ^ y.rotate_left(17)\n}\n"
         });
-        source
     }
 
     fn append_rust_steps(&self, source: &mut String) {
@@ -1215,16 +1231,21 @@ impl Random {
         self.below(100) < percent
     }
 
-    fn observed_op(&mut self) -> Op {
-        self.weighted(&OBSERVED_OPS)
+    fn observed_op(&mut self, mask: Option<&OperationMask>) -> Op {
+        self.weighted(&OBSERVED_OPS, |op| mask.is_none_or(|mask| mask.contains(op)))
+            .expect("The scalar operation table contains the mask")
     }
 
-    fn weighted(&mut self, table: &[(Op, u64)]) -> Op {
-        let total: u64 = table.iter().map(|(_, weight)| weight).sum();
+    fn weighted(&mut self, table: &[(Op, u64)], allows: impl Fn(Op) -> bool) -> Option<Op> {
+        let entries = table.iter().copied().filter(|&(op, _)| allows(op));
+        let total: u64 = entries.clone().map(|(_, weight)| weight).sum();
+        if total == 0 {
+            return None;
+        }
         let mut pick = self.below(total);
-        for &(op, weight) in table {
+        for (op, weight) in entries {
             if pick < weight {
-                return op;
+                return Some(op);
             }
             pick -= weight;
         }
@@ -1367,10 +1388,21 @@ impl Random {
     ///
     /// Branch pivots come from the accumulator of one row in `rows`, so that row
     /// reaches the comparison boundary. Without rows the pivot is uniform.
-    fn observed_step(&mut self, kind: u64, rows: &[Machine], written: &[bool; SLOTS]) -> Step {
+    fn observed_step(
+        &mut self,
+        kind: u64,
+        rows: &[Machine],
+        written: &[bool; SLOTS],
+        mask: Option<&OperationMask>,
+    ) -> Step {
+        let kind = if kind == 1 && mask.is_some_and(|mask| mask.names().len() == 1) {
+            0
+        } else {
+            kind
+        };
         match kind {
             0 => {
-                let op = self.observed_op();
+                let op = self.observed_op(mask);
                 let (operand, immediate) = self.operand(op, 64, written);
                 Step::Scalar {
                     op,
@@ -1385,11 +1417,17 @@ impl Random {
                     4..7 => Condition::UnsignedLess,
                     _ => Condition::SignedLess,
                 };
-                let then_op = self.observed_op();
-                let mut else_op = self.observed_op();
-                while else_op == then_op {
-                    else_op = self.observed_op();
-                }
+                let then_op = self.observed_op(mask);
+                let else_op = if let Some(mask) = mask {
+                    self.weighted(&OBSERVED_OPS, |op| op != then_op && mask.contains(op))
+                        .expect("The branch table contains a second operation")
+                } else {
+                    let mut op = self.observed_op(None);
+                    while op == then_op {
+                        op = self.observed_op(None);
+                    }
+                    op
+                };
                 let (operand, immediate) = self.operand(then_op, 64, written);
                 let (pivot, mask) = self.branch_pivot(condition, rows);
                 Step::Branch {
@@ -1405,7 +1443,11 @@ impl Random {
             }
             2 => {
                 let limit = 1 + self.below(u64::from(MAX_LOOP_LIMIT)) as u32;
-                let op = self.weighted(&LOOP_OPS);
+                let Some(op) = self.weighted(&LOOP_OPS, |op| {
+                    mask.is_none_or(|mask| mask.contains(op))
+                }) else {
+                    return self.observed_step(0, rows, written, mask);
+                };
                 let (operand, immediate) = self.operand(op, 64, written);
                 Step::Loop {
                     limit,
@@ -1417,11 +1459,21 @@ impl Random {
             3 => {
                 let bits = NARROW_BITS[self.below(NARROW_BITS.len() as u64) as usize];
                 let signed = self.chance(50);
-                let mut op = self.observed_op();
-                // Swapping the bytes of one byte leaves it unchanged.
-                while bits == 8 && op == Op::ByteSwap {
-                    op = self.observed_op();
-                }
+                // At 8 bits, byte swap does not change the value.
+                let op = if let Some(mask) = mask {
+                    let Some(op) = self.weighted(&OBSERVED_OPS, |op| {
+                        mask.contains(op) && (bits != 8 || op != Op::ByteSwap)
+                    }) else {
+                        return self.observed_step(0, rows, written, Some(mask));
+                    };
+                    op
+                } else {
+                    let mut op = self.observed_op(None);
+                    while bits == 8 && op == Op::ByteSwap {
+                        op = self.observed_op(None);
+                    }
+                    op
+                };
                 let (operand, immediate) = self.operand(op, bits, written);
                 Step::Narrow {
                     bits,
@@ -1438,10 +1490,10 @@ impl Random {
     }
 
     /// Draw one step for a mutation of a case with this schema.
-    fn step_for_schema(&mut self, schema: u32) -> Step {
+    fn step_for_schema(&mut self, schema: u32, mask: Option<&OperationMask>) -> Step {
         if schema == OBSERVED_SCHEMA {
             let kind = self.observed_kind();
-            self.observed_step(kind, &[], &[true; SLOTS])
+            self.observed_step(kind, &[], &[true; SLOTS], mask)
         } else {
             self.any_step()
         }
@@ -1456,6 +1508,17 @@ pub fn generate_with_profile(seed: u64, size: usize, profile: GenerationProfile)
         GenerationProfile::BoundedBuffers => generate_bounded_buffers(seed, size),
         GenerationProfile::Switch => generate_switch(seed),
     }
+}
+
+/// Generate a scalar-v2 case with the versioned operation-mask policy.
+pub fn generate_with_mask(
+    seed: u64,
+    size: usize,
+    profile: GenerationProfile,
+    mask: &OperationMask,
+) -> Result<Case> {
+    mask.validate_profile(profile)?;
+    Ok(generate_observed_with_mask(seed, size, Some(mask)))
 }
 
 /// Generate one case that holds a single fixed switch shape.
@@ -1529,11 +1592,16 @@ pub fn generate(seed: u64, size: usize) -> Case {
 /// come from accumulators that the rows reach.
 /// Sizes below three become three. Sizes above MAX_STEPS become MAX_STEPS.
 pub fn generate_observed(seed: u64, size: usize) -> Case {
+    generate_observed_with_mask(seed, size, None)
+}
+
+fn generate_observed_with_mask(seed: u64, size: usize, mask: Option<&OperationMask>) -> Case {
     let mut random = Random(seed ^ 0x6f62_7365_7276_6564);
     let count = size.clamp(3, MAX_STEPS);
     let switch = seed
         .is_multiple_of(4)
-        .then(|| crate::switch::step(seed.wrapping_sub(48) / 4));
+        .then(|| crate::switch::step(seed.wrapping_sub(48) / 4))
+        .filter(|step| mask.is_none_or(|mask| mask.allows_step(step)));
     let mut inputs = scalar_inputs(&mut random, MAX_INPUTS - INPUT_BOUNDARIES.len().pow(2));
     if let Some(step) = &switch {
         inputs = crate::switch::inputs(step, &inputs);
@@ -1550,7 +1618,7 @@ pub fn generate_observed(seed: u64, size: usize) -> Case {
                 } else {
                     random.observed_kind()
                 };
-                random.observed_step(kind, &rows, &written)
+                random.observed_step(kind, &rows, &written, mask)
             }
         };
         if let Step::Save { slot } = step {
@@ -1645,13 +1713,30 @@ fn sanitize_buffers(case: &mut Case) {
 
 /// Change a valid case without exceeding its resource limits.
 pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
-    parent.validate()?;
+    mutate_case(parent, seed, None)
+}
+
+/// Mutate one admitted scalar-v2 parent. Check mask provenance before calling this function.
+pub fn mutate_with_mask(parent: &Case, seed: u64, mask: &OperationMask) -> Result<Case> {
+    ensure!(
+        parent.schema == OBSERVED_SCHEMA,
+        "Masked mutation requires case schema {OBSERVED_SCHEMA}"
+    );
+    mutate_case(parent, seed, Some(mask))
+}
+
+fn mutate_case(parent: &Case, seed: u64, mask: Option<&OperationMask>) -> Result<Case> {
+    if let Some(mask) = mask {
+        mask.validate_case(parent)?;
+    } else {
+        parent.validate()?;
+    }
     let mut random = Random(seed ^ parent.seed.rotate_left(13));
     let mut result = parent.clone();
     result.seed = seed;
     match random.next() % 9 {
         0 => {
-            let step = random.step_for_schema(result.schema);
+            let step = random.step_for_schema(result.schema, mask);
             if result.steps.is_empty() {
                 result.steps.push(step);
             } else {
@@ -1660,7 +1745,7 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
             }
         }
         1 => {
-            let step = random.step_for_schema(result.schema);
+            let step = random.step_for_schema(result.schema, mask);
             if result.steps.len() < MAX_STEPS {
                 let index = random.next() as usize % (result.steps.len() + 1);
                 result.steps.insert(index, step);
@@ -1711,7 +1796,10 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
                         % (MAX_LOOP_LIMIT + 1);
                 }
                 instruction @ Step::Switch { .. } => {
-                    *instruction = crate::switch::step(random.next());
+                    let step = crate::switch::step(random.next());
+                    if mask.is_none_or(|mask| mask.allows_step(&step)) {
+                        *instruction = step;
+                    }
                 }
                 Step::Load { index } => {
                     let count = result
@@ -1778,7 +1866,10 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
             _ => result.buffers = None,
         },
         6 => {
-            let step = crate::switch::step(random.next());
+            let mut step = crate::switch::step(random.next());
+            if mask.is_some_and(|mask| !mask.allows_step(&step)) {
+                step = random.observed_step(0, &[], &[true; SLOTS], mask);
+            }
             if result.steps.is_empty() {
                 result.steps.push(step);
             } else {
@@ -1793,7 +1884,12 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
     }
     sanitize_buffers(&mut result);
     if result.buffers.is_some() && result.steps.is_empty() {
-        result.steps.push(Step::scalar(random.op(), random.next()));
+        let step = if mask.is_some() {
+            random.observed_step(0, &[], &[false; SLOTS], mask)
+        } else {
+            Step::scalar(random.op(), random.next())
+        };
+        result.steps.push(step);
     }
     if let Some(step @ Step::Switch { .. }) = result.steps.first() {
         result.inputs = crate::switch::inputs(step, &result.inputs);
@@ -1801,7 +1897,11 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
     if result.steps == parent.steps && result.inputs == parent.inputs {
         result.inputs[0][0] ^= 1;
     }
-    result.validate()?;
+    if let Some(mask) = mask {
+        mask.validate_case(&result)?;
+    } else {
+        result.validate()?;
+    }
     Ok(result)
 }
 

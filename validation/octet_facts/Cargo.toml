@@ -1,0 +1,15 @@
+[package]
+name = "fixture"
+version = "0.1.0"
+edition = "2021"
+autobins = false
+
+[lib]
+path = "fixture.rs"
+
+[workspace]
+
+[workspace.metadata.octet]
+default_scope = ["--workspace"]
+cargo_check_args = ["--lib"]
+architecture_policy = "octet-architecture.ncl"

@@ -9,6 +9,33 @@ Use new output directories and replace example paths with real paths.
 Build first with `cargo build --locked`.
 See [validation](validation.md) for compiler protocols, lifecycle controls, and general validation.
 
+## Local reuse for LLVM pair inputs
+
+Use [the proof reuse driver](../validation/llvm_pair/proof_reuse.py) with a local store, an LLVM pair request, and a JSON observation profile.
+Supply the lab and Clang executables, the pinned Alive2 executable and digest, and the producer digest.
+Run `python3 validation/llvm_pair/proof_reuse.py --help` for the full option list.
+
+The driver binds the ordered module bytes, relation, observation profile, and tool settings to one key.
+A hit supplies checked input bytes and a historical report. It does not supply a new acceptance verdict.
+The driver runs [the LLVM pair check](validation.md#caller-supplied-llvm-pairs) again in a new output directory. A missing checker leaves the verdict unaccepted.
+
+The observation profile is part of the cache key. It does not extend the scope of the LLVM result.
+
+## Check a scalar rewrite theorem
+
+The [scalar rewrite gate](../validation/scalar_rewrite_rules/run.py) checks universal double XOR cancellation for `BitVec 64`.
+Supply the pinned Lean archive and local checker profiles. Use a new output directory.
+
+```sh
+RULE_RUN="$(mktemp -d)"
+python3 validation/scalar_rewrite_rules/run.py validation/scalar_rewrite_rules/accepted.lean \
+  --archive path/to/lean-4.33.1-darwin_aarch64.zip \
+  --profiles .tools/lean-recheck/profiles.json --out "$RULE_RUN/accepted"
+```
+
+The receipt separates admission, export, official replay, and independent replay. It binds the exact elaborated theorem and its axiom dependencies.
+This receipt covers source semantics only. It does not check a step checksum or an LLVM pair.
+
 ## Ecosystem
 
 `ecosystem` drives external runners and encodes no proofs.

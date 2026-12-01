@@ -1,0 +1,14 @@
+name: Verified Nix bootstrap
+description: Install Nix from a verified release without GitHub credentials
+inputs:
+  profile:
+    description: Select the standard or build-system Nix configuration
+    default: standard
+runs:
+  using: composite
+  steps:
+    - name: Install Nix
+      shell: bash
+      env:
+        NIX_BOOTSTRAP_PROFILE: ${{ inputs.profile }}
+      run: bash "$GITHUB_ACTION_PATH/install.sh" "$NIX_BOOTSTRAP_PROFILE"

@@ -1,0 +1,27 @@
+{
+  "repository": "https://github.com/OnixResearch/noble-lang",
+  "commit": "9b6a8d76c54d26d1670d9837e62edda144d29835",
+  "quality_commit": "49042340b26f8dfcf75dab7772f0109a9137650c",
+  "patch": {
+    "path": "export/noble-xor.patch",
+    "sha256": "b31ce605f50cf0fdd8261107672555e1f616e772dbd9fbba8ca3d4de0e1bcbf5"
+  },
+  "changed_files": {
+    "crates/noble-ngraph/src/ir.rs": "I64Xor and i64.xor",
+    "crates/noble-ngraph/src/format/graph.rs": "i64.xor parse and print",
+    "crates/noble-ngraph/src/llvm.rs": "xor lowering and module parse",
+    "crates/noble-ngraph/src/cert/algebra.rs": "cancel-shared-xor token 16",
+    "proofs/foundation/NobleFoundation/GraphRewriteXor.lean": "cancel_shared_xor"
+  },
+  "checks": {
+    "library": "RUSTC_BOOTSTRAP=1 cargo check -p noble-ngraph --lib --offline passed",
+    "rule_test": "cargo test -p noble-ngraph --lib cancel_shared_xor passed",
+    "lean": "lean 4.29.0 checked GraphRewriteXor.lean with no errors",
+    "export": "cargo test -p noble-ngraph --lib write_held_out_export --ignored passed"
+  },
+  "not_claimed": [
+    "The Lean check used 4.29.0, not the project pin 4.35.0.",
+    "The Lean theorem uses a dedicated XOR model.",
+    "No native x86-64 Linux timing ran on this arm64 host."
+  ]
+}

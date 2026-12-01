@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "kind": "linux_target_adapter",
+  "native_hardware_proof": false,
+  "source_head": "f6c957e9",
+  "container": {
+    "id": "linux-adapter",
+    "image": "docker.io/library/ubuntu:24.04",
+    "index_digest": "sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b",
+    "platform": "linux/arm64",
+    "cpus": 4,
+    "memory_bytes": 8589934592
+  },
+  "build": {
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "cargo": "cargo 1.99.0 (5f94df478 2026-08-27)",
+    "targets": [
+      "aarch64-unknown-linux-gnu",
+      "riscv64gc-unknown-linux-gnu",
+      "s390x-unknown-linux-gnu"
+    ],
+    "command": "CARGO_TARGET_DIR=/work/linux-lab CARGO_BUILD_JOBS=1 cargo build --release --offline",
+    "host_free_bytes_before": null,
+    "host_free_bytes_after": 2994561024
+  },
+  "binary": {
+    "path": "/tmp/qemu-work/linux-lab/compiler-lab",
+    "sha256": "18e3301894dc37552a6f2b673746d5500ca5e381678293ed0491f1b2c425a2cb",
+    "size_bytes": 68416560,
+    "format": "ELF64 aarch64 little-endian"
+  },
+  "runs": [
+    {
+      "target": "aarch64-unknown-linux-gnu",
+      "outcome": "pass",
+      "rows": [16766776186756310186, 3527323263477589055, 818679659929228594, 7462184850241543965, 990161358886204368],
+      "witness": 1732584193,
+      "report": "receipts/aarch64-1/report.json"
+    },
+    {
+      "target": "riscv64gc-unknown-linux-gnu",
+      "outcome": "pass",
+      "rows": [16766776186756310186, 3527323263477589055, 818679659929228594, 7462184850241543965, 990161358886204368],
+      "witness": 1732584193,
+      "report": "receipts/riscv64-3/report.json"
+    },
+    {
+      "target": "s390x-unknown-linux-gnu",
+      "outcome": "pass",
+      "rows": [16766776186756310186, 3527323263477589055, 818679659929228594, 7462184850241543965, 990161358886204368],
+      "witness": 19088743,
+      "report": "receipts/s390x-3/report.json"
+    }
+  ],
+  "controls": {
+    "compile_only": {
+      "outcome": "unverified",
+      "compilation_proved": true,
+      "execution": "unverified",
+      "report": "receipts/control-compile-only/report.json"
+    },
+    "absent_runner": {
+      "outcome": "unavailable",
+      "stage": "runner-closure",
+      "compilation_proved": true,
+      "report": "receipts/control-absent-runner2/report.json"
+    },
+    "timeout": {
+      "outcome": "timeout",
+      "stage": "build-reference and build-candidate",
+      "guest_timeout_proved": false,
+      "report": "receipts/control-timeout/report.json"
+    },
+    "endian_negative": {
+      "outcome": "fail",
+      "model_reference": "pass",
+      "model_candidate": "pass",
+      "endian_reference": "fail",
+      "endian_candidate": "fail",
+      "observed_witness": 1732584193,
+      "expected_witness": 19088743,
+      "report": "receipts/control-endian/report.json"
+    },
+    "wrong_output": {
+      "adapter_switch": null,
+      "status": "not expressible through the adapter",
+      "retained_matrix_control": "validation/target_runners/qemu/aarch64-wrong-candidate"
+    }
+  }
+}

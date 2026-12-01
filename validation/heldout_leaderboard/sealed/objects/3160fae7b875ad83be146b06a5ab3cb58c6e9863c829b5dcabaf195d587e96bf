@@ -1,0 +1,8 @@
+{
+  "boundary": "Darwin Seatbelt security policy",
+  "fork": false,
+  "network": "deny",
+  "process_limits_are_not_isolation": true,
+  "profile": "(version 1)\n(deny default)\n(allow file-read-metadata)\n(allow file-read* (literal \"/\") (literal \"/private/tmp/ir-proof-env/tmp/heldout-seal-kp4umm_z/baseline/runner\") (subpath \"/nix/store\") (subpath \"/System\") (subpath \"/usr/lib\") (subpath \"/private/var/db/dyld\") (literal \"/dev/urandom\"))\n(allow process-exec (literal \"/private/tmp/ir-proof-env/tmp/heldout-seal-kp4umm_z/baseline/runner\"))\n(allow sysctl-read)\n",
+  "writes": "deny"
+}

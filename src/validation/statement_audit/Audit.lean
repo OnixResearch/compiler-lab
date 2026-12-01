@@ -31,25 +31,34 @@ private def localNames (env : Environment) : Array Name :=
   env.constants.map₂.toList.toArray.filterMap fun (name, _) =>
     if isLocalConst env name then some name else none
 
-private def compile (source path : String) : IO Environment := do
+-- Only explicit proof rejections use the String channel. IO errors stop the audit.
+private abbrev ProofCheck := ExceptT String IO
+
+private def compile (source path : String) : IO (Except String Environment) := do
 
   let options := ({} : Options).setBool `Elab.async false
 
   let side ← compileSide source path (opts := options)
 
-  unless side.report.ok && !side.report.supersetEnv do
-    throw (IO.userError s!"The controlled source did not elaborate: {side.report.errors}")
-
   let some state := side.cmdState?
-    | throw (IO.userError "The controlled source has no environment")
+    | throw (IO.userError s!"No elaboration environment for {path}: {side.report.errors}")
 
-  return state.env
+  if side.report.supersetEnv then
+    throw (IO.userError s!"The imports for {path} exceed the fixed profile")
+
+  unless side.report.ok do
+    return .error s!"The controlled source did not elaborate: {side.report.errors}"
+
+  return .ok state.env
+
+private def compileFixed (source path : String) : IO Environment := do
+  IO.ofExcept (← compile source path)
 
 private def roleType (header proposition : String) : IO Expr := do
 
   let source := header ++ "\ntheorem expected : " ++ proposition ++ " := by sorry\n"
 
-  let env ← compile source "expected.lean"
+  let env ← compileFixed source "expected.lean"
 
   unless localNames env == #[`expected] do
     throw (IO.userError "The statement adds an unapproved declaration")
@@ -89,7 +98,7 @@ private def moduleClosure (env : Environment) : IO Json := do
 
   return .arr modules
 
-private def confinePlaceholder (env : Environment) (body : Expr) : IO Unit := do
+private def confinePlaceholder (env : Environment) (body : Expr) : ProofCheck Unit := do
 
   let mut pending := body.getUsedConstants
 
@@ -107,7 +116,7 @@ private def confinePlaceholder (env : Environment) (body : Expr) : IO Unit := do
     seen := seen.insert name
 
     if name == ``sorryAx then
-      throw (IO.userError "A proof dependency uses sorry outside the assumed statement")
+      throw "A proof dependency uses sorry outside the assumed statement"
 
     if let some info := env.toKernelEnv.find? name then
       pending := pending ++ info.type.getUsedConstants
@@ -115,7 +124,7 @@ private def confinePlaceholder (env : Environment) (body : Expr) : IO Unit := do
       if let some value := valueOf? env name (allowOpaque := true) then
         pending := pending ++ value.getUsedConstants
 
-private partial def checkPureSyntax : Syntax → IO Unit
+private partial def checkPureSyntax : Syntax → ProofCheck Unit
   | .node _ kind arguments => do
     let name := kind.toString
 
@@ -132,23 +141,23 @@ private partial def checkPureSyntax : Syntax → IO Unit
     let names := (terms ++ bindings ++ binders ++ values).map ("Lean.Parser.Term." ++ ·)
 
     unless structural.contains name || names.contains name || name.startsWith "Lean.Parser.Level." do
-      throw (IO.userError s!"The pure proof profile forbids syntax {name}")
+      throw s!"The pure proof profile forbids syntax {name}"
 
     for argument in arguments do
       checkPureSyntax argument
 
   | _ => pure ()
 
-private def validateProof (header proof : String) : IO Unit := do
+private def validateProof (header proof : String) : ProofCheck Unit := do
 
-  let env ← compile header "profile-imports.lean"
+  let env ← compileFixed header "profile-imports.lean"
 
   let .ok parsed := Parser.runParserCategory env `term proof
-    | throw (IO.userError "The proof must be one complete pure term")
+    | throw "The proof must be one complete pure term"
 
   checkPureSyntax parsed
 
-private def auditDirection (header anteType goalType proof path direction : String) : IO Json := do
+private def auditDirection (header anteType goalType proof path direction : String) : ProofCheck Json := do
 
   let assumed := "\ntheorem antecedent : " ++ anteType ++ " := by sorry\n"
 
@@ -172,14 +181,14 @@ private def auditDirection (header anteType goalType proof path direction : Stri
 
   for token in separated.splitOn " " do
     if (forbidden ++ commands ++ execution ++ extensions).contains token then
-      throw (IO.userError s!"The restricted proof profile forbids {token}")
+      throw s!"The restricted proof profile forbids {token}"
 
-  let env ← compile source path
+  let env ← ExceptT.mk (compile source path)
 
   let locals := (localNames env).qsort (fun a b => a.toString < b.toString)
 
   unless locals == #[`antecedent, `goal] do
-    throw (IO.userError s!"Unapproved local declarations: {locals}")
+    throw s!"Unapproved local declarations: {locals}"
 
   let ante ← declaration env `antecedent
 
@@ -189,31 +198,32 @@ private def auditDirection (header anteType goalType proof path direction : Stri
 
   let expectedGoal ← roleType header goalType
 
-  let rolesOk ← runMetaM env {} do
+  let rolesOk ← ExceptT.lift <| runMetaM env {} do
     return (← Meta.isDefEq ante.type expectedAnte) && (← Meta.isDefEq goal.type expectedGoal)
 
   unless rolesOk do
-    throw (IO.userError "The elaborated role types differ from the frozen statements")
+    throw "The elaborated role types differ from the frozen statements"
 
   let some body := goal.value? (allowOpaque := true)
-    | throw (IO.userError "The goal has no checked proof")
+    | throw "The goal has no checked proof"
 
   confinePlaceholder env body
 
-  let axioms ← runMetaM env {} (collectAxioms `goal)
+  let axioms ← ExceptT.lift <| runMetaM env {} (collectAxioms `goal)
 
   for axiomName in axioms do
     unless #[``propext, ``Classical.choice, ``Quot.sound, ``sorryAx].contains axiomName do
-      throw (IO.userError s!"Unapproved transitive axiom: {axiomName}")
+      throw s!"Unapproved transitive axiom: {axiomName}"
 
   let result ← ProofAudit.auditFixture path (strict := true) (source? := some source)
 
   let roles := result.ante == `antecedent && result.goal == `goal && result.assumed.isEmpty
 
-  unless roles do
-    throw (IO.userError "The upstream roles differ from the elaborated roles")
+  -- An auditor error can occur before the auditor selects the roles.
+  unless result.verdict == "ERROR" || roles do
+    throw "The upstream roles differ from the elaborated roles"
 
-  let identity ← runMetaM env {} do
+  let identity ← ExceptT.lift <| runMetaM env {} do
     let options := ({} : Options).setBool `pp.all true
 
     withOptions (fun _ => options) do
@@ -231,7 +241,7 @@ private def auditDirection (header anteType goalType proof path direction : Stri
         ("proof_term", .str proofText),
         ("axioms", strings (axioms.map (·.toString))),
         ("local_declarations", strings (locals.map (·.toString))),
-        ("roles_match", .bool true)]
+        ("roles_match", .bool rolesOk)]
 
   return Json.mkObj [
     ("direction", .str direction),
@@ -328,17 +338,14 @@ private def execute (request : Json) (outputDirectory : String) : IO Json := do
 
       let path := outputDirectory ++ "/" ++ direction ++ ".lean"
 
-      try
-        let result ← auditDirection header ante goal proof path direction
+      let result ← (auditDirection header ante goal proof path direction).run
 
-        directions := directions.push result
-
-      catch error =>
-        let refusal := Json.mkObj [
+      match result with
+      | .ok record => directions := directions.push record
+      | .error reason =>
+        refusals := refusals.push (Json.mkObj [
           ("direction", .str direction),
-          ("reason", .str (toString error))]
-
-        refusals := refusals.push refusal
+          ("reason", .str reason)])
 
   let input ← field request "input_blake3"
 

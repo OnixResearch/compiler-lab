@@ -1,0 +1,46 @@
+{
+  "acceptance": "Valid independent reference, exact output agreement, ABI checks, and fresh proof when requested",
+  "accepted_artifacts": 0,
+  "accepted_artifacts_per_hour": 0.0,
+  "agreement": false,
+  "assembly_sha256": "4f3c82b3ed3a95017a7738945b0b363993585230c08ef17bf10bc61b3cd90503",
+  "assumptions": "Sequential little-endian AArch64. X0 and X1 contain scalar arguments. Buffered calls also use X2 for input words and X3 for output words. Result in X0. Complete single text section. No relocations.",
+  "attempt": 1,
+  "attempt_budget": 1,
+  "buffer_lengths": null,
+  "detail": "The command exited with code 1: /private/tmp/ir-proof-env/tmp/heldout-seal-kp4umm_z/qwen-q3-adapted-enabled-xhigh/candidate.s:1:9: error: unexpected token in argument list.",
+  "generation_metadata_trusted": false,
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "kind": "native_candidate",
+  "native_checks": "SP, X19-X29, low 64 bits of D8-D15, FPCR, and Darwin X18",
+  "outcome": "malformed_assembly",
+  "output_stride": 1,
+  "passed": false,
+  "profile": "scalar-u64-aarch64-v1",
+  "proof": {
+    "detail": "No fresh proof result exists.",
+    "outcome": "unproved"
+  },
+  "reference": "valid",
+  "replay": null,
+  "schema": 1,
+  "security": "Execution needs an explicit operating-system security boundary. Process limits alone cannot authorize execution.",
+  "selection": "first attempt, no replacement",
+  "semantic_identity": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1",
+  "timings_ms": {
+    "assembly": 53.632625000000004,
+    "evaluation_total": 243.571292,
+    "evidence_overhead": 1.9036260000000027,
+    "execution": 0,
+    "generation_supplied": 0,
+    "isolation_setup": 188.035041,
+    "proof": 0
+  },
+  "tools": {
+    "assembler": "/nix/store/2yfrcmkvspsrjhj283gdawqp37aghxva-clang-wrapper-21.1.8/bin/clang",
+    "compiler_lab_executable_sha256": "39e5825c1a517bf4937e32740b8df22bddc7e089165ffdc5e9baa8c8ac6bb32d",
+    "executable_sha256": "1c8231c18c99f722987b6868ce0cb8877f96ea74a02e556e6be4225283daa06e",
+    "version": "clang version 21.1.8\nTarget: arm64-apple-darwin\nThread model: posix\nInstalledDir: /nix/store/1g31prgnyak0bdszc40z72lmafkhjz64-clang-21.1.8/bin\n"
+  }
+}

@@ -1,0 +1,32 @@
+struct "Float4" {
+    a "f32"
+    b "f32"
+    c "f32"
+    d "f32"
+}
+
+struct "Float5" {
+    a "f32"
+    b "f32"
+    c "f32"
+    d "f32"
+    e "f32"
+}
+
+fn "carry4" {
+    inputs {
+        value "Float4"
+    }
+    outputs {
+        _ "Float4"
+    }
+}
+
+fn "carry5" {
+    inputs {
+        value "Float5"
+    }
+    outputs {
+        _ "Float5"
+    }
+}

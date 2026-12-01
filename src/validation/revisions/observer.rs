@@ -303,7 +303,7 @@ fn fixture() -> (Sequence, Vec<Step>) {
             ("logic/src/lib.rs".into(), format!("pub fn result() -> i64 {{ fn nested() -> {} {{ {} }} value::value() + i64::from(nested()) }}\npub fn left() -> i64 {{ 11 }}\npub fn right() -> i64 {{ 13 }}\n{extra}", nested.signature, nested.literal)),
             ("probe/src/main.rs".into(), "fn main() { println!(\"{}\", logic::result() + logic::left() + logic::right()); }\n".into()),
         ]);
-        Revision { name: step.name.clone(), sources, expected: Expected { stdout: format!("{}\n", step.output), stderr: String::new(), exit_code: 0 } }
+        Revision { name: step.name.clone(), sources, expected: Expectation::Execution(Expected { stdout: format!("{}\n", step.output), stderr: String::new(), exit_code: 0 }) }
     }).collect();
     (
         Sequence {

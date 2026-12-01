@@ -1,0 +1,2 @@
+88473c15a0ac5435cf397f8bf2b3c0e821967cc69108fc11e60c7d513be36100  /tmp/scalar-library.gQLvrI/build-target/stitch/release/compress
+c0f2a9007bd4cc6f1ba4771889d14ea2194a72a8e5921d58200115b0a9798fdf  /tmp/scalar-library.gQLvrI/build-target/babble170/release/list

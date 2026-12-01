@@ -15,6 +15,7 @@ Every explicit output directory must be new.
 - [Dataset export and native candidates](#dataset-export-and-native-candidates).
 - [Check scalar domain contracts](#check-scalar-domain-contracts).
 - [Generate and replay a case](#generate-and-replay-a-case).
+- [Vary the operation set](#vary-the-operation-set).
 - [Read results and evidence](results.md).
 - [Reduce a failed case](#reduce-a-failed-case).
 - [Test compiler-lab itself](#test-compiler-lab-itself).
@@ -238,6 +239,7 @@ Use the [CLI tool options](cli-reference.md#campaign-options) to select caller-o
 Every compiled baseline must match the integer model before optimized comparison.
 Java uses the same javac bytecode under interpreter-only and default JVM execution.
 These are runtime modes, not javac optimization levels.
+Use the separate [HotSpot method check](validation.md#hotspot-method-compilation) for C2 installation evidence.
 JavaScript executes once under Node.js and reports no native O0/O2 claim.
 
 ## Verilog differential lane
@@ -500,6 +502,32 @@ See [replay bundle contents](results.md#replay-bundles) for the saved files and 
 Read [results and evidence](results.md) for report fields, outcomes, exit codes, and failure diagnosis.
 Preserve the complete campaign output when reproduction needs workspace snapshots or compiler command archives.
 
+## Vary the operation set
+
+`generate`, `run`, and `guided` accept one frozen operation subset.
+Use `--operations` for an explicit list.
+Use `--mask-seed` and `--mask-count` for one draw from the version 1 catalogue.
+The mask needs the `scalar-v2` generation profile.
+
+```sh
+mkdir -p runs
+MASK_DIR="$(mktemp -d "$PWD/runs/mask.XXXXXX")"
+./target/debug/compiler-lab generate \
+  --seed 42 --size 24 --operations add,xor --out "$MASK_DIR/original"
+./target/debug/compiler-lab replay \
+  "$MASK_DIR/original" --out "$MASK_DIR/replay"
+```
+
+The generator and the guided mutator use only admitted operations.
+The runner validates every case before it evaluates the case.
+A masked campaign writes `operation-mask.json` in each retained bundle.
+The binding joins the policy version, the mask digest, and the case bytes.
+Two masks can produce identical bytes, and the binding still separates the trials.
+`replay` and `reduce` refuse a changed mask, changed case bytes, or a binding from another mask.
+A reduced case keeps the original mask even when it uses fewer operations.
+Reports record the mask and the trial identity.
+Guided decisions record the mask digest and the trial digest.
+
 ## Reduce a failed case
 
 Select an actual bundle from your campaign's `failures/` directory.
@@ -518,7 +546,7 @@ Do not create an artificial failure directory.
 `--max-evaluations` defaults to `128` and accepts `1` through `10000`.
 The reducer first reproduces the selected failure.
 An unsupported failure prints `The original report has no supported compiler defect.` and exits `1`.
-It removes input rows and step chunks, then simplifies constants, branches, and loops.
+For a generated case, it removes input rows and step chunks, then simplifies constants, branches, and loops.
 Each accepted change must preserve the backend, phase, failure type, and valid reference results.
 
 The output retains `original/`, a replay bundle, `reduction.json`, and `work/` scratch directories.
@@ -537,9 +565,16 @@ One divergent backend needs the other two to agree with the integer model.
 That case names the backend and its agreeing references.
 When all three simulators agree with each other and differ from the model, the target names `verilog-simulators` and `integer-model`.
 A family disagreement is never attributed to one simulator.
-The witness shrinks. A retained `generated.v` keeps its bytes, and each witness gets a fresh testbench.
-`candidate.v` records the exact module in the output.
+
+A saved `generated.v` selects retained mode. Without that file or a reduction report, a saved `candidate.v` also selects retained mode.
+The search can remove input rows or reduce either word in a row. It keeps the original schema, seed, instructions, buffers, contract, and module bytes.
+Each input set gets a fresh testbench. A local minimum applies only to these input changes.
+
+`original/` keeps the retained module and original case. `candidate.v` holds the exact module for the final witness.
 `reduction.json` records `rtl.witness_mode`, `rtl.candidate_blake3`, `rtl.candidate_retained`, and the simulator programs.
+For a retained reduction, `replay` checks the reference program against `original/case.json` and the module against the recorded digest.
+It refuses a changed program or module instead of testing a different pair.
+
 Malformed or X-valued output, timeouts, elaboration failures, absent tools, and a repaired candidate are not targets.
 A proof-only refutation and a sequential trace stay unsupported.
 
@@ -697,6 +732,21 @@ Cases with the same structure stay in one split.
 Compilation prompts exclude seeds, sample vectors, and teacher assembly.
 The feedback set retains all original boundary pairs and switch-label inputs.
 Agreement on these public inputs never counts as held-out agreement.
+
+Use `byte_overlap` in `report.json` to check whether a held-out operation group produced bytes that also occur in training.
+The comparison needs the same compiler, lab executable digest, target, calling convention, optimization level, flags, and target features.
+It verifies each retained `final.bin` against its recorded SHA-256 digest and compares the bytes before it reports a match.
+
+| Evaluation status | Meaning |
+| --- | --- |
+| `seen` | At least one training record matches. `matching_training_records` lists the verified matches by semantic identity. |
+| `unseen` | The evaluation bytes are valid. The comparable training group is complete, has at least one record, and contains no match. |
+| `unknown` | Evidence is missing, invalid, or not comparable. It cannot establish a match or exclude one. |
+
+`byte_overlap.counts` gives the number of evaluation records with each status.
+The diagnostic does not change the split or read private scoring inputs.
+In the [arm64 control](../validation/dataset_byte_overlap/receipt.json), `rotate_left(x, 0)` matched nine training records, including `add(x, 0)`.
+The match establishes byte equality for that configuration, not source equivalence.
 
 The shared case reader checks type and size on the opened file.
 Each read stops at one MiB plus one byte, then refuses excess input.
@@ -866,7 +916,47 @@ The feedback check and intermediate replay pass.
 The final scored-set check and final replay exit with status 1.
 The [native smoke driver](../nix/native-candidate-smoke.py) executes both comparisons, disclosure checks, controls, and intermediate and final replay.
 
+### Hand off one public reply
+
+`native-candidate --feedback` writes `public-handoff/reply.json` with schema 1.
+The reply names the public prompt, the attempt, the candidate digest, the outcome, and at most one witness.
+A witness lists the public invocation indices, the exact inputs, any buffer setup, the output index, and the expected and actual words.
+The policy allows 16 trials, 120 seconds, and 4096 reply bytes.
+Only this reply file is for local handoff.
+Keep the comparison ledger, `evaluator/scored.json`, the audit, and every other evidence file private.
+Replay checks `public-witness-audit.json` and does not create a new reply.
+No command sends the reply or opens a network connection.
+
 The separate learned-model consumer keeps weights, trainers, sampler policy, and experiment results outside this repository.
 An inference result does not establish trainer support.
 Released, adapted, reasoning-mode, and diffusion-canvas conditions need separate evidence.
 
+## Serve local research requests
+
+Start the Unix socket server from the repository root. Use a private directory and a short socket path.
+
+```sh
+RPC_ROOT=$(mktemp -d /tmp/clab-rpc.XXXXXXXX)
+printf '%s\n' "$RPC_ROOT/research.sock"
+./target/debug/compiler-lab serve-local-research \
+  --socket "$RPC_ROOT/research.sock" --session-root "$RPC_ROOT/sessions"
+```
+
+In a second terminal, set `RPC_SOCKET` to the printed path. Use the [Python client](../examples/research_rpc.py) in the same repository.
+
+```sh
+PYTHONPATH=examples python3 - "$RPC_SOCKET" <<'PY'
+import sys
+from research_rpc import ResearchClient, decode_case
+
+with ResearchClient(sys.argv[1]) as client:
+    generated = client.generate(seed=2**64 - 1, size=8)
+    result = client.compare(decode_case(generated["case"]))
+    print(result["outcome"])
+    print(client.replay(result["evidence_handle"])["outcome"])
+PY
+```
+
+The wire format uses decimal strings for unsigned 64-bit words. `hello` lists the accepted targets and limits.
+The server accepts one active operation per connection. Only that connection can cancel it or use its evidence handles.
+Disconnect closes the session and removes its evidence. The server uses the operator's trusted tools and does not accept executable paths from clients.

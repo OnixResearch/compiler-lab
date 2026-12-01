@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
 use compiler_lab::{
-    case::{Case, GenerationProfile, generate_with_profile},
+    case::{Case, GenerationProfile, OperationMask},
     codegen::CodegenConfig,
     coverage_runtime::{self, CounterTimings, Snapshot},
     engine::{CheckStatus, CompilationEvidence, CompilationProfile},
@@ -12,8 +12,10 @@ use compiler_lab::{
     },
     wasm,
 };
+use crate::operation_masks;
 use serde::{Deserialize, Serialize, ser::SerializeStruct};
 use std::{
+    borrow::Cow,
     collections::BTreeMap,
     fs::{self, File},
     io::{BufWriter, Write},
@@ -22,12 +24,16 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+mod campaign_store;
 mod chicken;
 mod datalog;
 mod extraction;
+mod isolated_worker;
 mod lean;
 mod prolog;
 mod verilog;
+
+pub(crate) use isolated_worker::{RunPolicy, worker as isolated_worker_entry};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
 #[serde(rename_all = "snake_case")]
@@ -158,6 +164,9 @@ pub struct RunConfig {
     pub clif_profiles: Vec<CompilationProfile>,
     #[serde(default)]
     pub generation: GenerationProfile,
+    /// The frozen operation subset. An absent field keeps old bundles valid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mask: Option<OperationMask>,
     pub daemons: Vec<RustBackend>,
     #[serde(default)]
     pub codegen_backends: Vec<RustBackend>,
@@ -226,6 +235,8 @@ pub struct RunConfig {
     /// Witness-search budget for the semantic coverage profile. Zero turns it off.
     #[serde(default)]
     pub semantic_budget: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution_policy: Option<RunPolicy>,
 }
 
 fn default_clif_profiles() -> Vec<CompilationProfile> {
@@ -347,6 +358,7 @@ impl Default for RunConfig {
             lane: Lane::Clif,
             clif_profiles: default_clif_profiles(),
             generation: GenerationProfile::Scalar,
+            mask: None,
             daemons: Vec::new(),
             codegen_backends: Vec::new(),
             codegen: CodegenConfig::default(),
@@ -384,6 +396,7 @@ impl Default for RunConfig {
             // Only tests read this value, and they set explicit short timeouts where needed.
             timeout_ms: if cfg!(test) { 120_000 } else { 10_000 },
             semantic_budget: 0,
+            execution_policy: None,
         }
     }
 }
@@ -409,6 +422,9 @@ impl RunConfig {
             self.lane.includes_clif() || !self.clif_profiles.contains(&CompilationProfile::Checked),
             "The --clif-profile checked value needs a CLIF lane"
         );
+        if let Some(mask) = &self.mask {
+            mask.validate_profile(self.generation)?;
+        }
         ensure!(
             (1..=3_600_000).contains(&self.timeout_ms),
             "Invalid process timeout"
@@ -682,24 +698,64 @@ pub struct CaseReport {
     /// Semantic trace summary when the configuration asks for one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) semantic: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) isolation: Option<isolated_worker::Evidence>,
+}
+
+#[derive(Clone, Copy)]
+enum CaseVerdict<'a> {
+    Pass,
+    Unverified(Option<&'a Observation>),
+    Failed(&'a Observation),
+}
+
+impl CaseVerdict<'_> {
+    fn outcome(self) -> Outcome {
+        match self {
+            Self::Pass => Outcome::Pass,
+            Self::Unverified(None) => Outcome::Unverified,
+            Self::Unverified(Some(cause)) | Self::Failed(cause) => cause.outcome,
+        }
+    }
 }
 
 impl CaseReport {
+    // r[impl campaigns.case_classification]
+    fn verdict(&self) -> CaseVerdict<'_> {
+        let mut unresolved = None;
+        let mut has_values = false;
+        let mut checks_passed = true;
+        for item in &self.observations {
+            match item.outcome {
+                Outcome::Unavailable | Outcome::Unverified => {
+                    unresolved.get_or_insert(item);
+                }
+                Outcome::Pass => {
+                    has_values |= item.values.is_some();
+                    if item.backend.starts_with("clif-checked-") {
+                        checks_passed &=
+                            self.compilations
+                                .get(&item.backend)
+                                .is_some_and(|evidence| {
+                                    evidence.profile == CompilationProfile::Checked
+                                        && evidence.ir_verification == CheckStatus::Pass
+                                        && evidence.allocation_checking == CheckStatus::Pass
+                                        && evidence.compilation == CheckStatus::Pass
+                                });
+                    }
+                }
+                _ => return CaseVerdict::Failed(item),
+            }
+        }
+        if unresolved.is_none() && has_values && checks_passed {
+            CaseVerdict::Pass
+        } else {
+            CaseVerdict::Unverified(unresolved)
+        }
+    }
+
     pub(crate) fn passed(&self) -> bool {
-        self.observations.iter().any(|item| item.values.is_some())
-            && self.observations.iter().all(|item| {
-                item.outcome == Outcome::Pass
-                    && (!item.backend.starts_with("clif-checked-")
-                        || self
-                            .compilations
-                            .get(&item.backend)
-                            .is_some_and(|evidence| {
-                                evidence.profile == CompilationProfile::Checked
-                                    && evidence.ir_verification == CheckStatus::Pass
-                                    && evidence.allocation_checking == CheckStatus::Pass
-                                    && evidence.compilation == CheckStatus::Pass
-                            }))
-            })
+        matches!(self.verdict(), CaseVerdict::Pass)
     }
 }
 
@@ -713,35 +769,68 @@ struct CampaignReport {
     host_arch: &'static str,
     config: RunConfig,
     tools: BTreeMap<String, serde_json::Value>,
+    /// The frozen mask for this campaign, when one is set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operation_mask: Option<OperationMask>,
+    /// The versioned trial identity for each generated case.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    trial_identities: BTreeMap<String, operation_masks::Binding>,
     seed: u64,
     size: usize,
+    #[serde(flatten)]
+    progress: CampaignProgress,
+    failure_groups: BTreeMap<String, Vec<String>>,
+    failure_subgroups: BTreeMap<String, Vec<String>>,
+    failure_signatures: BTreeMap<String, FailureSignature>,
+}
+
+#[derive(Clone, Copy, Serialize)]
+struct CampaignProgress {
     requested_cases: u32,
     completed_cases: usize,
     passed_cases: usize,
     failed_cases: usize,
-    /// Cases that neither passed nor recorded a defect.
     unverified_cases: usize,
+    // Only the final report states a campaign outcome.
+    #[serde(skip)]
     outcome: Outcome,
-    failure_groups: BTreeMap<String, Vec<String>>,
-    failure_subgroups: BTreeMap<String, Vec<String>>,
-    failure_signatures: BTreeMap<String, FailureSignature>,
-    results: Vec<CaseReport>,
 }
 
-/// The campaign outcome takes the first observation that is not a pass.
-fn campaign_outcome(complete: bool, results: &[CaseReport]) -> Outcome {
-    if let Some(outcome) = results
-        .iter()
-        .flat_map(|case| case.observations.iter())
-        .map(|observation| observation.outcome)
-        .find(|outcome| *outcome != Outcome::Pass)
-    {
-        return outcome;
+impl CampaignProgress {
+    fn new(requested_cases: u32) -> Self {
+        Self {
+            requested_cases,
+            completed_cases: 0,
+            passed_cases: 0,
+            failed_cases: 0,
+            unverified_cases: 0,
+            outcome: Outcome::Unverified,
+        }
     }
-    if complete {
-        Outcome::Pass
-    } else {
-        Outcome::Unverified
+
+    // Keep the first cause within the highest observed class, including across cases.
+    fn record(&mut self, verdict: CaseVerdict<'_>) {
+        self.completed_cases += 1;
+        match verdict {
+            CaseVerdict::Pass => {
+                self.passed_cases += 1;
+                if self.passed_cases == self.requested_cases as usize {
+                    self.outcome = Outcome::Pass;
+                }
+            }
+            CaseVerdict::Unverified(_) => {
+                if self.failed_cases == 0 && self.unverified_cases == 0 {
+                    self.outcome = verdict.outcome();
+                }
+                self.unverified_cases += 1;
+            }
+            CaseVerdict::Failed(cause) => {
+                if self.failed_cases == 0 {
+                    self.outcome = cause.outcome;
+                }
+                self.failed_cases += 1;
+            }
+        }
     }
 }
 
@@ -808,8 +897,18 @@ pub fn save_bundle(
     report: Option<&CaseReport>,
 ) -> Result<()> {
     case.validate()?;
+    if let Some(mask) = &config.mask {
+        mask.validate_case(case)?;
+    }
     write_json(&directory.join("case.json"), case)?;
     write_json(&directory.join("config.json"), config)?;
+    operation_masks::save(directory, case, config.mask.as_ref())?;
+    if config.execution_policy.is_some() {
+        let report = report.context("An isolated bundle needs its case report")?;
+        report.isolation.as_ref().context("An isolated bundle needs its worker policy evidence")?.save(directory)?;
+        return write_json(&directory.join("report.json"), &report.verdict().summary(report));
+    }
+    ensure!(report.is_none_or(|report| report.isolation.is_none()), "Isolated evidence needs an isolated configuration");
     fs::write(directory.join("case.rs"), case.to_rust())?;
     fs::write(directory.join("case.clif"), case.to_clif()?)?;
     fs::write(directory.join("case.c"), case.to_c())?;
@@ -848,7 +947,10 @@ pub fn save_bundle(
     }
     if let Some(report) = report {
         preserve_compilations(directory, report)?;
-        write_json(&directory.join("report.json"), &case_summary(report))?;
+        write_json(
+            &directory.join("report.json"),
+            &report.verdict().summary(report),
+        )?;
     }
     Ok(())
 }
@@ -1670,6 +1772,70 @@ fn source_observation(
     })
 }
 
+/// A raw RTL bundle can supply generated.v. A reduced witness identifies its candidate by digest.
+pub(crate) fn retained_verilog_module(
+    bundle: &Path,
+    case: &Case,
+    config: &RunConfig,
+) -> Result<Option<String>> {
+    if !config.lane.verilog_reduction() {
+        return Ok(None);
+    }
+    #[derive(Deserialize)]
+    struct Reduction {
+        rtl: Option<Witness>,
+    }
+    #[derive(Deserialize)]
+    #[serde(tag = "witness_mode", rename_all = "kebab-case")]
+    enum Witness {
+        GeneratedCandidate,
+        RetainedCandidate { candidate_blake3: String },
+    }
+
+    let receipt = bundle.join("reduction.json");
+    if receipt.try_exists()? {
+        let reduction: Reduction =
+            serde_json::from_reader(std::io::BufReader::new(File::open(&receipt)?))
+                .with_context(|| format!("Read the RTL witness mode from {}", receipt.display()))?;
+        match reduction.rtl {
+            Some(Witness::GeneratedCandidate) => return Ok(None),
+            Some(Witness::RetainedCandidate { candidate_blake3 }) => {
+                let original = bundle.join("original/case.json");
+                let reference: Case = serde_json::from_slice(
+                    &fs::read(&original).with_context(|| format!("Read {}", original.display()))?,
+                )?;
+                ensure!(
+                    case.schema == reference.schema
+                        && case.seed == reference.seed
+                        && case.steps == reference.steps
+                        && case.buffers == reference.buffers
+                        && case.contract == reference.contract,
+                    "The reduced case changed the retained reference program"
+                );
+                let path = bundle.join("candidate.v");
+                let module = fs::read_to_string(&path)
+                    .with_context(|| format!("Read {}", path.display()))?;
+                ensure!(
+                    blake3::hash(module.as_bytes()).to_hex().as_str() == candidate_blake3,
+                    "The retained candidate at {} differs from the reduction digest",
+                    path.display()
+                );
+                return Ok(Some(module));
+            }
+            None => {}
+        }
+    }
+    for name in [compiler_lab::verilog::MODULE_FILE, "candidate.v"] {
+        let path = bundle.join(name);
+        match fs::read_to_string(&path) {
+            Ok(module) => return Ok(Some(module)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error).with_context(|| format!("Read {}", path.display())),
+        }
+    }
+    Ok(None)
+}
+
 /// Evaluate one witness case against one retained Verilog candidate module.
 pub(crate) fn evaluate_retained_verilog(
     case: &Case,
@@ -1678,6 +1844,10 @@ pub(crate) fn evaluate_retained_verilog(
     retained: &str,
 ) -> Result<CaseReport> {
     case.validate()?;
+    if config.execution_policy.is_some() {
+        config.validate()?;
+        return isolated_worker::Campaign::new().evaluate(case, config, None);
+    }
     ensure!(
         config.lane.includes_verilog(),
         "A retained Verilog candidate needs the Verilog lane"
@@ -1691,6 +1861,7 @@ pub(crate) fn evaluate_retained_verilog(
         observations,
         compilations: BTreeMap::new(),
         semantic: None,
+        isolation: None,
     })
 }
 
@@ -1702,6 +1873,9 @@ pub(crate) fn evaluate(
 ) -> Result<CaseReport> {
     case.validate()?;
     config.validate()?;
+    if config.execution_policy.is_some() {
+        return isolated_worker::Campaign::new().evaluate(case, config, None);
+    }
     let case_path = work.join("case.json");
     write_json(&case_path, case)?;
     let expected = case.expected();
@@ -1868,7 +2042,10 @@ pub(crate) fn evaluate(
         fs::write(&module_path, &bytes)?;
         let module_hash = blake3::hash(&bytes).to_hex().to_string();
         let timeout = Duration::from_millis(config.timeout_ms);
-        for strategy in wasm::STRATEGIES {
+        for strategy in wasm::STRATEGIES
+            .into_iter()
+            .filter(|strategy| *strategy != "spacewasm" || cfg!(feature = "spacewasm"))
+        {
             let mut observation = wasm_worker(
                 &case_path,
                 &module_path,
@@ -1952,6 +2129,7 @@ pub(crate) fn evaluate(
         observations,
         compilations,
         semantic: semantic_summary(case, config)?,
+        isolation: None,
     })
 }
 
@@ -2126,6 +2304,10 @@ pub(crate) fn failure_signature(
 }
 
 fn tool_identities(config: &RunConfig) -> BTreeMap<String, serde_json::Value> {
+    if let Some(policy) = config.execution_policy {
+        // The parent records admitted identities in each isolated case. Do not run tool discovery.
+        return BTreeMap::from([("execution_policy".to_owned(), serde_json::json!(policy))]);
+    }
     let mut tools = BTreeMap::new();
     let timeout = Duration::from_millis(config.timeout_ms);
     for (cpp, selected, program) in [
@@ -2319,12 +2501,16 @@ fn tool_identities(config: &RunConfig) -> BTreeMap<String, serde_json::Value> {
 
 pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfig) -> Result<bool> {
     config.validate()?;
+    let mask = config.mask.clone();
     reserve_directory(out)?;
     let out = fs::canonicalize(out)?;
     let work = out.join("work");
     fs::create_dir(&work)?;
     fs::create_dir(out.join("failures"))?;
     let mut rust = None;
+    let mut isolated = isolated_worker::Campaign::new();
+    let progress = CampaignProgress::new(cases);
+    let mut journal = campaign_store::Journal::create(&out, &progress)?;
     let mut report = CampaignReport {
         schema: 1,
         lab_version: env!("CARGO_PKG_VERSION"),
@@ -2334,40 +2520,44 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
         host_arch: std::env::consts::ARCH,
         tools: tool_identities(&config),
         config,
+        operation_mask: mask.clone(),
+        trial_identities: BTreeMap::new(),
         seed,
         size,
-        requested_cases: cases,
-        completed_cases: 0,
-        passed_cases: 0,
-        failed_cases: 0,
-        unverified_cases: 0,
-        outcome: Outcome::Unverified,
+        progress,
         failure_groups: BTreeMap::new(),
         failure_subgroups: BTreeMap::new(),
         failure_signatures: BTreeMap::new(),
-        results: Vec::new(),
     };
     for index in 0..cases {
-        let case = generate_with_profile(
+        let case = operation_masks::generate(
             seed.wrapping_add(u64::from(index)),
             size,
             report.config.generation,
-        );
-        let result = evaluate(&case, &report.config, &work, &mut rust)?;
-        if result.passed() {
-            report.passed_cases += 1;
+            mask.as_ref(),
+        )?;
+        if let Some(mask) = &mask {
+            mask.validate_case(&case)?;
+            report
+                .trial_identities
+                .insert(format!("case-{index:06}"), operation_masks::bind(&case, mask)?);
+        }
+        let result = if report.config.execution_policy.is_some() {
+            case.validate()?;
+            isolated.evaluate(&case, &report.config, None)?
         } else {
-            if unverified_case(&result) {
-                report.unverified_cases += 1;
-            } else {
-                report.failed_cases += 1;
-            }
+            evaluate(&case, &report.config, &work, &mut rust)?
+        };
+        let verdict = result.verdict();
+        if !matches!(verdict, CaseVerdict::Pass) {
             let name = format!("case-{index:06}-seed-{}", case.seed);
             let bundle = out.join("failures").join(&name);
             fs::create_dir(&bundle)?;
             save_bundle(&bundle, &case, &report.config, Some(&result))?;
-            extraction::preserve(&work, &bundle, &case)?;
-            lean::preserve(&work, &bundle, &case)?;
+            if report.config.execution_policy.is_none() {
+                extraction::preserve(&work, &bundle, &case)?;
+                lean::preserve(&work, &bundle, &case)?;
+            }
             write_json(&bundle.join("tools.json"), &report.tools)?;
             for observation in &result.observations {
                 if observation.outcome != Outcome::Pass {
@@ -2387,33 +2577,28 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
                 }
             }
         }
-        report.completed_cases += 1;
+        journal.commit(&result, verdict, &mut report.progress)?;
         crate::output::line(format_args!(
             "case {} seed {}: {}",
             index + 1,
             case.seed,
-            case_status(&result)
+            verdict.outcome().label()
         ));
-        report.results.push(result);
-        report.outcome = campaign_outcome(
-            report.completed_cases == report.requested_cases as usize,
-            &report.results,
-        );
-        write_json(&out.join("campaign.json"), &campaign_summary(&report))?;
     }
+    journal.finish(&report)?;
     crate::output::line(format_args!(
         "{}",
         cases_line(
-            report.passed_cases,
-            report.failed_cases,
-            report.unverified_cases
+            report.progress.passed_cases,
+            report.progress.failed_cases,
+            report.progress.unverified_cases
         )
     ));
     crate::output::line(format_args!(
         "Report: {}",
         out.join("campaign.json").display()
     ));
-    Ok(report.outcome == Outcome::Pass)
+    Ok(report.progress.outcome == Outcome::Pass)
 }
 
 pub(crate) fn replay_compilations(
@@ -2421,6 +2606,8 @@ pub(crate) fn replay_compilations(
     case: &Case,
     config: &RunConfig,
 ) -> Result<BTreeMap<String, CompilationEvidence>> {
+    ensure!(config.execution_policy.is_none() && !isolated_worker::has_receipt(bundle),
+        "This command does not support isolated worker evidence. Use replay.");
     let path = bundle.join("report.json");
     let checked = config.clif_profiles.contains(&CompilationProfile::Checked);
     if !path.exists() && !checked {
@@ -2436,6 +2623,7 @@ pub(crate) fn replay_compilations(
         Err(_) if !checked => return Ok(BTreeMap::new()),
         Err(error) => return Err(error).context("Read the original checked report"),
     };
+    ensure!(value.get("isolation").is_none(), "An isolated bundle cannot run with a trusted configuration");
     let compilations: BTreeMap<String, CompilationEvidence> = value
         .get("compilations")
         .map(|records| serde_json::from_value(records.clone()))
@@ -2557,12 +2745,23 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
             config_path.display()
         )
     })?;
-    let previous = replay_compilations(bundle, &case, &config)?;
+    operation_masks::validate(bundle, &case, config.mask.as_ref())
+        .context("Validate the replay operation mask identity")?;
+    let isolation = isolated_worker::retained(bundle, &case_bytes, &config_bytes, &config)?;
+    let (previous, retained) = if isolation.is_some() {
+        (BTreeMap::new(), None)
+    } else {
+        (replay_compilations(bundle, &case, &config)?, retained_verilog_module(bundle, &case, &config)?)
+    };
     reserve_directory(out)?;
     let out = fs::canonicalize(out)?;
     let work = out.join("work");
     fs::create_dir(&work)?;
-    let mut result = evaluate(&case, &config, &work, &mut None)?;
+    let mut result = match (&isolation, &retained) {
+        (Some(evidence), _) => isolated_worker::Campaign::new().evaluate(&case, &config, Some(evidence))?,
+        (None, Some(module)) => evaluate_retained_verilog(&case, &config, &work, module)?,
+        (None, None) => evaluate(&case, &config, &work, &mut None)?,
+    };
     let identity = compare_compilations(&previous, &result);
     if let Err(error) = &identity {
         result.observations.push(Observation {
@@ -2577,16 +2776,26 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
         });
     }
     save_bundle(&out, &case, &config, Some(&result))?;
+    if let Some(module) = retained {
+        fs::write(out.join(compiler_lab::verilog::MODULE_FILE), module)?;
+    }
     identity?;
-    extraction::preserve(&work, &out, &case)?;
-    lean::preserve(&work, &out, &case)?;
+    if isolation.is_none() {
+        extraction::preserve(&work, &out, &case)?;
+        lean::preserve(&work, &out, &case)?;
+    }
     write_json(&out.join("tools.json"), &tool_identities(&config))?;
     if !coverage_runtime::is_collecting() {
         crate::output::line(format_args!(
             "Replay seed {}: {}",
             case.seed,
-            case_status(&result)
+            result.verdict().outcome().label()
         ));
+        if config.lane.includes_wasm() && !cfg!(feature = "spacewasm") {
+            crate::output::line(format_args!(
+                "SpaceWasm is not compiled. Build with --features spacewasm to replay that strategy."
+            ));
+        }
         crate::output::line(format_args!(
             "Report: {}",
             out.join("report.json").display()
@@ -2595,7 +2804,7 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     Ok(result.passed())
 }
 
-/// A campaign detail names its counts, or the first outcome that is not a pass.
+/// A campaign detail names its counts and the outcome from the selected class.
 fn campaign_detail(requested: u32, passed: usize, outcome: Outcome) -> Option<String> {
     let requested = requested as usize;
     if requested == 0 {
@@ -2617,47 +2826,32 @@ fn campaign_detail(requested: u32, passed: usize, outcome: Outcome) -> Option<St
     )))
 }
 
-/// The campaign report with each case result carrying its own status.
-fn campaign_summary(report: &CampaignReport) -> serde_json::Value {
-    let mut value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
-    if let Some(results) = value
-        .get_mut("results")
-        .and_then(|results| results.as_array_mut())
-    {
-        for (result, case) in results.iter_mut().zip(&report.results) {
-            *result = case_summary(case);
-        }
-    }
-    if let Some(object) = value.as_object_mut()
-        && let Some(detail) =
-            campaign_detail(report.requested_cases, report.passed_cases, report.outcome)
-    {
-        object.insert("detail".into(), serde_json::json!(detail));
-    }
-    value
+#[derive(Serialize)]
+struct CaseSummary<'a> {
+    #[serde(flatten)]
+    report: &'a CaseReport,
+    outcome: Outcome,
+    passed: bool,
+    detail: Cow<'static, str>,
 }
 
-/// The case report with its status and its first cause at the top level.
-fn case_summary(report: &CaseReport) -> serde_json::Value {
-    let mut value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
-    if let Some(object) = value.as_object_mut() {
-        object.insert("outcome".into(), serde_json::json!(case_status(report)));
-        object.insert("passed".into(), serde_json::json!(report.passed()));
-        let status = case_status(report);
-        let detail = if status == "pass" {
-            "Every observation matched its expected result.".to_owned()
-        } else if let Some(observation) = report
-            .observations
-            .iter()
-            .find(|observation| observation.outcome != Outcome::Pass)
-        {
-            format!("The {} case ended with {status}.", observation.backend)
-        } else {
-            format!("The case ended with {status}.")
+impl CaseVerdict<'_> {
+    fn summary(self, report: &CaseReport) -> CaseSummary<'_> {
+        let outcome = self.outcome();
+        let detail = match self {
+            Self::Pass => Cow::Borrowed("Every observation matched its expected result."),
+            Self::Unverified(None) => Cow::Borrowed("The case lacks complete execution evidence."),
+            Self::Unverified(Some(cause)) | Self::Failed(cause) => {
+                format!("The {} case ended with {}.", cause.backend, outcome.label()).into()
+            }
         };
-        object.insert("detail".into(), serde_json::json!(detail));
+        CaseSummary {
+            report,
+            outcome,
+            passed: matches!(self, Self::Pass),
+            detail,
+        }
     }
-    value
 }
 
 /// A replay report names its status, its verdict, and its first cause.
@@ -2678,14 +2872,15 @@ fn a_replay_report_names_its_status() {
             rust_run: None,
         }],
         semantic: None,
+        isolation: None,
         compilations: BTreeMap::new(),
     };
-    let value = case_summary(&report);
+    let value = serde_json::to_value(report.verdict().summary(&report)).unwrap();
     assert_eq!(value["outcome"], "timeout");
     assert_eq!(value["passed"], false);
     assert_eq!(value["detail"], "The clif case ended with timeout.");
     assert_eq!(value["observations"].as_array().map(Vec::len), Some(1));
-    let passed = case_summary(&CaseReport {
+    let report = CaseReport {
         schema: 1,
         seed: 7,
         expected: vec![1],
@@ -2700,8 +2895,10 @@ fn a_replay_report_names_its_status() {
             rust_run: None,
         }],
         semantic: None,
+        isolation: None,
         compilations: BTreeMap::new(),
-    });
+    };
+    let passed = serde_json::to_value(report.verdict().summary(&report)).unwrap();
     assert_eq!(passed["outcome"], "pass");
     assert_eq!(
         passed["detail"],
@@ -2709,15 +2906,6 @@ fn a_replay_report_names_its_status() {
     );
 }
 
-/// A case that reached neither a pass nor a defect.
-fn unverified_case(report: &CaseReport) -> bool {
-    matches!(
-        case_status(report),
-        "unverified" | "unavailable" | "unsupported"
-    )
-}
-
-/// The summary counts a pass, a defect, and an unresolved case apart.
 /// One count with the noun that agrees with it.
 pub(crate) fn counted(count: usize, singular: &str, plural: &str) -> String {
     if count == 1 {
@@ -2735,113 +2923,138 @@ fn cases_line(passed: usize, failed: usize, unverified: usize) -> String {
     }
 }
 
-/// The printed status of one case names its first cause that is not a pass.
-fn case_status(report: &CaseReport) -> &'static str {
-    match report
-        .observations
-        .iter()
-        .find(|observation| observation.outcome != Outcome::Pass)
-    {
-        Some(observation) => observation.outcome.label(),
-        None if report.passed() => "pass",
-        None => "failure",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// An unresolved case is not a defect, and the summary says so.
     #[test]
-    fn an_unresolved_case_is_not_a_defect() {
-        fn report(outcome: Outcome) -> CaseReport {
-            CaseReport {
-                schema: 1,
-                seed: 1,
-                expected: vec![1],
-                observations: vec![Observation {
-                    backend: "ra-jit".to_owned(),
-                    phase: "execute".to_owned(),
-                    outcome,
-                    values: Some(vec![1]),
-                    note: "note".to_owned(),
-                    process: None,
-                    compile_process: None,
-                    rust_run: None,
-                }],
-                semantic: None,
-                compilations: BTreeMap::new(),
-            }
-        }
-        assert!(unverified_case(&report(Outcome::Unverified)));
-        assert!(!unverified_case(&report(Outcome::Mismatch)));
-        assert_eq!(cases_line(0, 0, 1), "Cases: 0 pass, 0 fail, 1 unverified");
-        assert_eq!(cases_line(2, 0, 0), "Cases: 2 pass, 0 fail");
-    }
-
-    /// A replay line names the cause rather than a bare failure.
-    #[test]
-    fn a_replay_line_names_the_cause() {
-        let report = CaseReport {
-            schema: 1,
-            seed: 1,
-            expected: vec![1],
-            observations: vec![Observation {
-                backend: "rustc-O0".to_owned(),
-                phase: "execute".to_owned(),
-                outcome: Outcome::Timeout,
-                values: None,
-                note: "note".to_owned(),
-                process: None,
-                compile_process: None,
-                rust_run: None,
-            }],
-            semantic: None,
-            compilations: BTreeMap::new(),
-        };
-        assert_eq!(case_status(&report), "timeout");
-    }
-
-    /// A case line names the cause rather than a bare failure.
-    #[test]
-    fn a_case_line_names_the_cause() {
-        fn report(outcome: Outcome, values: Option<Vec<u64>>) -> CaseReport {
-            CaseReport {
-                schema: 1,
-                seed: 1,
-                expected: vec![1],
-                observations: vec![Observation {
-                    backend: "clif".to_owned(),
-                    phase: "execute".to_owned(),
-                    outcome,
-                    values,
-                    note: "note".to_owned(),
-                    process: None,
-                    compile_process: None,
-                    rust_run: None,
-                }],
-                semantic: None,
-                compilations: BTreeMap::new(),
-            }
-        }
-        assert_eq!(case_status(&report(Outcome::Timeout, None)), "timeout");
+    fn an_old_configuration_decodes_without_an_operation_mask() {
+        let mut value = serde_json::to_value(RunConfig::default()).unwrap();
+        value.as_object_mut().unwrap().remove("mask");
+        let config: RunConfig = serde_json::from_value(value).unwrap();
+        assert!(config.mask.is_none());
         assert_eq!(
-            case_status(&report(Outcome::Mismatch, Some(vec![0]))),
-            "mismatch"
+            serde_json::to_value(RunConfig::default()).unwrap().get("mask"),
+            None
         );
-        assert_eq!(case_status(&report(Outcome::Pass, Some(vec![1]))), "pass");
-        assert_eq!(Outcome::HarnessError.label(), "harness_error");
     }
 
-    /// A campaign outcome takes the first observation that is not a pass.
     #[test]
-    fn a_campaign_outcome_names_the_first_mismatch() {
-        assert_eq!(campaign_outcome(true, &[]), Outcome::Pass);
-        assert_eq!(campaign_outcome(false, &[]), Outcome::Unverified);
+    fn a_recorded_mask_round_trips_and_needs_scalar_v2() {
+        let mask = OperationMask::from_names(["xor", "add"]).unwrap();
+        let config = RunConfig {
+            generation: GenerationProfile::ScalarV2,
+            mask: Some(mask.clone()),
+            ..RunConfig::default()
+        };
+        config.validate().unwrap();
+        let bytes = serde_json::to_vec(&config).unwrap();
+        let restored: RunConfig = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(restored.mask, Some(mask));
+        let wrong = RunConfig {
+            generation: GenerationProfile::Scalar,
+            mask: Some(OperationMask::from_names(["xor"]).unwrap()),
+            ..RunConfig::default()
+        };
+        assert!(wrong.validate().is_err());
     }
 
-    /// A campaign detail names its counts, or the first outcome that is not a pass.
+    mod campaign_classification {
+        use super::*;
+
+        fn report(rows: &[(&str, Outcome)]) -> CaseReport {
+            CaseReport {
+                schema: 1,
+                seed: 1,
+                expected: vec![1],
+                compilations: BTreeMap::new(),
+                semantic: None,
+                isolation: None,
+                observations: rows
+                    .iter()
+                    .map(|&(backend, outcome)| Observation {
+                        backend: backend.into(),
+                        phase: "execute".into(),
+                        outcome,
+                        values: (outcome == Outcome::Pass).then(|| vec![1]),
+                        note: String::new(),
+                        process: None,
+                        compile_process: None,
+                        rust_run: None,
+                    })
+                    .collect(),
+            }
+        }
+
+        // r[verify campaigns.case_classification]
+        #[test]
+        fn first_failure_supplies_the_count_and_diagnostic_in_either_order() {
+            let failed = ("failed-cc", Outcome::CompilerFailure);
+            let absent = ("absent-cc", Outcome::Unavailable);
+            for pair in [[absent, failed], [failed, absent]] {
+                let case = report(&[pair[0], pair[1], ("slow-cc", Outcome::Timeout)]);
+                let summary = serde_json::to_value(case.verdict().summary(&case)).unwrap();
+                assert_eq!(summary["outcome"], "compiler_failure");
+                assert_eq!(summary["passed"], false);
+                assert!(summary["detail"].as_str().unwrap().contains("failed-cc"));
+                let mut progress = CampaignProgress::new(1);
+                progress.record(case.verdict());
+                assert_eq!((progress.failed_cases, progress.unverified_cases), (1, 0));
+                assert_eq!(progress.outcome, Outcome::CompilerFailure);
+            }
+        }
+
+        #[test]
+        fn later_failed_case_supersedes_unresolved_but_not_an_earlier_failure() {
+            let mut progress = CampaignProgress::new(4);
+            progress.record(report(&[("ok", Outcome::Pass)]).verdict());
+            assert_eq!(progress.outcome, Outcome::Unverified); // The campaign is incomplete.
+            progress.record(
+                report(&[("ok", Outcome::Pass), ("absent", Outcome::Unavailable)]).verdict(),
+            );
+            assert_eq!(progress.outcome, Outcome::Unavailable);
+            progress.record(report(&[("slow", Outcome::Timeout)]).verdict());
+            progress.record(report(&[("wrong", Outcome::Mismatch)]).verdict());
+            assert_eq!(progress.outcome, Outcome::Timeout);
+            assert_eq!(
+                (
+                    progress.completed_cases,
+                    progress.passed_cases,
+                    progress.failed_cases,
+                    progress.unverified_cases
+                ),
+                (4, 1, 2, 1)
+            );
+        }
+
+        #[test]
+        fn pass_needs_execution_and_any_requested_compilation_checks() {
+            let mut frontend = report(&[("frontend", Outcome::Pass)]);
+            frontend.observations[0].values = None;
+            for incomplete in [
+                report(&[]),
+                frontend,
+                report(&[("clif-checked-speed", Outcome::Pass)]),
+            ] {
+                let mut progress = CampaignProgress::new(1);
+                progress.record(incomplete.verdict());
+                assert_eq!(
+                    (progress.outcome, progress.unverified_cases),
+                    (Outcome::Unverified, 1)
+                );
+                let summary =
+                    serde_json::to_value(incomplete.verdict().summary(&incomplete)).unwrap();
+                assert_eq!(summary["passed"], false);
+            }
+            let mut progress = CampaignProgress::new(1);
+            progress.record(report(&[("ok", Outcome::Pass)]).verdict());
+            assert_eq!(
+                (progress.outcome, progress.passed_cases),
+                (Outcome::Pass, 1)
+            );
+        }
+    }
+
     #[test]
     fn a_campaign_detail_names_its_counts_or_its_first_cause() {
         let passed = campaign_detail(2, 2, Outcome::Pass).expect("A pass names its counts");
@@ -4017,6 +4230,7 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             observations: vec![candidate],
             compilations: BTreeMap::new(),
             semantic: None,
+            isolation: None,
         };
         assert!(!report.passed());
     }

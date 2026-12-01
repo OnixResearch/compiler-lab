@@ -1,0 +1,2778 @@
+{
+  "affinity": {
+    "limit": "macOS uses an affinity tag only. The host does not hard-pin a CPU.",
+    "supervisor_set": false,
+    "tag": 0
+  },
+  "commands": [
+    "supervisor.py --lock sealed-timed/lock.json --lock-sha256 cf3034238a03c27818dedb5de71406eb1c84e6144a0b2eaa9fd7818ebbb6c507 --seal sealed-timed/seal.json --seal-sha256 4449ed08c634a0d657ad97d27620776bf7b44f61ebb348801a63af91fd91fd8e --receipts sealed-timed/receipts.json --receipts-sha256 ea61ccc4a8afc80ffc3d9e4f6a1c10feeaf4c603642498a103b7adad6658f5c9 --objects sealed-timed/objects --out sealed-timed/timing --clang /nix/store/2yfrcmkvspsrjhj283gdawqp37aghxva-clang-wrapper-21.1.8/bin/clang"
+  ],
+  "disk_free_bytes": {
+    "end": 2792026112,
+    "start": 2792026112
+  },
+  "kind": "heldout-leaderboard-owner-timing-raw",
+  "policy": {
+    "batch_repetitions": 65536,
+    "bootstrap_resamples": 2000,
+    "bootstrap_seed": 20261130,
+    "clock": "Python time.monotonic_ns in the supervisor process. macOS reads mach_absolute_time.",
+    "clock_scope": "Supervisor dispatch write to worker completion read. Includes the pipe round trip and the worker validation loop.",
+    "frequency_policy": "macOS default frequency scaling. The host gives no fixed-frequency control.",
+    "host_sha256": "1e993fe94ff0babc563af172466bfe00f418c6a3f96289c70eb1f11b2726046d",
+    "load_policy": "Shared macOS host. Two VMs, a browser, and rustc builds run during this attempt. The supervisor records the load average. No exclusive-host claim.",
+    "pinned_cpu": 0,
+    "reset_policy": "One worker process for each schedule row. The supervisor resets the count at the start of each evidence stream.",
+    "supervisor_sha256": "d5cbd798ed15dc16a5a3177035cbb4d940cfd171ee20346ff331230b603b738f",
+    "timed_pairs": 30,
+    "timeout_ns": 5000000000,
+    "warmup_pairs": 5
+  },
+  "schema": 1,
+  "skipped": [
+    {
+      "entrant": "qwen-q3-adapted-enabled-xhigh",
+      "position": "final",
+      "reason": "receipt lacks native-artifact.json"
+    },
+    {
+      "entrant": "qwen-q3-adapted-enabled-xhigh",
+      "position": "first",
+      "reason": "receipt lacks native-artifact.json"
+    }
+  ],
+  "supervisor_sha256": "d5cbd798ed15dc16a5a3177035cbb4d940cfd171ee20346ff331230b603b738f",
+  "targets": {
+    "qwen-q3-adapted-disabled": {
+      "final": {
+        "evidence": {
+          "host_sha256": "1e993fe94ff0babc563af172466bfe00f418c6a3f96289c70eb1f11b2726046d",
+          "policy_sha256": "8729ed7c3cff29c3fa91923d067ae0781cf2de0f5cba9df7fe33c6a82d5cc864",
+          "rows": [
+            {
+              "baseline_sha256": "890a9172c8122b32899b280ba83005275ab3a71af32f026fcba6993b06d43592",
+              "batch_inputs": 128,
+              "candidate_sha256": "cb2556aecf7cb6f1c8a8f91f420ca1b7047d332e3ee9ab617ec6834a2564e1ed",
+              "case": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1",
+              "case_sha256": "cf2b83ad2865ea402d6eaa965d16c20c8dc2a75cfa8d9b9258b4d38e18e7f25e",
+              "pairs": [
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 8388608,
+                    "correct": true,
+                    "dispatch_count": 8388608,
+                    "end_ns": 2596511972202250,
+                    "overhead_ns": 129221166,
+                    "role": "baseline",
+                    "start_ns": 2596511960133875,
+                    "validated_count": 8388608
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 16777216,
+                    "correct": true,
+                    "dispatch_count": 16777216,
+                    "end_ns": 2596511980176333,
+                    "overhead_ns": 11583,
+                    "role": "candidate",
+                    "start_ns": 2596511972235583,
+                    "validated_count": 16777216
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 25165824,
+                    "correct": true,
+                    "dispatch_count": 25165824,
+                    "end_ns": 2596511990833791,
+                    "overhead_ns": 20750,
+                    "role": "candidate",
+                    "start_ns": 2596511980217291,
+                    "validated_count": 25165824
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 33554432,
+                    "correct": true,
+                    "dispatch_count": 33554432,
+                    "end_ns": 2596512005259416,
+                    "overhead_ns": 33500,
+                    "role": "baseline",
+                    "start_ns": 2596511990881000,
+                    "validated_count": 33554432
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 41943040,
+                    "correct": true,
+                    "dispatch_count": 41943040,
+                    "end_ns": 2596512017608083,
+                    "overhead_ns": 14542,
+                    "role": "baseline",
+                    "start_ns": 2596512005295166,
+                    "validated_count": 41943040
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 50331648,
+                    "correct": true,
+                    "dispatch_count": 50331648,
+                    "end_ns": 2596512027595291,
+                    "overhead_ns": 12333,
+                    "role": "candidate",
+                    "start_ns": 2596512017640958,
+                    "validated_count": 50331648
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 58720256,
+                    "correct": true,
+                    "dispatch_count": 58720256,
+                    "end_ns": 2596512038036958,
+                    "overhead_ns": 95875,
+                    "role": "candidate",
+                    "start_ns": 2596512027707916,
+                    "validated_count": 58720256
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 67108864,
+                    "correct": true,
+                    "dispatch_count": 67108864,
+                    "end_ns": 2596512052639666,
+                    "overhead_ns": 22500,
+                    "role": "baseline",
+                    "start_ns": 2596512038080166,
+                    "validated_count": 67108864
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 75497472,
+                    "correct": true,
+                    "dispatch_count": 75497472,
+                    "end_ns": 2596512066989250,
+                    "overhead_ns": 528042,
+                    "role": "baseline",
+                    "start_ns": 2596512053197333,
+                    "validated_count": 75497472
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 83886080,
+                    "correct": true,
+                    "dispatch_count": 83886080,
+                    "end_ns": 2596512076614666,
+                    "overhead_ns": 80750,
+                    "role": "candidate",
+                    "start_ns": 2596512067085000,
+                    "validated_count": 83886080
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 92274688,
+                    "correct": true,
+                    "dispatch_count": 92274688,
+                    "end_ns": 2596512085765500,
+                    "overhead_ns": 20917,
+                    "role": "candidate",
+                    "start_ns": 2596512076649916,
+                    "validated_count": 92274688
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 100663296,
+                    "correct": true,
+                    "dispatch_count": 100663296,
+                    "end_ns": 2596512098316500,
+                    "overhead_ns": 34708,
+                    "role": "baseline",
+                    "start_ns": 2596512085811375,
+                    "validated_count": 100663296
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 109051904,
+                    "correct": true,
+                    "dispatch_count": 109051904,
+                    "end_ns": 2596512110988083,
+                    "overhead_ns": 52417,
+                    "role": "baseline",
+                    "start_ns": 2596512098384000,
+                    "validated_count": 109051904
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 117440512,
+                    "correct": true,
+                    "dispatch_count": 117440512,
+                    "end_ns": 2596512121093583,
+                    "overhead_ns": 17375,
+                    "role": "candidate",
+                    "start_ns": 2596512111016541,
+                    "validated_count": 117440512
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 125829120,
+                    "correct": true,
+                    "dispatch_count": 125829120,
+                    "end_ns": 2596512130622416,
+                    "overhead_ns": 26542,
+                    "role": "candidate",
+                    "start_ns": 2596512121133500,
+                    "validated_count": 125829120
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 134217728,
+                    "correct": true,
+                    "dispatch_count": 134217728,
+                    "end_ns": 2596512146574166,
+                    "overhead_ns": 25583,
+                    "role": "baseline",
+                    "start_ns": 2596512130656583,
+                    "validated_count": 134217728
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 142606336,
+                    "correct": true,
+                    "dispatch_count": 142606336,
+                    "end_ns": 2596512161630250,
+                    "overhead_ns": 115917,
+                    "role": "baseline",
+                    "start_ns": 2596512146703916,
+                    "validated_count": 142606336
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 150994944,
+                    "correct": true,
+                    "dispatch_count": 150994944,
+                    "end_ns": 2596512171554583,
+                    "overhead_ns": 28083,
+                    "role": "candidate",
+                    "start_ns": 2596512161683333,
+                    "validated_count": 150994944
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 159383552,
+                    "correct": true,
+                    "dispatch_count": 159383552,
+                    "end_ns": 2596512183012291,
+                    "overhead_ns": 55500,
+                    "role": "candidate",
+                    "start_ns": 2596512171625083,
+                    "validated_count": 159383552
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 167772160,
+                    "correct": true,
+                    "dispatch_count": 167772160,
+                    "end_ns": 2596512201952208,
+                    "overhead_ns": 31833,
+                    "role": "baseline",
+                    "start_ns": 2596512183055500,
+                    "validated_count": 167772160
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 176160768,
+                    "correct": true,
+                    "dispatch_count": 176160768,
+                    "end_ns": 2596512223630291,
+                    "overhead_ns": 1444292,
+                    "role": "baseline",
+                    "start_ns": 2596512203411875,
+                    "validated_count": 176160768
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 184549376,
+                    "correct": true,
+                    "dispatch_count": 184549376,
+                    "end_ns": 2596512242863708,
+                    "overhead_ns": 165791,
+                    "role": "candidate",
+                    "start_ns": 2596512223808291,
+                    "validated_count": 184549376
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 192937984,
+                    "correct": true,
+                    "dispatch_count": 192937984,
+                    "end_ns": 2596512251301125,
+                    "overhead_ns": 271583,
+                    "role": "candidate",
+                    "start_ns": 2596512243150791,
+                    "validated_count": 192937984
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 201326592,
+                    "correct": true,
+                    "dispatch_count": 201326592,
+                    "end_ns": 2596512266817833,
+                    "overhead_ns": 22958,
+                    "role": "baseline",
+                    "start_ns": 2596512251336000,
+                    "validated_count": 201326592
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 209715200,
+                    "correct": true,
+                    "dispatch_count": 209715200,
+                    "end_ns": 2596512280105291,
+                    "overhead_ns": 73792,
+                    "role": "baseline",
+                    "start_ns": 2596512266908125,
+                    "validated_count": 209715200
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 218103808,
+                    "correct": true,
+                    "dispatch_count": 218103808,
+                    "end_ns": 2596512290001250,
+                    "overhead_ns": 20208,
+                    "role": "candidate",
+                    "start_ns": 2596512280137916,
+                    "validated_count": 218103808
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 226492416,
+                    "correct": true,
+                    "dispatch_count": 226492416,
+                    "end_ns": 2596512299568166,
+                    "overhead_ns": 38250,
+                    "role": "candidate",
+                    "start_ns": 2596512290053958,
+                    "validated_count": 226492416
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 234881024,
+                    "correct": true,
+                    "dispatch_count": 234881024,
+                    "end_ns": 2596512313584500,
+                    "overhead_ns": 10709,
+                    "role": "baseline",
+                    "start_ns": 2596512299590083,
+                    "validated_count": 234881024
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 243269632,
+                    "correct": true,
+                    "dispatch_count": 243269632,
+                    "end_ns": 2596512326179208,
+                    "overhead_ns": 25458,
+                    "role": "baseline",
+                    "start_ns": 2596512313624208,
+                    "validated_count": 243269632
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 251658240,
+                    "correct": true,
+                    "dispatch_count": 251658240,
+                    "end_ns": 2596512335591000,
+                    "overhead_ns": 23667,
+                    "role": "candidate",
+                    "start_ns": 2596512326215083,
+                    "validated_count": 251658240
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 260046848,
+                    "correct": true,
+                    "dispatch_count": 260046848,
+                    "end_ns": 2596512343709125,
+                    "overhead_ns": 13125,
+                    "role": "candidate",
+                    "start_ns": 2596512335614750,
+                    "validated_count": 260046848
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 268435456,
+                    "correct": true,
+                    "dispatch_count": 268435456,
+                    "end_ns": 2596512358272000,
+                    "overhead_ns": 32625,
+                    "role": "baseline",
+                    "start_ns": 2596512343753750,
+                    "validated_count": 268435456
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 276824064,
+                    "correct": true,
+                    "dispatch_count": 276824064,
+                    "end_ns": 2596512373933375,
+                    "overhead_ns": 62917,
+                    "role": "baseline",
+                    "start_ns": 2596512358350666,
+                    "validated_count": 276824064
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 285212672,
+                    "correct": true,
+                    "dispatch_count": 285212672,
+                    "end_ns": 2596512382058333,
+                    "overhead_ns": 42042,
+                    "role": "candidate",
+                    "start_ns": 2596512374002750,
+                    "validated_count": 285212672
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 293601280,
+                    "correct": true,
+                    "dispatch_count": 293601280,
+                    "end_ns": 2596512391657125,
+                    "overhead_ns": 69250,
+                    "role": "candidate",
+                    "start_ns": 2596512382140125,
+                    "validated_count": 293601280
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 301989888,
+                    "correct": true,
+                    "dispatch_count": 301989888,
+                    "end_ns": 2596512405835458,
+                    "overhead_ns": 10917,
+                    "role": "baseline",
+                    "start_ns": 2596512391679458,
+                    "validated_count": 301989888
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 310378496,
+                    "correct": true,
+                    "dispatch_count": 310378496,
+                    "end_ns": 2596512420938708,
+                    "overhead_ns": 39084,
+                    "role": "baseline",
+                    "start_ns": 2596512405887416,
+                    "validated_count": 310378496
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 318767104,
+                    "correct": true,
+                    "dispatch_count": 318767104,
+                    "end_ns": 2596512428321500,
+                    "overhead_ns": 112791,
+                    "role": "candidate",
+                    "start_ns": 2596512421064125,
+                    "validated_count": 318767104
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 327155712,
+                    "correct": true,
+                    "dispatch_count": 327155712,
+                    "end_ns": 2596512436812208,
+                    "overhead_ns": 28500,
+                    "role": "candidate",
+                    "start_ns": 2596512428362875,
+                    "validated_count": 327155712
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 335544320,
+                    "correct": true,
+                    "dispatch_count": 335544320,
+                    "end_ns": 2596512451026250,
+                    "overhead_ns": 20834,
+                    "role": "baseline",
+                    "start_ns": 2596512436845250,
+                    "validated_count": 335544320
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 343932928,
+                    "correct": true,
+                    "dispatch_count": 343932928,
+                    "end_ns": 2596512465325083,
+                    "overhead_ns": 64375,
+                    "role": "baseline",
+                    "start_ns": 2596512451104208,
+                    "validated_count": 343932928
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 352321536,
+                    "correct": true,
+                    "dispatch_count": 352321536,
+                    "end_ns": 2596512473239583,
+                    "overhead_ns": 29000,
+                    "role": "candidate",
+                    "start_ns": 2596512465376250,
+                    "validated_count": 352321536
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 360710144,
+                    "correct": true,
+                    "dispatch_count": 360710144,
+                    "end_ns": 2596512480579208,
+                    "overhead_ns": 27292,
+                    "role": "candidate",
+                    "start_ns": 2596512473276625,
+                    "validated_count": 360710144
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 369098752,
+                    "correct": true,
+                    "dispatch_count": 369098752,
+                    "end_ns": 2596512493430583,
+                    "overhead_ns": 8000,
+                    "role": "baseline",
+                    "start_ns": 2596512480590458,
+                    "validated_count": 369098752
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 377487360,
+                    "correct": true,
+                    "dispatch_count": 377487360,
+                    "end_ns": 2596512506367000,
+                    "overhead_ns": 18083,
+                    "role": "baseline",
+                    "start_ns": 2596512493470041,
+                    "validated_count": 377487360
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 385875968,
+                    "correct": true,
+                    "dispatch_count": 385875968,
+                    "end_ns": 2596512516333458,
+                    "overhead_ns": 34541,
+                    "role": "candidate",
+                    "start_ns": 2596512506412916,
+                    "validated_count": 385875968
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 394264576,
+                    "correct": true,
+                    "dispatch_count": 394264576,
+                    "end_ns": 2596512524177291,
+                    "overhead_ns": 242375,
+                    "role": "candidate",
+                    "start_ns": 2596512516606833,
+                    "validated_count": 394264576
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 402653184,
+                    "correct": true,
+                    "dispatch_count": 402653184,
+                    "end_ns": 2596512535803833,
+                    "overhead_ns": 47167,
+                    "role": "baseline",
+                    "start_ns": 2596512524240375,
+                    "validated_count": 402653184
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 411041792,
+                    "correct": true,
+                    "dispatch_count": 411041792,
+                    "end_ns": 2596512548819333,
+                    "overhead_ns": 252833,
+                    "role": "baseline",
+                    "start_ns": 2596512536070125,
+                    "validated_count": 411041792
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 419430400,
+                    "correct": true,
+                    "dispatch_count": 419430400,
+                    "end_ns": 2596512557590583,
+                    "overhead_ns": 544083,
+                    "role": "candidate",
+                    "start_ns": 2596512549381541,
+                    "validated_count": 419430400
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 427819008,
+                    "correct": true,
+                    "dispatch_count": 427819008,
+                    "end_ns": 2596512567562083,
+                    "overhead_ns": 435958,
+                    "role": "candidate",
+                    "start_ns": 2596512558046000,
+                    "validated_count": 427819008
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 436207616,
+                    "correct": true,
+                    "dispatch_count": 436207616,
+                    "end_ns": 2596512583617791,
+                    "overhead_ns": 16916,
+                    "role": "baseline",
+                    "start_ns": 2596512567590916,
+                    "validated_count": 436207616
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 444596224,
+                    "correct": true,
+                    "dispatch_count": 444596224,
+                    "end_ns": 2596512597960541,
+                    "overhead_ns": 16209,
+                    "role": "baseline",
+                    "start_ns": 2596512583646500,
+                    "validated_count": 444596224
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 452984832,
+                    "correct": true,
+                    "dispatch_count": 452984832,
+                    "end_ns": 2596512605660791,
+                    "overhead_ns": 25542,
+                    "role": "candidate",
+                    "start_ns": 2596512598014958,
+                    "validated_count": 452984832
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 461373440,
+                    "correct": true,
+                    "dispatch_count": 461373440,
+                    "end_ns": 2596512613293000,
+                    "overhead_ns": 41375,
+                    "role": "candidate",
+                    "start_ns": 2596512605716000,
+                    "validated_count": 461373440
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 469762048,
+                    "correct": true,
+                    "dispatch_count": 469762048,
+                    "end_ns": 2596512626106625,
+                    "overhead_ns": 10000,
+                    "role": "baseline",
+                    "start_ns": 2596512613310958,
+                    "validated_count": 469762048
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 478150656,
+                    "correct": true,
+                    "dispatch_count": 478150656,
+                    "end_ns": 2596512640041916,
+                    "overhead_ns": 16625,
+                    "role": "baseline",
+                    "start_ns": 2596512626135500,
+                    "validated_count": 478150656
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 486539264,
+                    "correct": true,
+                    "dispatch_count": 486539264,
+                    "end_ns": 2596512649718041,
+                    "overhead_ns": 26792,
+                    "role": "candidate",
+                    "start_ns": 2596512640082041,
+                    "validated_count": 486539264
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 494927872,
+                    "correct": true,
+                    "dispatch_count": 494927872,
+                    "end_ns": 2596512659452708,
+                    "overhead_ns": 17958,
+                    "role": "candidate",
+                    "start_ns": 2596512649746250,
+                    "validated_count": 494927872
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 503316480,
+                    "correct": true,
+                    "dispatch_count": 503316480,
+                    "end_ns": 2596512674139125,
+                    "overhead_ns": 18125,
+                    "role": "baseline",
+                    "start_ns": 2596512659483041,
+                    "validated_count": 503316480
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 511705088,
+                    "correct": true,
+                    "dispatch_count": 511705088,
+                    "end_ns": 2596512688968791,
+                    "overhead_ns": 135833,
+                    "role": "baseline",
+                    "start_ns": 2596512674289083,
+                    "validated_count": 511705088
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 520093696,
+                    "correct": true,
+                    "dispatch_count": 520093696,
+                    "end_ns": 2596512698716208,
+                    "overhead_ns": 23167,
+                    "role": "candidate",
+                    "start_ns": 2596512689004583,
+                    "validated_count": 520093696
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 528482304,
+                    "correct": true,
+                    "dispatch_count": 528482304,
+                    "end_ns": 2596512708374250,
+                    "overhead_ns": 9500,
+                    "role": "candidate",
+                    "start_ns": 2596512698739916,
+                    "validated_count": 528482304
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 536870912,
+                    "correct": true,
+                    "dispatch_count": 536870912,
+                    "end_ns": 2596512724108000,
+                    "overhead_ns": 493500,
+                    "role": "baseline",
+                    "start_ns": 2596512708883333,
+                    "validated_count": 536870912
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 545259520,
+                    "correct": true,
+                    "dispatch_count": 545259520,
+                    "end_ns": 2596512738164333,
+                    "overhead_ns": 84375,
+                    "role": "baseline",
+                    "start_ns": 2596512724207000,
+                    "validated_count": 545259520
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 553648128,
+                    "correct": true,
+                    "dispatch_count": 553648128,
+                    "end_ns": 2596512746394708,
+                    "overhead_ns": 13458,
+                    "role": "candidate",
+                    "start_ns": 2596512738188041,
+                    "validated_count": 553648128
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 562036736,
+                    "correct": true,
+                    "dispatch_count": 562036736,
+                    "end_ns": 2596512756296125,
+                    "overhead_ns": 17833,
+                    "role": "candidate",
+                    "start_ns": 2596512746427166,
+                    "validated_count": 562036736
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 570425344,
+                    "correct": true,
+                    "dispatch_count": 570425344,
+                    "end_ns": 2596512772322916,
+                    "overhead_ns": 15958,
+                    "role": "baseline",
+                    "start_ns": 2596512756323458,
+                    "validated_count": 570425344
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 578813952,
+                    "correct": true,
+                    "dispatch_count": 578813952,
+                    "end_ns": 2596512787296625,
+                    "overhead_ns": 16875,
+                    "role": "baseline",
+                    "start_ns": 2596512772360041,
+                    "validated_count": 578813952
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 587202560,
+                    "correct": true,
+                    "dispatch_count": 587202560,
+                    "end_ns": 2596512804181625,
+                    "overhead_ns": 2831500,
+                    "role": "candidate",
+                    "start_ns": 2596512790142916,
+                    "validated_count": 587202560
+                  }
+                ]
+              ],
+              "replicate": 0
+            }
+          ],
+          "schema": "heldout-owner-timing-v1"
+        },
+        "evidence_sha256": "7d674a82705f96eabda8201e124082bfc8ce5f1b8dc037d01cc1c4af49f5bdb9",
+        "pings": [
+          {
+            "index": 0,
+            "ns": 129221166,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 0,
+            "ns": 11583,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 1,
+            "ns": 20750,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 1,
+            "ns": 33500,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 2,
+            "ns": 14542,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 2,
+            "ns": 12333,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 3,
+            "ns": 95875,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 3,
+            "ns": 22500,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 4,
+            "ns": 528042,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 4,
+            "ns": 80750,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 5,
+            "ns": 20917,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 5,
+            "ns": 34708,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 6,
+            "ns": 52417,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 6,
+            "ns": 17375,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 7,
+            "ns": 26542,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 7,
+            "ns": 25583,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 8,
+            "ns": 115917,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 8,
+            "ns": 28083,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 9,
+            "ns": 55500,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 9,
+            "ns": 31833,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 10,
+            "ns": 1444292,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 10,
+            "ns": 165791,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 11,
+            "ns": 271583,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 11,
+            "ns": 22958,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 12,
+            "ns": 73792,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 12,
+            "ns": 20208,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 13,
+            "ns": 38250,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 13,
+            "ns": 10709,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 14,
+            "ns": 25458,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 14,
+            "ns": 23667,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 15,
+            "ns": 13125,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 15,
+            "ns": 32625,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 16,
+            "ns": 62917,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 16,
+            "ns": 42042,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 17,
+            "ns": 69250,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 17,
+            "ns": 10917,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 18,
+            "ns": 39084,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 18,
+            "ns": 112791,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 19,
+            "ns": 28500,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 19,
+            "ns": 20834,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 20,
+            "ns": 64375,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 20,
+            "ns": 29000,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 21,
+            "ns": 27292,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 21,
+            "ns": 8000,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 22,
+            "ns": 18083,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 22,
+            "ns": 34541,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 23,
+            "ns": 242375,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 23,
+            "ns": 47167,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 24,
+            "ns": 252833,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 24,
+            "ns": 544083,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 25,
+            "ns": 435958,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 25,
+            "ns": 16916,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 26,
+            "ns": 16209,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 26,
+            "ns": 25542,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 27,
+            "ns": 41375,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 27,
+            "ns": 10000,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 28,
+            "ns": 16625,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 28,
+            "ns": 26792,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 29,
+            "ns": 17958,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 29,
+            "ns": 18125,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 30,
+            "ns": 135833,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 30,
+            "ns": 23167,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 31,
+            "ns": 9500,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 31,
+            "ns": 493500,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 32,
+            "ns": 84375,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 32,
+            "ns": 13458,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 33,
+            "ns": 17833,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 33,
+            "ns": 15958,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 34,
+            "ns": 16875,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 34,
+            "ns": 2831500,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          }
+        ],
+        "schedule": [
+          {
+            "baseline_sha256": "890a9172c8122b32899b280ba83005275ab3a71af32f026fcba6993b06d43592",
+            "batch_inputs": 128,
+            "candidate_sha256": "cb2556aecf7cb6f1c8a8f91f420ca1b7047d332e3ee9ab617ec6834a2564e1ed",
+            "case": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1",
+            "case_sha256": "cf2b83ad2865ea402d6eaa965d16c20c8dc2a75cfa8d9b9258b4d38e18e7f25e",
+            "replicate": 0
+          }
+        ]
+      },
+      "first": {
+        "evidence": {
+          "host_sha256": "1e993fe94ff0babc563af172466bfe00f418c6a3f96289c70eb1f11b2726046d",
+          "policy_sha256": "8729ed7c3cff29c3fa91923d067ae0781cf2de0f5cba9df7fe33c6a82d5cc864",
+          "rows": [
+            {
+              "baseline_sha256": "890a9172c8122b32899b280ba83005275ab3a71af32f026fcba6993b06d43592",
+              "batch_inputs": 128,
+              "candidate_sha256": "cb2556aecf7cb6f1c8a8f91f420ca1b7047d332e3ee9ab617ec6834a2564e1ed",
+              "case": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1",
+              "case_sha256": "cf2b83ad2865ea402d6eaa965d16c20c8dc2a75cfa8d9b9258b4d38e18e7f25e",
+              "pairs": [
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 8388608,
+                    "correct": true,
+                    "dispatch_count": 8388608,
+                    "end_ns": 2596512836027083,
+                    "overhead_ns": 1520292,
+                    "role": "baseline",
+                    "start_ns": 2596512822960166,
+                    "validated_count": 8388608
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 16777216,
+                    "correct": true,
+                    "dispatch_count": 16777216,
+                    "end_ns": 2596512846220583,
+                    "overhead_ns": 31166,
+                    "role": "candidate",
+                    "start_ns": 2596512836092833,
+                    "validated_count": 16777216
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 25165824,
+                    "correct": true,
+                    "dispatch_count": 25165824,
+                    "end_ns": 2596512856115416,
+                    "overhead_ns": 19458,
+                    "role": "candidate",
+                    "start_ns": 2596512846258458,
+                    "validated_count": 25165824
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 33554432,
+                    "correct": true,
+                    "dispatch_count": 33554432,
+                    "end_ns": 2596512872238333,
+                    "overhead_ns": 17459,
+                    "role": "baseline",
+                    "start_ns": 2596512856145000,
+                    "validated_count": 33554432
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 41943040,
+                    "correct": true,
+                    "dispatch_count": 41943040,
+                    "end_ns": 2596512886705250,
+                    "overhead_ns": 23417,
+                    "role": "baseline",
+                    "start_ns": 2596512872275666,
+                    "validated_count": 41943040
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 50331648,
+                    "correct": true,
+                    "dispatch_count": 50331648,
+                    "end_ns": 2596512896377125,
+                    "overhead_ns": 23458,
+                    "role": "candidate",
+                    "start_ns": 2596512886740833,
+                    "validated_count": 50331648
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 58720256,
+                    "correct": true,
+                    "dispatch_count": 58720256,
+                    "end_ns": 2596512904670875,
+                    "overhead_ns": 480250,
+                    "role": "candidate",
+                    "start_ns": 2596512896870375,
+                    "validated_count": 58720256
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 67108864,
+                    "correct": true,
+                    "dispatch_count": 67108864,
+                    "end_ns": 2596512920180083,
+                    "overhead_ns": 27625,
+                    "role": "baseline",
+                    "start_ns": 2596512904711375,
+                    "validated_count": 67108864
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 75497472,
+                    "correct": true,
+                    "dispatch_count": 75497472,
+                    "end_ns": 2596512932435416,
+                    "overhead_ns": 26125,
+                    "role": "baseline",
+                    "start_ns": 2596512920216416,
+                    "validated_count": 75497472
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 83886080,
+                    "correct": true,
+                    "dispatch_count": 83886080,
+                    "end_ns": 2596512942101583,
+                    "overhead_ns": 17792,
+                    "role": "candidate",
+                    "start_ns": 2596512932463750,
+                    "validated_count": 83886080
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 92274688,
+                    "correct": true,
+                    "dispatch_count": 92274688,
+                    "end_ns": 2596512951586416,
+                    "overhead_ns": 21083,
+                    "role": "candidate",
+                    "start_ns": 2596512942151166,
+                    "validated_count": 92274688
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 100663296,
+                    "correct": true,
+                    "dispatch_count": 100663296,
+                    "end_ns": 2596512966253208,
+                    "overhead_ns": 14125,
+                    "role": "baseline",
+                    "start_ns": 2596512951607291,
+                    "validated_count": 100663296
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 109051904,
+                    "correct": true,
+                    "dispatch_count": 109051904,
+                    "end_ns": 2596512978356916,
+                    "overhead_ns": 15584,
+                    "role": "baseline",
+                    "start_ns": 2596512966278833,
+                    "validated_count": 109051904
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 117440512,
+                    "correct": true,
+                    "dispatch_count": 117440512,
+                    "end_ns": 2596512988763375,
+                    "overhead_ns": 12875,
+                    "role": "candidate",
+                    "start_ns": 2596512978379958,
+                    "validated_count": 117440512
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 125829120,
+                    "correct": true,
+                    "dispatch_count": 125829120,
+                    "end_ns": 2596512998180958,
+                    "overhead_ns": 25000,
+                    "role": "candidate",
+                    "start_ns": 2596512988802750,
+                    "validated_count": 125829120
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 134217728,
+                    "correct": true,
+                    "dispatch_count": 134217728,
+                    "end_ns": 2596513012868125,
+                    "overhead_ns": 21708,
+                    "role": "baseline",
+                    "start_ns": 2596512998213166,
+                    "validated_count": 134217728
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 142606336,
+                    "correct": true,
+                    "dispatch_count": 142606336,
+                    "end_ns": 2596513028473000,
+                    "overhead_ns": 102708,
+                    "role": "baseline",
+                    "start_ns": 2596513012985875,
+                    "validated_count": 142606336
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 150994944,
+                    "correct": true,
+                    "dispatch_count": 150994944,
+                    "end_ns": 2596513039048083,
+                    "overhead_ns": 19917,
+                    "role": "candidate",
+                    "start_ns": 2596513028514000,
+                    "validated_count": 150994944
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 159383552,
+                    "correct": true,
+                    "dispatch_count": 159383552,
+                    "end_ns": 2596513049230791,
+                    "overhead_ns": 464875,
+                    "role": "candidate",
+                    "start_ns": 2596513039529083,
+                    "validated_count": 159383552
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 167772160,
+                    "correct": true,
+                    "dispatch_count": 167772160,
+                    "end_ns": 2596513063407291,
+                    "overhead_ns": 16875,
+                    "role": "baseline",
+                    "start_ns": 2596513049257166,
+                    "validated_count": 167772160
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 176160768,
+                    "correct": true,
+                    "dispatch_count": 176160768,
+                    "end_ns": 2596513078909375,
+                    "overhead_ns": 183500,
+                    "role": "baseline",
+                    "start_ns": 2596513063605958,
+                    "validated_count": 176160768
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 184549376,
+                    "correct": true,
+                    "dispatch_count": 184549376,
+                    "end_ns": 2596513088709916,
+                    "overhead_ns": 36208,
+                    "role": "candidate",
+                    "start_ns": 2596513078958333,
+                    "validated_count": 184549376
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 192937984,
+                    "correct": true,
+                    "dispatch_count": 192937984,
+                    "end_ns": 2596513098245166,
+                    "overhead_ns": 22083,
+                    "role": "candidate",
+                    "start_ns": 2596513088745791,
+                    "validated_count": 192937984
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 201326592,
+                    "correct": true,
+                    "dispatch_count": 201326592,
+                    "end_ns": 2596513113320625,
+                    "overhead_ns": 20041,
+                    "role": "baseline",
+                    "start_ns": 2596513098277583,
+                    "validated_count": 201326592
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 209715200,
+                    "correct": true,
+                    "dispatch_count": 209715200,
+                    "end_ns": 2596513125934833,
+                    "overhead_ns": 29791,
+                    "role": "baseline",
+                    "start_ns": 2596513113361958,
+                    "validated_count": 209715200
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 218103808,
+                    "correct": true,
+                    "dispatch_count": 218103808,
+                    "end_ns": 2596513135679541,
+                    "overhead_ns": 22333,
+                    "role": "candidate",
+                    "start_ns": 2596513125977583,
+                    "validated_count": 218103808
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 226492416,
+                    "correct": true,
+                    "dispatch_count": 226492416,
+                    "end_ns": 2596513145114250,
+                    "overhead_ns": 21875,
+                    "role": "candidate",
+                    "start_ns": 2596513135714041,
+                    "validated_count": 226492416
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 234881024,
+                    "correct": true,
+                    "dispatch_count": 234881024,
+                    "end_ns": 2596513159918916,
+                    "overhead_ns": 36042,
+                    "role": "baseline",
+                    "start_ns": 2596513145162250,
+                    "validated_count": 234881024
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 243269632,
+                    "correct": true,
+                    "dispatch_count": 243269632,
+                    "end_ns": 2596513173273916,
+                    "overhead_ns": 682750,
+                    "role": "baseline",
+                    "start_ns": 2596513160617041,
+                    "validated_count": 243269632
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 251658240,
+                    "correct": true,
+                    "dispatch_count": 251658240,
+                    "end_ns": 2596513180954333,
+                    "overhead_ns": 72333,
+                    "role": "candidate",
+                    "start_ns": 2596513173360708,
+                    "validated_count": 251658240
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 260046848,
+                    "correct": true,
+                    "dispatch_count": 260046848,
+                    "end_ns": 2596513190688291,
+                    "overhead_ns": 25708,
+                    "role": "candidate",
+                    "start_ns": 2596513180993375,
+                    "validated_count": 260046848
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 268435456,
+                    "correct": true,
+                    "dispatch_count": 268435456,
+                    "end_ns": 2596513205192791,
+                    "overhead_ns": 20084,
+                    "role": "baseline",
+                    "start_ns": 2596513190721458,
+                    "validated_count": 268435456
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 276824064,
+                    "correct": true,
+                    "dispatch_count": 276824064,
+                    "end_ns": 2596513217746166,
+                    "overhead_ns": 25209,
+                    "role": "baseline",
+                    "start_ns": 2596513205229541,
+                    "validated_count": 276824064
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 285212672,
+                    "correct": true,
+                    "dispatch_count": 285212672,
+                    "end_ns": 2596513227340083,
+                    "overhead_ns": 22416,
+                    "role": "candidate",
+                    "start_ns": 2596513217790833,
+                    "validated_count": 285212672
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 293601280,
+                    "correct": true,
+                    "dispatch_count": 293601280,
+                    "end_ns": 2596513235457833,
+                    "overhead_ns": 450416,
+                    "role": "candidate",
+                    "start_ns": 2596513227808833,
+                    "validated_count": 293601280
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 301989888,
+                    "correct": true,
+                    "dispatch_count": 301989888,
+                    "end_ns": 2596513248386416,
+                    "overhead_ns": 18792,
+                    "role": "baseline",
+                    "start_ns": 2596513235488583,
+                    "validated_count": 301989888
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 310378496,
+                    "correct": true,
+                    "dispatch_count": 310378496,
+                    "end_ns": 2596513262393041,
+                    "overhead_ns": 254584,
+                    "role": "baseline",
+                    "start_ns": 2596513248655916,
+                    "validated_count": 310378496
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 318767104,
+                    "correct": true,
+                    "dispatch_count": 318767104,
+                    "end_ns": 2596513270140500,
+                    "overhead_ns": 39000,
+                    "role": "candidate",
+                    "start_ns": 2596513262444791,
+                    "validated_count": 318767104
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 327155712,
+                    "correct": true,
+                    "dispatch_count": 327155712,
+                    "end_ns": 2596513277943750,
+                    "overhead_ns": 129375,
+                    "role": "candidate",
+                    "start_ns": 2596513270284208,
+                    "validated_count": 327155712
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 335544320,
+                    "correct": true,
+                    "dispatch_count": 335544320,
+                    "end_ns": 2596513290288583,
+                    "overhead_ns": 9375,
+                    "role": "baseline",
+                    "start_ns": 2596513277958375,
+                    "validated_count": 335544320
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 343932928,
+                    "correct": true,
+                    "dispatch_count": 343932928,
+                    "end_ns": 2596513304223625,
+                    "overhead_ns": 17000,
+                    "role": "baseline",
+                    "start_ns": 2596513290318458,
+                    "validated_count": 343932928
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 352321536,
+                    "correct": true,
+                    "dispatch_count": 352321536,
+                    "end_ns": 2596513314011750,
+                    "overhead_ns": 22583,
+                    "role": "candidate",
+                    "start_ns": 2596513304265250,
+                    "validated_count": 352321536
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 360710144,
+                    "correct": true,
+                    "dispatch_count": 360710144,
+                    "end_ns": 2596513328957958,
+                    "overhead_ns": 3623875,
+                    "role": "candidate",
+                    "start_ns": 2596513317652708,
+                    "validated_count": 360710144
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 369098752,
+                    "correct": true,
+                    "dispatch_count": 369098752,
+                    "end_ns": 2596513341620833,
+                    "overhead_ns": 452792,
+                    "role": "baseline",
+                    "start_ns": 2596513329420875,
+                    "validated_count": 369098752
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 377487360,
+                    "correct": true,
+                    "dispatch_count": 377487360,
+                    "end_ns": 2596513357553833,
+                    "overhead_ns": 80167,
+                    "role": "baseline",
+                    "start_ns": 2596513341722291,
+                    "validated_count": 377487360
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 385875968,
+                    "correct": true,
+                    "dispatch_count": 385875968,
+                    "end_ns": 2596513366581708,
+                    "overhead_ns": 402375,
+                    "role": "candidate",
+                    "start_ns": 2596513357969541,
+                    "validated_count": 385875968
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 394264576,
+                    "correct": true,
+                    "dispatch_count": 394264576,
+                    "end_ns": 2596513376576958,
+                    "overhead_ns": 188584,
+                    "role": "candidate",
+                    "start_ns": 2596513366786250,
+                    "validated_count": 394264576
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 402653184,
+                    "correct": true,
+                    "dispatch_count": 402653184,
+                    "end_ns": 2596513390751166,
+                    "overhead_ns": 17625,
+                    "role": "baseline",
+                    "start_ns": 2596513376605833,
+                    "validated_count": 402653184
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 411041792,
+                    "correct": true,
+                    "dispatch_count": 411041792,
+                    "end_ns": 2596513402790833,
+                    "overhead_ns": 13792,
+                    "role": "baseline",
+                    "start_ns": 2596513390778541,
+                    "validated_count": 411041792
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 419430400,
+                    "correct": true,
+                    "dispatch_count": 419430400,
+                    "end_ns": 2596513410449458,
+                    "overhead_ns": 9167,
+                    "role": "candidate",
+                    "start_ns": 2596513402803625,
+                    "validated_count": 419430400
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 427819008,
+                    "correct": true,
+                    "dispatch_count": 427819008,
+                    "end_ns": 2596513420493833,
+                    "overhead_ns": 19916,
+                    "role": "candidate",
+                    "start_ns": 2596513410481208,
+                    "validated_count": 427819008
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 436207616,
+                    "correct": true,
+                    "dispatch_count": 436207616,
+                    "end_ns": 2596513433834916,
+                    "overhead_ns": 77042,
+                    "role": "baseline",
+                    "start_ns": 2596513420583333,
+                    "validated_count": 436207616
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 444596224,
+                    "correct": true,
+                    "dispatch_count": 444596224,
+                    "end_ns": 2596513447758083,
+                    "overhead_ns": 15792,
+                    "role": "baseline",
+                    "start_ns": 2596513433863625,
+                    "validated_count": 444596224
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 452984832,
+                    "correct": true,
+                    "dispatch_count": 452984832,
+                    "end_ns": 2596513457466583,
+                    "overhead_ns": 23000,
+                    "role": "candidate",
+                    "start_ns": 2596513447803000,
+                    "validated_count": 452984832
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 461373440,
+                    "correct": true,
+                    "dispatch_count": 461373440,
+                    "end_ns": 2596513465095000,
+                    "overhead_ns": 17625,
+                    "role": "candidate",
+                    "start_ns": 2596513457497125,
+                    "validated_count": 461373440
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 469762048,
+                    "correct": true,
+                    "dispatch_count": 469762048,
+                    "end_ns": 2596513479276875,
+                    "overhead_ns": 28292,
+                    "role": "baseline",
+                    "start_ns": 2596513465129833,
+                    "validated_count": 469762048
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 478150656,
+                    "correct": true,
+                    "dispatch_count": 478150656,
+                    "end_ns": 2596513494011791,
+                    "overhead_ns": 22750,
+                    "role": "baseline",
+                    "start_ns": 2596513479313750,
+                    "validated_count": 478150656
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 486539264,
+                    "correct": true,
+                    "dispatch_count": 486539264,
+                    "end_ns": 2596513502488875,
+                    "overhead_ns": 61334,
+                    "role": "candidate",
+                    "start_ns": 2596513494086000,
+                    "validated_count": 486539264
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 494927872,
+                    "correct": true,
+                    "dispatch_count": 494927872,
+                    "end_ns": 2596513512355666,
+                    "overhead_ns": 32500,
+                    "role": "candidate",
+                    "start_ns": 2596513502533125,
+                    "validated_count": 494927872
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 503316480,
+                    "correct": true,
+                    "dispatch_count": 503316480,
+                    "end_ns": 2596513526570125,
+                    "overhead_ns": 64666,
+                    "role": "baseline",
+                    "start_ns": 2596513512431250,
+                    "validated_count": 503316480
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 511705088,
+                    "correct": true,
+                    "dispatch_count": 511705088,
+                    "end_ns": 2596513541698250,
+                    "overhead_ns": 113458,
+                    "role": "baseline",
+                    "start_ns": 2596513526700750,
+                    "validated_count": 511705088
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 520093696,
+                    "correct": true,
+                    "dispatch_count": 520093696,
+                    "end_ns": 2596513551585541,
+                    "overhead_ns": 41208,
+                    "role": "candidate",
+                    "start_ns": 2596513541748166,
+                    "validated_count": 520093696
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 528482304,
+                    "correct": true,
+                    "dispatch_count": 528482304,
+                    "end_ns": 2596513561383333,
+                    "overhead_ns": 24791,
+                    "role": "candidate",
+                    "start_ns": 2596513551625416,
+                    "validated_count": 528482304
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 536870912,
+                    "correct": true,
+                    "dispatch_count": 536870912,
+                    "end_ns": 2596513576098416,
+                    "overhead_ns": 20333,
+                    "role": "baseline",
+                    "start_ns": 2596513561416958,
+                    "validated_count": 536870912
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 545259520,
+                    "correct": true,
+                    "dispatch_count": 545259520,
+                    "end_ns": 2596513591336125,
+                    "overhead_ns": 21791,
+                    "role": "baseline",
+                    "start_ns": 2596513576135208,
+                    "validated_count": 545259520
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 553648128,
+                    "correct": true,
+                    "dispatch_count": 553648128,
+                    "end_ns": 2596513601083958,
+                    "overhead_ns": 72042,
+                    "role": "candidate",
+                    "start_ns": 2596513591420125,
+                    "validated_count": 553648128
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 562036736,
+                    "correct": true,
+                    "dispatch_count": 562036736,
+                    "end_ns": 2596513609072916,
+                    "overhead_ns": 21125,
+                    "role": "candidate",
+                    "start_ns": 2596513601118500,
+                    "validated_count": 562036736
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 570425344,
+                    "correct": true,
+                    "dispatch_count": 570425344,
+                    "end_ns": 2596513624568666,
+                    "overhead_ns": 20500,
+                    "role": "baseline",
+                    "start_ns": 2596513609105791,
+                    "validated_count": 570425344
+                  }
+                ],
+                [
+                  {
+                    "abi_ok": true,
+                    "completion_count": 578813952,
+                    "correct": true,
+                    "dispatch_count": 578813952,
+                    "end_ns": 2596513637168208,
+                    "overhead_ns": 14792,
+                    "role": "baseline",
+                    "start_ns": 2596513624595416,
+                    "validated_count": 578813952
+                  },
+                  {
+                    "abi_ok": true,
+                    "completion_count": 587202560,
+                    "correct": true,
+                    "dispatch_count": 587202560,
+                    "end_ns": 2596513645060541,
+                    "overhead_ns": 31708,
+                    "role": "candidate",
+                    "start_ns": 2596513637209833,
+                    "validated_count": 587202560
+                  }
+                ]
+              ],
+              "replicate": 0
+            }
+          ],
+          "schema": "heldout-owner-timing-v1"
+        },
+        "evidence_sha256": "195aa1de742418dc2ca7219da0cb370f4c3ac3e4fcf9b182e244d2bea01c56b3",
+        "pings": [
+          {
+            "index": 0,
+            "ns": 1520292,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 0,
+            "ns": 31166,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 1,
+            "ns": 19458,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 1,
+            "ns": 17459,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 2,
+            "ns": 23417,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 2,
+            "ns": 23458,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 3,
+            "ns": 480250,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 3,
+            "ns": 27625,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 4,
+            "ns": 26125,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 4,
+            "ns": 17792,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 5,
+            "ns": 21083,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 5,
+            "ns": 14125,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 6,
+            "ns": 15584,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 6,
+            "ns": 12875,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 7,
+            "ns": 25000,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 7,
+            "ns": 21708,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 8,
+            "ns": 102708,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 8,
+            "ns": 19917,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 9,
+            "ns": 464875,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 9,
+            "ns": 16875,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 10,
+            "ns": 183500,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 10,
+            "ns": 36208,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 11,
+            "ns": 22083,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 11,
+            "ns": 20041,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 12,
+            "ns": 29791,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 12,
+            "ns": 22333,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 13,
+            "ns": 21875,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 13,
+            "ns": 36042,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 14,
+            "ns": 682750,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 14,
+            "ns": 72333,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 15,
+            "ns": 25708,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 15,
+            "ns": 20084,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 16,
+            "ns": 25209,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 16,
+            "ns": 22416,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 17,
+            "ns": 450416,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 17,
+            "ns": 18792,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 18,
+            "ns": 254584,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 18,
+            "ns": 39000,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 19,
+            "ns": 129375,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 19,
+            "ns": 9375,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 20,
+            "ns": 17000,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 20,
+            "ns": 22583,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 21,
+            "ns": 3623875,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 21,
+            "ns": 452792,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 22,
+            "ns": 80167,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 22,
+            "ns": 402375,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 23,
+            "ns": 188584,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 23,
+            "ns": 17625,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 24,
+            "ns": 13792,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 24,
+            "ns": 9167,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 25,
+            "ns": 19916,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 25,
+            "ns": 77042,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 26,
+            "ns": 15792,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 26,
+            "ns": 23000,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 27,
+            "ns": 17625,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 27,
+            "ns": 28292,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 28,
+            "ns": 22750,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 28,
+            "ns": 61334,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 29,
+            "ns": 32500,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 29,
+            "ns": 64666,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 30,
+            "ns": 113458,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 30,
+            "ns": 41208,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 31,
+            "ns": 24791,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 31,
+            "ns": 20333,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 32,
+            "ns": 21791,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 32,
+            "ns": 72042,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 33,
+            "ns": 21125,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 33,
+            "ns": 20500,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 34,
+            "ns": 14792,
+            "replicate": 0,
+            "role": "baseline",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          },
+          {
+            "index": 34,
+            "ns": 31708,
+            "replicate": 0,
+            "role": "candidate",
+            "row": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+          }
+        ],
+        "schedule": [
+          {
+            "baseline_sha256": "890a9172c8122b32899b280ba83005275ab3a71af32f026fcba6993b06d43592",
+            "batch_inputs": 128,
+            "candidate_sha256": "cb2556aecf7cb6f1c8a8f91f420ca1b7047d332e3ee9ab617ec6834a2564e1ed",
+            "case": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1",
+            "case_sha256": "cf2b83ad2865ea402d6eaa965d16c20c8dc2a75cfa8d9b9258b4d38e18e7f25e",
+            "replicate": 0
+          }
+        ]
+      }
+    }
+  },
+  "worker": {
+    "binary_sha256": "842dc2e03ef5a32fe1c08c74b3e6fdc3368cdcd3d99c6db8de5c079066741089",
+    "clang": "clang version 21.1.8",
+    "source_sha256": "644580a3ac552ee508c8c2ce45644bc0fefa5606e56e825451625a4e4ad2a03b"
+  }
+}

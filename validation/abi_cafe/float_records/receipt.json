@@ -1,0 +1,1018 @@
+{
+  "schema": "compiler-lab.abi-cafe-float-receipt/v1",
+  "work": "runs/abi-cafe-float/run-pxfxuknl",
+  "commands": {
+    "rustc-version": {
+      "argv": [
+        "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc",
+        "-vV"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/rustc-version.stdout",
+        "sha256": "352d6857968e80a6357a926ac685b9b07f77c479aaafde33e73a53945e802909"
+      },
+      "stderr": {
+        "path": "logs/rustc-version.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "cc-target": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+        "-dumpmachine"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/cc-target.stdout",
+        "sha256": "e7be998694e93effc6a4bcefed2c266baeff9256b8ff42b5a72e47a04b79667a"
+      },
+      "stderr": {
+        "path": "logs/cc-target.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "rustc-sysroot": {
+      "argv": [
+        "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc",
+        "--print",
+        "sysroot"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/rustc-sysroot.stdout",
+        "sha256": "110e70e9786d60f00bf617057d156646b4ee5e9b49a514df10d2a0e3915b5b31"
+      },
+      "stderr": {
+        "path": "logs/rustc-sysroot.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "rustc-identity": {
+      "argv": [
+        "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0/bin/rustc",
+        "-vV"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/rustc-identity.stdout",
+        "sha256": "352d6857968e80a6357a926ac685b9b07f77c479aaafde33e73a53945e802909"
+      },
+      "stderr": {
+        "path": "logs/rustc-identity.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "cc-version": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/cc-version.stdout",
+        "sha256": "ea896c2e0f2bbdde0b33d3abafd268be4c303a6a45357497b71b71b9ceb3a1b5"
+      },
+      "stderr": {
+        "path": "logs/cc-version.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "abi-cafe": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/.tools/abi-cafe/bin/abi-cafe",
+        "--disable-builtin-tests",
+        "--disable-builtin-rules",
+        "--add-tests",
+        "/Users/brittonr/git/compiler-lab/validation/abi_cafe/float_records/tests",
+        "-t",
+        "float_records",
+        "-c",
+        "c",
+        "-r",
+        "c",
+        "-l",
+        "cc,rustc",
+        "-p",
+        "cc_calls_rustc,rustc_calls_cc",
+        "-g",
+        "graffiti",
+        "-w",
+        "harness",
+        "--output-format",
+        "json"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/abi-cafe.stdout",
+        "sha256": "89781194274cc1ab27df380b57a3f9c016179c09e6a60bc7b8e7e725bbc5d9d5"
+      },
+      "stderr": {
+        "path": "logs/abi-cafe.stderr",
+        "sha256": "0bedcfe3bbc9c928d6ec4526d6af767e99e13cd2a0fa8b9cbd6cf5a61623aaea"
+      }
+    },
+    "layout-cc-caller": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+        "-target",
+        "aarch64-apple-darwin",
+        "-std=c11",
+        "-include",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/target/generated_impls/cc/float_records_conv_c_repr_c_cc_caller.c",
+        "-c",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/layout-cc-caller-jkjhd06u/layout.c",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/layout-cc-caller-jkjhd06u/layout.o"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/layout-cc-caller.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "logs/layout-cc-caller.stderr",
+        "sha256": "465418520866d9edd9fcc526f5466dfcd62e4a874b12129cf85383354de4850f"
+      }
+    },
+    "layout-cc-callee": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+        "-target",
+        "aarch64-apple-darwin",
+        "-std=c11",
+        "-include",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/target/generated_impls/cc/float_records_conv_c_repr_c_cc_callee.c",
+        "-c",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/layout-cc-callee-3koi9yut/layout.c",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/layout-cc-callee-3koi9yut/layout.o"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/layout-cc-callee.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "logs/layout-cc-callee.stderr",
+        "sha256": "465418520866d9edd9fcc526f5466dfcd62e4a874b12129cf85383354de4850f"
+      }
+    },
+    "layout-rustc-caller": {
+      "argv": [
+        "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0/bin/rustc",
+        "--target",
+        "aarch64-apple-darwin",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/layout-rustc-caller-dt_kqc64/layout.rs",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/layout-rustc-caller-dt_kqc64/layout.rmeta"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/layout-rustc-caller.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "logs/layout-rustc-caller.stderr",
+        "sha256": "ecfb973d765768912c728067e8e6c041511955a480a69d18e6171506a4526682"
+      }
+    },
+    "layout-rustc-callee": {
+      "argv": [
+        "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0/bin/rustc",
+        "--target",
+        "aarch64-apple-darwin",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/layout-rustc-callee-f7vat4o_/layout.rs",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/layout-rustc-callee-f7vat4o_/layout.rmeta"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/layout-rustc-callee.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "logs/layout-rustc-callee.stderr",
+        "sha256": "6baffd310723de508aebf7e90bea03a94e38816a6068b07878086914916c564e"
+      }
+    },
+    "cc_calls_rustc": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/target/temp/float_records_conv_c_repr_c_cc_calls_rustc"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/cc_calls_rustc.stdout",
+        "sha256": "3d16c3cb43f285b425b8bfece20f5fad6dbd092a02930c807ca056fd61a50e0a"
+      },
+      "stderr": {
+        "path": "logs/cc_calls_rustc.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "rustc_calls_cc": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/target/temp/float_records_conv_c_repr_c_rustc_calls_cc"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/rustc_calls_cc.stdout",
+        "sha256": "3d16c3cb43f285b425b8bfece20f5fad6dbd092a02930c807ca056fd61a50e0a"
+      },
+      "stderr": {
+        "path": "logs/rustc_calls_cc.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "swap-compile": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+        "-target",
+        "aarch64-apple-darwin",
+        "-std=c11",
+        "-Dcarry5=abi_original_carry5",
+        "-include",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/target/generated_impls/cc/float_records_conv_c_repr_c_cc_callee.c",
+        "-c",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/swap-u_7prbi3/swap.c",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/swap-u_7prbi3/swap.o"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/swap-compile.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "logs/swap-compile.stderr",
+        "sha256": "465418520866d9edd9fcc526f5466dfcd62e4a874b12129cf85383354de4850f"
+      }
+    },
+    "swap-link": {
+      "argv": [
+        "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0/bin/rustc",
+        "--target",
+        "aarch64-apple-darwin",
+        "--crate-type=bin",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/target/temp/harness_main.rs",
+        "-C",
+        "link-arg=/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/target/temp/libfloat_records_conv_c_repr_c_rustc_caller.a",
+        "-C",
+        "link-arg=/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/swap-u_7prbi3/swap.o",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/swap-u_7prbi3/swap"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/swap-link.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "logs/swap-link.stderr",
+        "sha256": "c5c20b1ea42910613f831f23f4a5dbbed8ca0af6d4052d79b3f2488a0c1f3333"
+      }
+    },
+    "swap-run": {
+      "argv": [
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/swap-u_7prbi3/swap"
+      ],
+      "exit": 0,
+      "stdout": {
+        "path": "logs/swap-run.stdout",
+        "sha256": "1ca126e263e62bea684d5d0aeb56d91fae7439b370375fcbf1767051182e4d26"
+      },
+      "stderr": {
+        "path": "logs/swap-run.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "rejected-swap-compile": {
+      "argv": [
+        "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+        "-target",
+        "aarch64-apple-darwin",
+        "-std=c11",
+        "-Dcarry5=abi_original_carry5",
+        "-include",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/target/generated_impls/cc/float_records_conv_c_repr_c_cc_callee.c",
+        "-c",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/swap-6wetiva_/swap.c",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/swap-6wetiva_/swap.o",
+        "-include",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe-float/run-pxfxuknl/reject-swap.h"
+      ],
+      "exit": 1,
+      "stdout": {
+        "path": "logs/rejected-swap-compile.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "logs/rejected-swap-compile.stderr",
+        "sha256": "cb42418302e239e72ca2328c5d4203ae4aee3deb7969c58a42fa36fb4231be8b"
+      }
+    }
+  },
+  "profile": {
+    "manifest": {
+      "path": "validation/abi_cafe/float_records/profile.json",
+      "sha256": "35bb741368f640d4f24a114945437aa63bc350ef8bcfb60c34a04f39de58a6bb"
+    },
+    "interface": {
+      "path": "validation/abi_cafe/float_records/tests/float_records.kdl",
+      "sha256": "f5c7cf24c7058f962347e498bf636ff815f872df43bef013cf7b85473fe4fdbc"
+    }
+  },
+  "host": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "expected": "aarch64-apple-darwin",
+    "rustc": "aarch64-apple-darwin",
+    "cc": "arm64-apple-darwin"
+  },
+  "tools": {
+    "rustc": {
+      "path": "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0/bin/rustc",
+      "sha256": "dd6f58440b3418aa9157ae3f05d71eecff741ca41bc4eec120e7e8f2d933b9a0",
+      "version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1"
+    },
+    "cc": {
+      "path": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+      "sha256": "3c7c4adf62a892c612c843fc924fee4d8a2206602cdaccbbb121fd50f0b12453",
+      "version": "clang version 21.1.8\nTarget: arm64-apple-darwin\nThread model: posix\nInstalledDir: /nix/store/qsl14qgcaf1y526f6an28kp1s8pal3h1-clang-21.1.8/bin"
+    },
+    "abi_cafe": {
+      "path": ".tools/abi-cafe/bin/abi-cafe",
+      "sha256": "c75d416eb6b7c1ff6edf4576631f4bd0371bfb443572aa630592fd2231f966fa",
+      "release": "abi-cafe 1.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "install_sha256": "ea1b692fa1d5fed18a8901dc38c60c5a96d083975d799c46ea079eaa4b6a2843"
+    }
+  },
+  "function_results": {
+    "status": "pass",
+    "pairs": {
+      "cc_calls_rustc": {
+        "carry4": {
+          "Ok": null
+        },
+        "carry5": {
+          "Ok": null
+        }
+      },
+      "rustc_calls_cc": {
+        "carry4": {
+          "Ok": null
+        },
+        "carry5": {
+          "Ok": null
+        }
+      }
+    },
+    "derived_summary": {
+      "num_tests": 2,
+      "num_passed": 2,
+      "num_failed": 0,
+      "num_busted": 0,
+      "num_skipped": 0
+    },
+    "conflicts": []
+  },
+  "artifacts": {
+    "cc_calls_rustc": {
+      "caller": {
+        "source": {
+          "path": "target/generated_impls/cc/float_records_conv_c_repr_c_cc_caller.c",
+          "sha256": "2d20b04a9cc2273848344904b80f3f4dd363995279e3603ed2981a692a16af45"
+        },
+        "archive": {
+          "path": "target/temp/libfloat_records_conv_c_repr_c_cc_caller.a",
+          "sha256": "65b87b03cb8e9406bb13a55ef460a943c3a556b1a67259be414693fbd9ebed67"
+        }
+      },
+      "callee": {
+        "source": {
+          "path": "target/generated_impls/rustc/float_records_conv_c_repr_c_rustc_callee.rs",
+          "sha256": "c08f9f28f2e3f54dfbab09524c6033e927361df61034acb3e1074a4f9c60aca0"
+        },
+        "archive": {
+          "path": "target/temp/libfloat_records_conv_c_repr_c_rustc_callee.a",
+          "sha256": "eba30e0bd6b86f57ea3e002243412448a3c70ddc03e86f5f96bb9a8458fa2912"
+        }
+      },
+      "executable": {
+        "path": "target/temp/float_records_conv_c_repr_c_cc_calls_rustc",
+        "sha256": "d227834d49e6603d0bea699cc7965c9a6f7fb4a959e29f4564adf2cec94d20b2"
+      }
+    },
+    "rustc_calls_cc": {
+      "caller": {
+        "source": {
+          "path": "target/generated_impls/rustc/float_records_conv_c_repr_c_rustc_caller.rs",
+          "sha256": "7892a3182eabce24ac58ddf2ab6d4a00a132928874fc0d8e421cd5f89337ba15"
+        },
+        "archive": {
+          "path": "target/temp/libfloat_records_conv_c_repr_c_rustc_caller.a",
+          "sha256": "d38339daaaeb7d3fe57684f2772578c140ce18f99d41f4af4efb400b14be9782"
+        }
+      },
+      "callee": {
+        "source": {
+          "path": "target/generated_impls/cc/float_records_conv_c_repr_c_cc_callee.c",
+          "sha256": "92bb227ae47d7573c61f72d31db9f6948c5ed08b03f2f561f369db2dec1108a6"
+        },
+        "archive": {
+          "path": "target/temp/libfloat_records_conv_c_repr_c_cc_callee.a",
+          "sha256": "e0958b405f77c996013ffe56cbf742a12238a232395f6e8baae744a116c25e0b"
+        }
+      },
+      "executable": {
+        "path": "target/temp/float_records_conv_c_repr_c_rustc_calls_cc",
+        "sha256": "3b9c1c6fb8687ef4f22b35f83a667952b75dd848c484f83dd553c0ea6d35aacf"
+      }
+    }
+  },
+  "layouts": {
+    "status": "pass",
+    "expected": {
+      "Float4": {
+        "size": 16,
+        "align": 4,
+        "fields": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "offsets": [
+          0,
+          4,
+          8,
+          12
+        ]
+      },
+      "Float5": {
+        "size": 20,
+        "align": 4,
+        "fields": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        "offsets": [
+          0,
+          4,
+          8,
+          12,
+          16
+        ]
+      }
+    },
+    "field_type": "binary32",
+    "probes": {
+      "layout-cc-caller": {
+        "status": "pass",
+        "assertions": "layout-cc-caller-jkjhd06u/layout.c",
+        "assertions_sha256": "91d2de6810005a769009d3916ce764c6fa9d9d2cbebad7c76157c4a0bfddd3c1",
+        "source": "target/generated_impls/cc/float_records_conv_c_repr_c_cc_caller.c",
+        "source_sha256": "2d20b04a9cc2273848344904b80f3f4dd363995279e3603ed2981a692a16af45"
+      },
+      "layout-cc-callee": {
+        "status": "pass",
+        "assertions": "layout-cc-callee-3koi9yut/layout.c",
+        "assertions_sha256": "91d2de6810005a769009d3916ce764c6fa9d9d2cbebad7c76157c4a0bfddd3c1",
+        "source": "target/generated_impls/cc/float_records_conv_c_repr_c_cc_callee.c",
+        "source_sha256": "92bb227ae47d7573c61f72d31db9f6948c5ed08b03f2f561f369db2dec1108a6"
+      },
+      "layout-rustc-caller": {
+        "status": "pass",
+        "assertions": "layout-rustc-caller-dt_kqc64/layout.rs",
+        "assertions_sha256": "d9e4c7bcb650f4e0c56ee73619828c5e9d24a91310abca907f8c3c99f44fb52d",
+        "source": "target/generated_impls/rustc/float_records_conv_c_repr_c_rustc_caller.rs",
+        "source_sha256": "7892a3182eabce24ac58ddf2ab6d4a00a132928874fc0d8e421cd5f89337ba15"
+      },
+      "layout-rustc-callee": {
+        "status": "pass",
+        "assertions": "layout-rustc-callee-f7vat4o_/layout.rs",
+        "assertions_sha256": "16e600bc5fd26b0b63b4a1df6788c7ad589d965240bbd363a6b4b575ed5c0bb7",
+        "source": "target/generated_impls/rustc/float_records_conv_c_repr_c_rustc_callee.rs",
+        "source_sha256": "c08f9f28f2e3f54dfbab09524c6033e927361df61034acb3e1074a4f9c60aca0"
+      }
+    }
+  },
+  "field_checks": {
+    "cc_calls_rustc": {
+      "command": "cc_calls_rustc",
+      "status": "pass",
+      "fields": [
+        {
+          "function": "carry4",
+          "role": "argument",
+          "field": "a",
+          "expected": "03020100",
+          "caller": "03020100",
+          "callee": "03020100"
+        },
+        {
+          "function": "carry4",
+          "role": "argument",
+          "field": "b",
+          "expected": "13121110",
+          "caller": "13121110",
+          "callee": "13121110"
+        },
+        {
+          "function": "carry4",
+          "role": "argument",
+          "field": "c",
+          "expected": "23222120",
+          "caller": "23222120",
+          "callee": "23222120"
+        },
+        {
+          "function": "carry4",
+          "role": "argument",
+          "field": "d",
+          "expected": "33323130",
+          "caller": "33323130",
+          "callee": "33323130"
+        },
+        {
+          "function": "carry4",
+          "role": "return",
+          "field": "a",
+          "expected": "43424140",
+          "caller": "43424140",
+          "callee": "43424140"
+        },
+        {
+          "function": "carry4",
+          "role": "return",
+          "field": "b",
+          "expected": "53525150",
+          "caller": "53525150",
+          "callee": "53525150"
+        },
+        {
+          "function": "carry4",
+          "role": "return",
+          "field": "c",
+          "expected": "63626160",
+          "caller": "63626160",
+          "callee": "63626160"
+        },
+        {
+          "function": "carry4",
+          "role": "return",
+          "field": "d",
+          "expected": "73727170",
+          "caller": "73727170",
+          "callee": "73727170"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "a",
+          "expected": "83828180",
+          "caller": "83828180",
+          "callee": "83828180"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "b",
+          "expected": "93929190",
+          "caller": "93929190",
+          "callee": "93929190"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "c",
+          "expected": "a3a2a1a0",
+          "caller": "a3a2a1a0",
+          "callee": "a3a2a1a0"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "d",
+          "expected": "b3b2b1b0",
+          "caller": "b3b2b1b0",
+          "callee": "b3b2b1b0"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "e",
+          "expected": "c3c2c1c0",
+          "caller": "c3c2c1c0",
+          "callee": "c3c2c1c0"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "a",
+          "expected": "d3d2d1d0",
+          "caller": "d3d2d1d0",
+          "callee": "d3d2d1d0"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "b",
+          "expected": "e3e2e1e0",
+          "caller": "e3e2e1e0",
+          "callee": "e3e2e1e0"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "c",
+          "expected": "f3f2f1f0",
+          "caller": "f3f2f1f0",
+          "callee": "f3f2f1f0"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "d",
+          "expected": "03020100",
+          "caller": "03020100",
+          "callee": "03020100"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "e",
+          "expected": "13121110",
+          "caller": "13121110",
+          "callee": "13121110"
+        }
+      ],
+      "mismatches": []
+    },
+    "rustc_calls_cc": {
+      "command": "rustc_calls_cc",
+      "status": "pass",
+      "fields": [
+        {
+          "function": "carry4",
+          "role": "argument",
+          "field": "a",
+          "expected": "03020100",
+          "caller": "03020100",
+          "callee": "03020100"
+        },
+        {
+          "function": "carry4",
+          "role": "argument",
+          "field": "b",
+          "expected": "13121110",
+          "caller": "13121110",
+          "callee": "13121110"
+        },
+        {
+          "function": "carry4",
+          "role": "argument",
+          "field": "c",
+          "expected": "23222120",
+          "caller": "23222120",
+          "callee": "23222120"
+        },
+        {
+          "function": "carry4",
+          "role": "argument",
+          "field": "d",
+          "expected": "33323130",
+          "caller": "33323130",
+          "callee": "33323130"
+        },
+        {
+          "function": "carry4",
+          "role": "return",
+          "field": "a",
+          "expected": "43424140",
+          "caller": "43424140",
+          "callee": "43424140"
+        },
+        {
+          "function": "carry4",
+          "role": "return",
+          "field": "b",
+          "expected": "53525150",
+          "caller": "53525150",
+          "callee": "53525150"
+        },
+        {
+          "function": "carry4",
+          "role": "return",
+          "field": "c",
+          "expected": "63626160",
+          "caller": "63626160",
+          "callee": "63626160"
+        },
+        {
+          "function": "carry4",
+          "role": "return",
+          "field": "d",
+          "expected": "73727170",
+          "caller": "73727170",
+          "callee": "73727170"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "a",
+          "expected": "83828180",
+          "caller": "83828180",
+          "callee": "83828180"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "b",
+          "expected": "93929190",
+          "caller": "93929190",
+          "callee": "93929190"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "c",
+          "expected": "a3a2a1a0",
+          "caller": "a3a2a1a0",
+          "callee": "a3a2a1a0"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "d",
+          "expected": "b3b2b1b0",
+          "caller": "b3b2b1b0",
+          "callee": "b3b2b1b0"
+        },
+        {
+          "function": "carry5",
+          "role": "argument",
+          "field": "e",
+          "expected": "c3c2c1c0",
+          "caller": "c3c2c1c0",
+          "callee": "c3c2c1c0"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "a",
+          "expected": "d3d2d1d0",
+          "caller": "d3d2d1d0",
+          "callee": "d3d2d1d0"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "b",
+          "expected": "e3e2e1e0",
+          "caller": "e3e2e1e0",
+          "callee": "e3e2e1e0"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "c",
+          "expected": "f3f2f1f0",
+          "caller": "f3f2f1f0",
+          "callee": "f3f2f1f0"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "d",
+          "expected": "03020100",
+          "caller": "03020100",
+          "callee": "03020100"
+        },
+        {
+          "function": "carry5",
+          "role": "return",
+          "field": "e",
+          "expected": "13121110",
+          "caller": "13121110",
+          "callee": "13121110"
+        }
+      ],
+      "mismatches": []
+    }
+  },
+  "controls": {
+    "missing_carry5": {
+      "status": "incomplete",
+      "detail": "2 names but 1 results",
+      "pair": "rustc_calls_cc",
+      "position": 2
+    },
+    "swapped_return_fields": {
+      "status": "detected",
+      "build": {
+        "status": "built",
+        "inputs": {
+          "target/generated_impls/cc/float_records_conv_c_repr_c_cc_callee.c": "92bb227ae47d7573c61f72d31db9f6948c5ed08b03f2f561f369db2dec1108a6",
+          "target/temp/harness_main.rs": "4e461db814a991a0baebd6c9ee8d569b8e5fd35b3e694dc7f840b61e1a59c09b",
+          "target/temp/libfloat_records_conv_c_repr_c_rustc_caller.a": "d38339daaaeb7d3fe57684f2772578c140ce18f99d41f4af4efb400b14be9782",
+          "swap-u_7prbi3/swap.c": "9622ccd5bbca8d9e553108deeb8d8f869fc77099ec422bb3012247639715140e"
+        },
+        "swap-u_7prbi3/swap.o": "03a6bc0433bf9d284810456164ad7e94b1d873771be071bca7b94b13d5870db2",
+        "swap-u_7prbi3/swap": "1fd9f884556cd2992a95eb39993307c37213546dc9c7fd355200cae09fe32fe2"
+      },
+      "trace": {
+        "command": "swap-run",
+        "status": "value-error",
+        "fields": [
+          {
+            "function": "carry4",
+            "role": "argument",
+            "field": "a",
+            "expected": "03020100",
+            "caller": "03020100",
+            "callee": "03020100"
+          },
+          {
+            "function": "carry4",
+            "role": "argument",
+            "field": "b",
+            "expected": "13121110",
+            "caller": "13121110",
+            "callee": "13121110"
+          },
+          {
+            "function": "carry4",
+            "role": "argument",
+            "field": "c",
+            "expected": "23222120",
+            "caller": "23222120",
+            "callee": "23222120"
+          },
+          {
+            "function": "carry4",
+            "role": "argument",
+            "field": "d",
+            "expected": "33323130",
+            "caller": "33323130",
+            "callee": "33323130"
+          },
+          {
+            "function": "carry4",
+            "role": "return",
+            "field": "a",
+            "expected": "43424140",
+            "caller": "43424140",
+            "callee": "43424140"
+          },
+          {
+            "function": "carry4",
+            "role": "return",
+            "field": "b",
+            "expected": "53525150",
+            "caller": "53525150",
+            "callee": "53525150"
+          },
+          {
+            "function": "carry4",
+            "role": "return",
+            "field": "c",
+            "expected": "63626160",
+            "caller": "63626160",
+            "callee": "63626160"
+          },
+          {
+            "function": "carry4",
+            "role": "return",
+            "field": "d",
+            "expected": "73727170",
+            "caller": "73727170",
+            "callee": "73727170"
+          },
+          {
+            "function": "carry5",
+            "role": "argument",
+            "field": "a",
+            "expected": "83828180",
+            "caller": "83828180",
+            "callee": "83828180"
+          },
+          {
+            "function": "carry5",
+            "role": "argument",
+            "field": "b",
+            "expected": "93929190",
+            "caller": "93929190",
+            "callee": "93929190"
+          },
+          {
+            "function": "carry5",
+            "role": "argument",
+            "field": "c",
+            "expected": "a3a2a1a0",
+            "caller": "a3a2a1a0",
+            "callee": "a3a2a1a0"
+          },
+          {
+            "function": "carry5",
+            "role": "argument",
+            "field": "d",
+            "expected": "b3b2b1b0",
+            "caller": "b3b2b1b0",
+            "callee": "b3b2b1b0"
+          },
+          {
+            "function": "carry5",
+            "role": "argument",
+            "field": "e",
+            "expected": "c3c2c1c0",
+            "caller": "c3c2c1c0",
+            "callee": "c3c2c1c0"
+          },
+          {
+            "function": "carry5",
+            "role": "return",
+            "field": "a",
+            "expected": "d3d2d1d0",
+            "caller": "e3e2e1e0",
+            "callee": "d3d2d1d0"
+          },
+          {
+            "function": "carry5",
+            "role": "return",
+            "field": "b",
+            "expected": "e3e2e1e0",
+            "caller": "d3d2d1d0",
+            "callee": "e3e2e1e0"
+          },
+          {
+            "function": "carry5",
+            "role": "return",
+            "field": "c",
+            "expected": "f3f2f1f0",
+            "caller": "f3f2f1f0",
+            "callee": "f3f2f1f0"
+          },
+          {
+            "function": "carry5",
+            "role": "return",
+            "field": "d",
+            "expected": "03020100",
+            "caller": "03020100",
+            "callee": "03020100"
+          },
+          {
+            "function": "carry5",
+            "role": "return",
+            "field": "e",
+            "expected": "13121110",
+            "caller": "13121110",
+            "callee": "13121110"
+          }
+        ],
+        "mismatches": [
+          {
+            "function": "carry5",
+            "role": "return",
+            "field": "a",
+            "expected": "d3d2d1d0",
+            "side": "caller",
+            "observed": "e3e2e1e0"
+          },
+          {
+            "function": "carry5",
+            "role": "return",
+            "field": "b",
+            "expected": "e3e2e1e0",
+            "side": "caller",
+            "observed": "d3d2d1d0"
+          }
+        ]
+      }
+    },
+    "compile_failure": {
+      "status": "build-failure",
+      "build": {
+        "status": "build-failure",
+        "inputs": {
+          "target/generated_impls/cc/float_records_conv_c_repr_c_cc_callee.c": "92bb227ae47d7573c61f72d31db9f6948c5ed08b03f2f561f369db2dec1108a6",
+          "target/temp/harness_main.rs": "4e461db814a991a0baebd6c9ee8d569b8e5fd35b3e694dc7f840b61e1a59c09b",
+          "target/temp/libfloat_records_conv_c_repr_c_rustc_caller.a": "d38339daaaeb7d3fe57684f2772578c140ce18f99d41f4af4efb400b14be9782",
+          "swap-6wetiva_/swap.c": "9622ccd5bbca8d9e553108deeb8d8f869fc77099ec422bb3012247639715140e"
+        },
+        "command": "swap-compile",
+        "exit": 1
+      }
+    }
+  },
+  "status": "pass",
+  "detail": "Both records matched in both directions. The wrong-field control detected the swap."
+}

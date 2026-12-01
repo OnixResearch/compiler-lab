@@ -1,0 +1,13 @@
+{
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "cargo": "cargo 1.99.0 (5f94df478 2026-08-27)",
+  "rustc_bootstrap": "RUSTC_BOOTSTRAP=1",
+  "target": "x86_64-unknown-linux-gnu",
+  "opt_passes": "default<O2>",
+  "llc_flags": [
+    "-O2",
+    "-mtriple=x86_64-unknown-linux-gnu",
+    "-filetype=obj"
+  ],
+  "producer_test": "cargo test -p noble-ngraph --lib write_held_out_export --offline -- --ignored"
+}

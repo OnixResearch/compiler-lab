@@ -1,0 +1,155 @@
+{
+  "schema": "compiler-lab.profile-measurement-contract/v1",
+  "change": "separate-core-and-validation-profiles",
+  "requirement": "r[profiles.baseline]",
+  "purpose": "Compare the default release build with the core release build on one host. Record the build result of the named baseline commit.",
+  "baseline": {
+    "short": "eae7a32b",
+    "commit": "eae7a32bbf83551562d7d48ce34f3fd500f3639a",
+    "subject": "Run campaign workers inside the Linux boundary",
+    "profile": "default",
+    "result": "compile_failure",
+    "exit_code": 101,
+    "elapsed_seconds": 221.092,
+    "target_bytes_before_removal": 1195484451,
+    "executable_bytes": 0,
+    "resolved_packages": 256,
+    "compiled_packages": 256,
+    "first_error": "error[E0432]: unresolved import `serde_json::value::RawValue` at src/lab/campaign_store.rs:9:5",
+    "error_count": 6,
+    "error_codes": ["E0432", "E0425", "E0425", "E0425", "E0425", "E0599"],
+    "cause": "The baseline manifest gives no serde_json raw_value feature. The baseline source imports RawValue. The baseline source also names DISABLED_CHECKS, disabled_checks_help, and Toolchain::resolve_with. The split commit adds these items.",
+    "log": "validation/profile_measurements/logs/eae7a32b-default.log",
+    "log_sha256": "65ba2656a99fdb76d82ad938e05260405f0eea5e6772e27eab8f5d5e3a68e579",
+    "baseline_binary_exists": false
+  },
+  "scout_probe": {
+    "note": "One earlier candidate received one build attempt before the parent stopped the search for a different baseline.",
+    "short": "6ff35874",
+    "commit": "6ff358745bc7cdab94d83f730f4af8a231ead080",
+    "result": "compile_failure",
+    "exit_code": 101,
+    "elapsed_seconds": 132.794,
+    "first_error": "error[E0308]: mismatched types at src/validation/build_system/corpus.rs:43:23",
+    "log": "validation/profile_measurements/logs/6ff35874-default.log",
+    "log_sha256": "66941829745460c1d7e57b17d312129d4511aaf9f6dd40a0a6b18904d9de4ba3"
+  },
+  "split": {
+    "short": "28959f60",
+    "commit": "28959f60d5b53fb523f692bf272488c9528a768f",
+    "subject": "Expose the core profile and its command inventory"
+  },
+  "profiles": [
+    {
+      "id": "default",
+      "cargo_features": "default",
+      "cargo_args": ["--release", "--locked", "--offline", "--bin", "compiler-lab"]
+    },
+    {
+      "id": "core",
+      "cargo_features": "no-default-features",
+      "cargo_args": ["--release", "--locked", "--offline", "--bin", "compiler-lab", "--no-default-features"]
+    }
+  ],
+  "host": {
+    "hostname": "cproof-brittonr",
+    "os": "macOS 26.5.2",
+    "os_build": "25F84",
+    "kernel": "Darwin 25.5.0",
+    "arch": "arm64",
+    "model": "Apple M4",
+    "logical_cpus": 10,
+    "memory_bytes": 25769803776
+  },
+  "toolchain": {
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "rustc_commit": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "cargo": "cargo 1.99.0 (5f94df478 2026-08-27)",
+    "llvm": "23.1.1",
+    "target": "aarch64-apple-darwin",
+    "bin": "/Users/brittonr/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin"
+  },
+  "cache": {
+    "cargo_home": "/Users/brittonr/git/compiler-lab/.devenv/state/cargo",
+    "sources_prefetched": true,
+    "offline": true,
+    "locked": true,
+    "lockfile_sha256": "ccfb78423b5e5e95d56217f4753fe886b9918a17283f36855aed65196777ca6d",
+    "incremental": false,
+    "rustc_wrapper": "",
+    "rustc_workspace_wrapper": "",
+    "cold_target_per_sample": true
+  },
+  "build_environment": {
+    "CARGO_BUILD_JOBS": "3",
+    "CARGO_INCREMENTAL": "0",
+    "RUSTC_WRAPPER": "",
+    "RUSTC_WORKSPACE_WRAPPER": "",
+    "CARGO_BUILD_RUSTC_WRAPPER": "",
+    "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER": "",
+    "CARGO_TERM_PROGRESS_WHEN": "never",
+    "HOME": "/tmp/profile-measure/home",
+    "TMPDIR": "/tmp/profile-measure/tmp",
+    "env_cleared": ["NIX_*", "DEVELOPER_DIR", "SDKROOT", "RUSTUP_TOOLCHAIN"],
+    "cc": "host CommandLineTools clang 21.0.0",
+    "strip_policy": "default release profile, no strip"
+  },
+  "commands": [
+    "git -C /Users/brittonr/git/compiler-lab worktree add --detach /tmp/profile-baseline eae7a32b",
+    "git -C /Users/brittonr/git/compiler-lab worktree add --detach /tmp/profile-split 28959f60",
+    "git -C /Users/brittonr/git/compiler-lab worktree add --detach /tmp/profile-reconstructed 28959f60",
+    "git -C /tmp/profile-reconstructed apply validation/profile_measurements/reverse-gates.patch",
+    "cd /tmp/profile-split && env -i PATH=<toolchain-bin>:/usr/bin:/bin:/usr/sbin:/sbin HOME=/tmp/profile-measure/home TMPDIR=/tmp/profile-measure/tmp CARGO_HOME=/Users/brittonr/git/compiler-lab/.devenv/state/cargo CARGO_TARGET_DIR=/tmp/profile-measure/target-<label> CARGO_BUILD_JOBS=3 CARGO_INCREMENTAL=0 RUSTC_WRAPPER= RUSTC_WORKSPACE_WRAPPER= CARGO_BUILD_RUSTC_WRAPPER= CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= CARGO_TERM_PROGRESS_WHEN=never cargo build --release --locked --offline --bin compiler-lab [--no-default-features]",
+    "cd /tmp/profile-reconstructed && (same environment) cargo build --release --locked --offline --bin compiler-lab",
+    "cargo tree --locked --offline -e normal,build --prefix none --target aarch64-apple-darwin [--no-default-features]",
+    "rm -rf /tmp/profile-measure/target-<label> (after each sample)"
+  ],
+  "measurement_definition": {
+    "elapsed_seconds": "Wall time from the cargo process start to the cargo process exit. The value includes CPU contention from other host work.",
+    "target_bytes": "Sum of apparent file sizes in the target directory before removal.",
+    "executable_bytes": "Size of target/release/compiler-lab.",
+    "resolved_packages": "Unique package name and version pairs in the host-target normal and build graph.",
+    "compiled_packages": "Unique package name and version pairs in the cargo Compiling lines."
+  },
+  "sampling": {
+    "requested_per_profile": 3,
+    "requested_source": ".cairn/changes/separate-core-and-validation-profiles/design.md",
+    "executed_per_profile": 3,
+    "three_sample_claim": true,
+    "median_reported": true,
+    "samples": {
+      "split-default": ["split-default-s1", "split-default-s2", "split-default-s3"],
+      "split-core": ["split-core-s1", "split-core-s2", "split-core-s3"],
+      "reconstructed-default": ["reconstructed-default-s1", "reconstructed-default-s2", "reconstructed-default-s3"]
+    },
+    "median": {
+      "split-default_elapsed_seconds": 205.93,
+      "split-default_target_bytes": 1322926303,
+      "split-default_executable_bytes": 62210064,
+      "split-core_elapsed_seconds": 148.41,
+      "split-core_target_bytes": 928911218,
+      "split-core_executable_bytes": 45961808,
+      "reconstructed-default_elapsed_seconds": 205.188,
+      "reconstructed-default_target_bytes": 1322826443,
+      "reconstructed-default_executable_bytes": 62191792
+    },
+    "stop_cause": "None. The named baseline commit does not compile. A labeled reconstruction supplies three default samples."
+  },
+  "disk": {
+    "free_bytes_at_first_sample": 9141907456,
+    "floor_bytes": 1073741824,
+    "minimum_free_bytes_during_samples": 2071334912,
+    "floor_breached": false,
+    "disk_limit_stopped_a_build": false
+  },
+  "acceptance": {
+    "status": "met_with_reconstruction",
+    "three_samples_per_profile": true,
+    "median_reported": true,
+    "cache_state_compatible": true,
+    "profile_pair_retained": true,
+    "baseline_pair_retained": true,
+    "reconstruction_labeled": true,
+    "first_unmet_gate": "r[profiles.baseline]: commit eae7a32b does not compile. The first error is E0432 at src/lab/campaign_store.rs:9:5. No historical pre-split receipt exists."
+  }
+}

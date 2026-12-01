@@ -1,9 +1,33 @@
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use std::io::Read;
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
+
+/// A regular CACHEDIR.TAG with the standard signature identifies a cache directory.
+pub fn has_cache_tag(directory: &Path) -> bool {
+    const SIGNATURE: &[u8] = b"Signature: 8a477f597d28d172789f06886806bc55";
+    let path = directory.join("CACHEDIR.TAG");
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(not(unix))]
+    if !path.symlink_metadata().is_ok_and(|meta| meta.is_file()) {
+        return false;
+    }
+    options.open(path).is_ok_and(|mut file| {
+        let mut prefix = [0; SIGNATURE.len()];
+        file.metadata().is_ok_and(|meta| meta.is_file())
+            && file.read_exact(&mut prefix).is_ok()
+            && prefix == SIGNATURE
+    })
+}
 
 /// Defaults: 2 GiB maximum storage and 1 GiB minimum free space.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]

@@ -4,11 +4,15 @@ mod capability;
 mod coverage;
 mod coverage_cache;
 mod docs_contract;
+mod doctor;
 mod guided;
 mod lab;
+mod operation_masks;
 mod output;
 mod panic_probe;
 mod reduce;
+#[cfg(unix)]
+mod research_rpc;
 mod self_probe;
 mod self_test;
 
@@ -26,12 +30,17 @@ use compiler_lab::{
     storage::StorageLimits,
     wasm,
 };
+use std::io::{BufWriter, Write};
 use std::{collections::BTreeSet, fs, path::PathBuf, process::ExitCode};
 
 #[derive(Parser)]
 #[command(
     version,
     about = "Differential checks for scalar compiler and runtime implementations"
+)]
+#[cfg_attr(
+    not(feature = "spacewasm"),
+    command(after_help = "Wasm uses Wasmtime Cranelift and Winch. For SpaceWasm, build with --features spacewasm.")
 )]
 struct Cli {
     #[command(subcommand)]
@@ -41,6 +50,10 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Check compilers, C libraries, semantic fixtures, MIR, proofs, and RTL targets.
+    #[cfg_attr(
+        not(feature = "validation-verus"),
+        command(after_help = compiler_lab::validation::disabled_checks_help())
+    )]
     Validate {
         #[command(subcommand)]
         check: Box<compiler_lab::validation::Checks>,
@@ -49,6 +62,11 @@ enum Commands {
     Benchmark(Box<benchmark::Options>),
     /// Print the versioned capability matrix as JSON.
     Capabilities(capability::Options),
+    /// Discover lane tools or run an explicit fixed fixture.
+    Doctor(doctor::Options),
+    /// Serve versioned research requests over a local Unix socket.
+    #[cfg(unix)]
+    ServeLocalResearch(research_rpc::Options),
     /// Export teacher artifacts and disjoint feedback and scored inputs.
     Dataset(compiler_lab::dataset::Options),
     /// Check feedback or score retained external assembly in isolation.
@@ -64,6 +82,8 @@ enum Commands {
         /// Select the versioned case-generation profile.
         #[arg(long, value_enum, default_value_t = GenerationProfile::ScalarV2)]
         generation: GenerationProfile,
+        #[command(flatten)]
+        mask: operation_masks::Options,
         #[arg(long)]
         out: PathBuf,
     },
@@ -120,6 +140,8 @@ enum Commands {
         /// Select the versioned case-generation profile.
         #[arg(long, value_enum, default_value_t = GenerationProfile::ScalarV2)]
         generation: GenerationProfile,
+        #[command(flatten)]
+        mask: operation_masks::Options,
         #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
         timeout_ms: u64,
         #[arg(long, default_value_t = 128, value_parser = clap::value_parser!(u32).range(1..=10000))]
@@ -234,6 +256,12 @@ enum Commands {
         #[arg(long, hide = true)]
         compilation_out: Option<PathBuf>,
     },
+    #[command(name = "__campaign-worker", hide = true)]
+    CampaignWorker {
+        role: String,
+        #[arg(last = true)]
+        arguments: Vec<String>,
+    },
     #[command(hide = true)]
     WasmWorker {
         #[arg(long)]
@@ -274,12 +302,17 @@ struct RunOptions {
     size: u32,
     #[arg(long, value_enum, default_value_t = lab::Lane::Clif)]
     lane: lab::Lane,
+    /// Select an isolated execution policy. Linux supports ordinary CLIF and C with system Clang 19.
+    #[arg(long, value_enum)]
+    execution_policy: Option<lab::RunPolicy>,
     /// Select ordinary or checked native CLIF compilation.
     #[arg(long, value_enum, value_delimiter = ',', default_value = "ordinary")]
     clif_profile: Vec<engine::CompilationProfile>,
     /// Select the versioned case-generation profile.
     #[arg(long, value_enum, default_value_t = GenerationProfile::ScalarV2)]
     generation: GenerationProfile,
+    #[command(flatten)]
+    mask: operation_masks::Options,
     /// Add a compiler candidate to the Rust lane.
     #[arg(long, value_enum)]
     rust_backend: Vec<RustCandidate>,
@@ -510,6 +543,9 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         Commands::Validate { check } => compiler_lab::validation::execute(*check),
         Commands::Benchmark(options) => benchmark::run(*options),
         Commands::Capabilities(options) => capability::run(options),
+        Commands::Doctor(options) => doctor::run(options),
+        #[cfg(unix)]
+        Commands::ServeLocalResearch(options) => research_rpc::run(options),
         Commands::Dataset(options) => compiler_lab::dataset::run(options),
         Commands::NativeCandidate(options) => compiler_lab::native_candidate::run(options),
         Commands::BenchmarkWorker(options) => benchmark::worker(options),
@@ -550,28 +586,40 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             size,
             generation,
         } => {
-            ensure!(
-                generation != GenerationProfile::BoundedBuffers,
-                "The generator metrics cover scalar profiles. Select scalar, scalar-v2, or switch"
-            );
             let seeds = (0..u64::from(cases)).map(|offset| seed.wrapping_add(offset));
-            let metrics = compiler_lab::detection::measure(generation, size as usize, seeds);
-            println!("{}", serde_json::to_string_pretty(&metrics.summary())?);
+            let mut out = BufWriter::new(std::io::stdout().lock());
+            if generation == GenerationProfile::BoundedBuffers {
+                let report = compiler_lab::detection::store_omissions::measure(size as usize, seeds);
+                serde_json::to_writer_pretty(&mut out, &report)?;
+            } else {
+                let metrics = compiler_lab::detection::measure(generation, size as usize, seeds);
+                serde_json::to_writer_pretty(&mut out, &metrics.summary())?;
+            }
+            writeln!(out)?;
+            out.flush()?;
             Ok(true)
         }
         Commands::Generate {
             seed,
             size,
             generation,
+            mask,
             out,
         } => {
+            let mask = mask.select(generation)?;
             // A saved bundle keeps the `run` default, not the bare config default.
             let config = lab::RunConfig {
                 generation,
+                mask,
                 timeout_ms: 10_000,
                 ..lab::RunConfig::default()
             };
-            let case = case::generate_with_profile(seed, size as usize, generation);
+            let case = operation_masks::generate(
+                seed,
+                size as usize,
+                generation,
+                config.mask.as_ref(),
+            )?;
             lab::reserve_directory(&out)?;
             lab::save_bundle(&out, &case, &config, None)?;
             crate::output::line(format_args!("Case: {}", out.display()));
@@ -579,6 +627,8 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         }
         Commands::Run { options, out } => {
             let options = *options;
+            let generation = options.generation;
+            let mask = options.mask.select(generation)?;
             let lane = options.lane;
             let ocaml_family =
                 lane.includes_ocaml() || lane.includes_rocq() || lane.includes_fstar();
@@ -746,7 +796,8 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                 schema: 1,
                 lane: options.lane,
                 clif_profiles: options.clif_profile,
-                generation: options.generation,
+                generation,
+                mask,
                 daemons,
                 codegen_backends,
                 codegen: options.codegen.config()?,
@@ -782,6 +833,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                 chicken_inject_fixnum_arithmetic: options.chicken_inject_fixnum_arithmetic,
                 timeout_ms: options.timeout_ms,
                 semantic_budget: options.semantic_budget,
+                execution_policy: options.execution_policy,
             };
             let out = out.unwrap_or_else(|| lab::default_output("run"));
             lab::campaign(
@@ -799,7 +851,9 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         } => {
             let out = out.unwrap_or_else(|| lab::default_output("replay"));
             if collect_counters {
-                coverage_runtime::begin_collection()?;
+                // SAFETY: Replay sets up coverage before engine work. No other thread
+                // can start exit handlers or call the LLVM writer or reset here.
+                unsafe { coverage_runtime::begin_collection()? };
             }
             let passed = lab::replay(&bundle, &out)?;
             if collect_counters {
@@ -821,6 +875,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             seed,
             size,
             generation,
+            mask,
             timeout_ms,
             max_reduction_evaluations,
             semantics,
@@ -836,6 +891,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             storage,
             cache,
         } => {
+            let mask = mask.select(generation)?;
             let out = out.unwrap_or_else(|| lab::default_output("guided"));
             let storage_limits = storage.limits()?;
             let cache = cache.settings(storage_limits.min_free_bytes)?;
@@ -847,6 +903,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                     seed,
                     size: size as usize,
                     generation,
+                    mask,
                     timeout_ms,
                     max_reduction_evaluations,
                     storage_limits,
@@ -919,6 +976,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                 report.passed()
             })
         }
+        Commands::CampaignWorker { role, arguments } => lab::isolated_worker_entry(&role, &arguments),
         Commands::Worker {
             case,
             mode,
@@ -927,7 +985,9 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         } => {
             let preparation_started = collect_counters.then(std::time::Instant::now);
             if collect_counters {
-                coverage_runtime::prepare_worker()?;
+                // SAFETY: This is worker startup, before engine work. No other thread
+                // can start exit handlers or call the LLVM writer or reset here.
+                unsafe { coverage_runtime::prepare_worker()? };
             }
             let preparation_ns = preparation_started.map_or(0, |started| {
                 started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
@@ -1057,6 +1117,21 @@ fn explicit_tool_options(matches: &ArgMatches) -> BTreeSet<&'static str> {
 }
 
 fn main() -> ExitCode {
+    if !compiler_lab::validation::DISABLED_CHECKS.is_empty() {
+        let mut args = std::env::args_os().skip(1);
+        if args.next().is_some_and(|arg| arg == "validate") {
+            if let Some(check) = args.next() {
+                for &(name, feature) in compiler_lab::validation::DISABLED_CHECKS {
+                    if check == name {
+                        crate::output::error_line(format_args!(
+                            "error: validate {name} is not compiled. Build with --features {feature}."
+                        ));
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+        }
+    }
     let matches = Cli::command().get_matches();
     let explicit = explicit_tool_options(&matches);
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());

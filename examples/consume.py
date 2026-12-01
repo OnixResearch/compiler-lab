@@ -50,15 +50,16 @@ def process_passed(process):
             and process.get("exit_code") == 0)
 
 
-def case_report(value):
+def _case_class(value):
     schema(value, "case report")
     require(word(value.get("seed")), "The case seed is invalid")
     expected = value.get("expected")
     require(isinstance(expected, list) and 1 <= len(expected) <= 128 * 17
             and all(word(item) for item in expected), "The expected vector is invalid")
     observations = value.get("observations")
-    require(isinstance(observations, list) and observations, "Case observations are absent")
-    passed = True
+    require(isinstance(observations, list), "Case observations are absent")
+    failed = False
+    unresolved = False
     execution_seen = False
     frontend_stages = {
         "bend-typecheck": "verify", "bend-extract-c": "extract",
@@ -74,7 +75,10 @@ def case_report(value):
         require(values is None or (isinstance(values, list) and all(word(item) for item in values)),
                 "The observed vector is invalid")
         if observation["outcome"] != "pass":
-            passed = False
+            if observation["outcome"] in ("unavailable", "unverified"):
+                unresolved = True
+            else:
+                failed = True
             continue
         frontend_phase = frontend_stages.get(observation["backend"])
         if frontend_phase is not None:
@@ -83,6 +87,13 @@ def case_report(value):
         else:
             require(values == expected, "A pass observation lacks matching values")
             execution_seen = True
+        if observation["backend"].startswith("clif-checked-"):
+            records = value.get("compilations", {})
+            require(isinstance(records, dict), "The compilation evidence is invalid")
+            record = records.get(observation["backend"])
+            if not (isinstance(record, dict) and record.get("profile") == "checked"
+                    and all(record.get(key) == "pass" for key in ("ir_verification", "allocation_checking", "compilation"))):
+                unresolved = True
         rust = observation.get("rust_run")
         if rust is not None:
             require(isinstance(rust, dict) and rust.get("backend_verified") is True
@@ -92,8 +103,19 @@ def case_report(value):
             require(process_passed(observation.get("process")), "Process evidence is incomplete")
         compilation = observation.get("compile_process")
         require(compilation is None or process_passed(compilation), "Compilation evidence conflicts with pass")
-    require(not passed or execution_seen, "A pass case lacks runtime output evidence")
-    return "pass" if passed else "non_success"
+    if failed:
+        return "failed"
+    if unresolved:
+        return "unverified"
+    if not execution_seen:
+        require(value.get("outcome") == "unverified" and value.get("passed") is False,
+                "A pass case lacks runtime output evidence")
+        return "unverified"
+    return "pass"
+
+
+def case_report(value):
+    return "pass" if _case_class(value) == "pass" else "non_success"
 
 
 def campaign(value):
@@ -106,12 +128,21 @@ def campaign(value):
     results = value.get("results")
     require(requested > 0 and completed <= requested, "Campaign progress is invalid")
     require(isinstance(results, list) and len(results) == completed, "Case evidence is incomplete")
-    verdicts = [case_report(result) for result in results]
-    require(passed == verdicts.count("pass") and failed == verdicts.count("non_success")
-            and passed + failed == completed, "Campaign totals conflict with case evidence")
+    observed = {"pass": 0, "failed": 0, "unverified": 0}
+    for result in results:
+        observed[_case_class(result)] += 1
+    if "unverified_cases" in value:
+        unverified = value["unverified_cases"]
+        require(type(unverified) is int and unverified == observed["unverified"],
+                "The unverified count conflicts with case evidence")
+    else:
+        # Historical reports count every non-pass case under failed_cases.
+        observed["failed"] += observed["unverified"]
+    require(passed == observed["pass"] and failed == observed["failed"],
+            "Campaign totals conflict with case evidence")
     if completed != requested:
         return "incomplete"
-    return "pass" if failed == 0 else "non_success"
+    return "pass" if passed == requested else "non_success"
 
 
 def benchmark(value):

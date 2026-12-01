@@ -76,21 +76,25 @@ fn collect_manifests(
 ) -> Result<()> {
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
-        if entry.file_type()?.is_dir() {
-            if [".git", ".tools", "target", "buck-out", "vendor"]
-                .iter()
-                .any(|n| entry.file_name() == *n)
-                || entry.file_name().to_string_lossy().starts_with("bazel-")
+        let path = entry.path();
+        let name = path.file_name().context("The manifest entry has no name")?;
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            if matches!(
+                name.to_str(),
+                Some(".git" | ".tools" | "buck-out" | "vendor")
+            ) || name == "target" && (directory == root || crate::storage::has_cache_tag(&path))
+                || name.as_encoded_bytes().starts_with(b"bazel-")
             {
                 continue;
             }
-            collect_manifests(root, &entry.path(), files)?;
-        } else if entry.file_type()?.is_file()
-            && (entry.file_name() == "Cargo.toml" || entry.path() == root.join("Cargo.lock"))
+            collect_manifests(root, &path, files)?;
+        } else if kind.is_file()
+            && (name == "Cargo.toml" || directory == root && name == "Cargo.lock")
         {
             files.insert(
-                entry.path().strip_prefix(root)?.to_owned(),
-                blake3::hash(&fs::read(entry.path())?).to_hex().to_string(),
+                path.strip_prefix(root)?.to_owned(),
+                blake3::hash(&fs::read(&path)?).to_hex().to_string(),
             );
         }
     }
@@ -1604,6 +1608,24 @@ fn build_bazel(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snapshot_manifests_include_nested_target_packages() -> Result<()> {
+        let temporary = tempfile::tempdir()?;
+        let root = temporary.path();
+        let package = Path::new("packages/target/Cargo.toml");
+        let manifest = b"[workspace]\nresolver = '2'\n";
+        for relative in [package, Path::new("target/generated/Cargo.toml")] {
+            let path = root.join(relative);
+            fs::create_dir_all(path.parent().unwrap())?;
+            fs::write(path, manifest)?;
+        }
+        let mut files = BTreeMap::new();
+        collect_manifests(root, root, &mut files)?;
+        let digest = blake3::hash(manifest).to_hex().to_string();
+        assert_eq!(files, BTreeMap::from([(package.to_owned(), digest)]));
+        Ok(())
+    }
 
     fn optional_native_setup() -> Result<Setup> {
         let path = std::env::var_os("COMPILER_LAB_NATIVE_SETUP")

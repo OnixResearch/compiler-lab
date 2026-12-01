@@ -4,9 +4,14 @@ use serde_json::{Value, json};
 
 pub(super) fn inspect(bytes: &[u8], darwin: bool) -> Result<(Vec<u8>, Value)> {
     let file = object::File::parse(bytes)?;
+    let expected = if cfg!(target_arch = "x86_64") {
+        object::Architecture::X86_64
+    } else {
+        object::Architecture::Aarch64
+    };
     ensure!(
-        file.architecture() == object::Architecture::Aarch64,
-        "The object is not AArch64"
+        file.architecture() == expected,
+        "The object does not have the native machine type"
     );
     ensure!(file.is_little_endian(), "The object is not little-endian");
     ensure!(

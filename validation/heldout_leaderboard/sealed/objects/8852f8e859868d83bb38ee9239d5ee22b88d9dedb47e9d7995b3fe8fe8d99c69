@@ -1,0 +1,10 @@
+.text
+.p2align 2
+.globl _candidate
+_candidate:
+L0:
+  ror	x6, x1, #0x2f
+L4:
+  add	x0, x0, x6
+L8:
+  ret

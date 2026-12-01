@@ -1,0 +1,16 @@
+{
+  "supervisor_sha256": "d5cbd798ed15dc16a5a3177035cbb4d940cfd171ee20346ff331230b603b738f",
+  "host_sha256": "1e993fe94ff0babc563af172466bfe00f418c6a3f96289c70eb1f11b2726046d",
+  "pinned_cpu": 0,
+  "clock": "Python time.monotonic_ns in the supervisor process. macOS reads mach_absolute_time.",
+  "clock_scope": "Supervisor dispatch write to worker completion read. Includes the pipe round trip and the worker validation loop.",
+  "reset_policy": "One worker process for each schedule row. The supervisor resets the count at the start of each evidence stream.",
+  "load_policy": "Shared macOS host. Two VMs, a browser, and rustc builds run during this attempt. The supervisor records the load average. No exclusive-host claim.",
+  "frequency_policy": "macOS default frequency scaling. The host gives no fixed-frequency control.",
+  "batch_repetitions": 65536,
+  "timeout_ns": 5000000000,
+  "warmup_pairs": 5,
+  "timed_pairs": 30,
+  "bootstrap_seed": 20261130,
+  "bootstrap_resamples": 2000
+}

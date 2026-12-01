@@ -56,6 +56,23 @@ struct Tool {
     source_revision: String,
 }
 
+#[derive(Debug, Clone, Copy)]
+enum Checker<'a> {
+    Producer(&'a str),
+    OfficialExport,
+    Nanoda,
+}
+
+impl Checker<'_> {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Producer(_) => "official",
+            Self::OfficialExport => "official-export",
+            Self::Nanoda => "nanoda",
+        }
+    }
+}
+
 /// Recheck an existing module. No source proof or compiler replacement enters this API.
 pub fn check(
     session: &mut Session,
@@ -167,36 +184,25 @@ fn check_inner(
     let closure = inspect_export(&artifact, declarations, &profile.format, true)?;
     let artifact_sha256 = sha256(&artifact)?;
     let official = official_export(session, profile, &root, paths, &artifact, "proof", false)
-        .unwrap_or_else(|error| checker_error("official-export", false, error));
+        .unwrap_or_else(|error| checker_error(Checker::OfficialExport, false, error));
     let mut producer_replay = pinned_command(profile, &profile.leanchecker.path, &project, paths)?;
     producer_replay.args(["--fresh", "--verbose", module]);
     let producer_replay = measured(
         session,
         "lean-recheck-producer-proof",
         producer_replay,
-        "official",
+        Checker::Producer(module),
         false,
     )
-    .unwrap_or_else(|error| checker_error("official", false, error));
+    .unwrap_or_else(|error| checker_error(Checker::Producer(module), false, error));
     let independent = nanoda(session, profile, &root, paths, &artifact, "proof", false)
-        .unwrap_or_else(|error| checker_error("nanoda", false, error));
+        .unwrap_or_else(|error| checker_error(Checker::Nanoda, false, error));
     let verdicts = [
         official["verdict"].as_str().unwrap_or("error"),
         independent["verdict"].as_str().unwrap_or("error"),
     ];
-    let pairs = control_verdicts
-        .iter()
-        .map(|pair| [pair[0].as_str(), pair[1].as_str()])
-        .collect::<Vec<_>>();
-    let (mut outcome, mut disagreement) = recheck_outcome(verdicts, &pairs);
     let producer_verdict = producer_replay["verdict"].as_str().unwrap_or("error");
-    disagreement |= (producer_verdict == "rejected" && verdicts.contains(&"accepted"))
-        || (producer_verdict == "accepted" && verdicts.contains(&"rejected"));
-    if disagreement {
-        outcome = "checker-disagreement";
-    } else if outcome == "accepted" && producer_verdict != "accepted" {
-        outcome = "producer-replay-failure";
-    }
+    let (outcome, disagreement) = recheck_outcome(verdicts, producer_verdict, &control_verdicts);
     // Detect checker or runtime replacement before a positive verdict escapes.
     authenticate_profile(profile, toolchain.trim())?;
     ensure!(
@@ -277,7 +283,7 @@ fn nanoda(
         session,
         &format!("lean-recheck-nanoda-{suffix}"),
         command,
-        "nanoda",
+        Checker::Nanoda,
         control,
     )?;
     record["configuration"] = json!({"path":config});
@@ -341,7 +347,7 @@ fn measured(
     session: &mut Session,
     label: &str,
     original: Command,
-    implementation: &str,
+    checker: Checker<'_>,
     control: bool,
 ) -> Result<Value> {
     let mut timed = Command::new("/usr/bin/time");
@@ -364,7 +370,7 @@ fn measured(
         }
     }
     let result = session.run(label, &mut timed)?;
-    let verdict = checker_verdict(implementation, &result);
+    let verdict = checker_verdict(checker, &result);
     let memory = result.stderr.lines().find_map(|line| {
         if cfg!(target_os = "macos") && line.contains("maximum resident set size") {
             line.split_whitespace().next()?.parse::<u64>().ok()
@@ -385,15 +391,26 @@ fn measured(
         verdict
     };
     Ok(
-        json!({"implementation":implementation,"role":if control {"invalid-control"} else {"proof"},
+        json!({"implementation":checker.name(),"role":if control {"invalid-control"} else {"proof"},
         "verdict":verdict,"elapsed_ms":result.elapsed_ms,"peak_rss_bytes":memory,
-        "axiom_audit":if implementation=="nanoda" {json!({"mode":"enforced-allowlist","allowed":ALLOWED})}
+        "axiom_audit":if matches!(checker, Checker::Nanoda) {json!({"mode":"enforced-allowlist","allowed":ALLOWED})}
             else {json!({"mode":"not-supported","detail":"leanchecker replays axioms. The export closure audit supplies the separate policy result."})},
         "process":result}),
     )
 }
 
-fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str {
+fn reports_positive_count(stdout: &str, prefix: &str, suffix: &str) -> bool {
+    stdout.lines().any(|line| {
+        line.strip_prefix(prefix)
+            .and_then(|tail| tail.strip_suffix(suffix))
+            .is_some_and(|count| {
+                count.as_bytes().first().is_some_and(u8::is_ascii_digit)
+                    && count.parse::<std::num::NonZeroU64>().is_ok()
+            })
+    })
+}
+
+fn checker_verdict(checker: Checker<'_>, result: &ProcessOutput) -> &'static str {
     match result.status {
         ProcessStatus::Timeout => return "timeout",
         ProcessStatus::StorageLimit => return "storage-limit",
@@ -406,25 +423,32 @@ fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str
     {
         return "error";
     }
-    let lower = result.stderr.to_lowercase();
-    let positive = if implementation == "nanoda" {
-        result.stdout.lines().any(|line| {
-            line.starts_with("Checked ")
-                && line.ends_with(" declarations with no errors")
-                && !line.starts_with("Checked 0 ")
+    if let Checker::Producer(module) = checker
+        && !result.stdout.lines().any(|line| {
+            line.strip_prefix("replaying ")
+                .and_then(|rest| rest.strip_suffix(" with --fresh"))
+                == Some(module)
         })
-    } else if implementation == "official-export" {
-        result.stdout.lines().any(|line| {
-            line.starts_with("COMPILER_LAB_KERNEL_ACCEPTED: ")
-                && line.ends_with(" declarations")
-                && !line.starts_with("COMPILER_LAB_KERNEL_ACCEPTED: 0 ")
-        })
-    } else {
-        result.stdout.contains("replaying ") && result.stdout.contains(" with --fresh")
-    };
+    {
+        return "error";
+    }
+    if process_passed(result) {
+        let positive = match checker {
+            Checker::Nanoda => {
+                reports_positive_count(&result.stdout, "Checked ", " declarations with no errors")
+            }
+            Checker::OfficialExport => reports_positive_count(
+                &result.stdout,
+                "COMPILER_LAB_KERNEL_ACCEPTED: ",
+                " declarations",
+            ),
+            Checker::Producer(_) => true,
+        };
+        return if positive { "accepted" } else { "error" };
+    }
     let rejected = result.exit_code.is_some_and(|code| code != 0)
-        && if implementation == "nanoda" {
-            [
+        && match checker {
+            Checker::Nanoda => [
                 "assertion failed: self.def_eq(u, v)",
                 "assertion failed: !ctx.has_nested_pfx(ctor_data.info.ty, nested_pfx)",
                 "assertion failed: self.which_valid_ind_app(",
@@ -437,45 +461,50 @@ fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str
                 "Error: export file declares unpermitted axiom",
             ]
             .iter()
-            .any(|message| result.stderr.contains(message))
-        } else if implementation == "official-export" {
-            result
+            .any(|message| result.stderr.contains(message)),
+            Checker::OfficialExport => result
                 .stderr
                 .lines()
-                .any(|line| line.starts_with("COMPILER_LAB_KERNEL_REJECTED: "))
-        } else {
-            lower.contains("type mismatch") && lower.contains("kernel")
+                .any(|line| line.starts_with("COMPILER_LAB_KERNEL_REJECTED: ")),
+            Checker::Producer(_) => {
+                let lower = result.stderr.to_lowercase();
+                lower.contains("type mismatch") && lower.contains("kernel")
+            }
         };
-    if process_passed(result) && positive {
-        "accepted"
-    } else if rejected {
-        "rejected"
-    } else {
-        "error"
-    }
+    if rejected { "rejected" } else { "error" }
 }
 
-fn recheck_outcome(verdicts: [&str; 2], controls: &[[&str; 2]]) -> (&'static str, bool) {
-    let disagreement = (verdicts.contains(&"accepted") && verdicts.contains(&"rejected"))
-        || controls
-            .iter()
-            .any(|pair| pair.contains(&"accepted") && pair.contains(&"rejected"));
+fn recheck_outcome(
+    verdicts: [&str; 2],
+    producer: &str,
+    controls: &[[impl AsRef<str>; 2]],
+) -> (&'static str, bool) {
+    let disagreement = (producer == "accepted" || verdicts.contains(&"accepted"))
+        && (producer == "rejected" || verdicts.contains(&"rejected"))
+        || controls.iter().any(|[left, right]| {
+            matches!(
+                (left.as_ref(), right.as_ref()),
+                ("accepted", "rejected") | ("rejected", "accepted")
+            )
+        });
     let outcome = if disagreement {
         "checker-disagreement"
     } else if controls.len() != CONTROL_COUNT
         || controls
             .iter()
-            .any(|pair| pair != &["rejected", "rejected"])
+            .any(|[left, right]| left.as_ref() != "rejected" || right.as_ref() != "rejected")
     {
         "invalid-control-failure"
-    } else if verdicts == ["accepted", "accepted"] {
+    } else if verdicts == ["accepted", "accepted"] && producer == "accepted" {
         "accepted"
-    } else if verdicts.contains(&"timeout") {
+    } else if producer == "timeout" || verdicts.contains(&"timeout") {
         "timeout"
-    } else if verdicts.contains(&"storage-limit") {
+    } else if producer == "storage-limit" || verdicts.contains(&"storage-limit") {
         "storage-limit"
     } else if verdicts.contains(&"rejected") {
         "proof-failure"
+    } else if verdicts == ["accepted", "accepted"] {
+        "producer-replay-failure"
     } else {
         "unavailable"
     };

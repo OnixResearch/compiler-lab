@@ -1,0 +1,6 @@
+[
+  {
+    "content": "Emit the complete AArch64 assembly function. Use no explanation.\n{\"abi\":\"apple_aarch64\",\"entry\":\"_candidate\",\"source\":\"#[inline(never)]\\npub extern \\\"C\\\" fn candidate(mut x: u64, y: u64) -> u64 {\\n    x ^ y.rotate_left(17)\\n}\\n\",\"specification\":{\"arithmetic\":\"wrapping\",\"final_rule\":\"x XOR rotate_left_u64(y,17), modulo 2^64\",\"schema\":1,\"shift_mask\":63,\"steps\":[],\"word_bits\":64},\"target\":\"aarch64-apple-darwin\",\"target_features\":[\"has_lse=1\",\"has_pauth=1\",\"has_fp16=1\",\"has_dotprod=1\",\"has_i8mm=1\",\"sign_return_address_all=0\",\"sign_return_address=0\",\"sign_return_address_with_bkey=1\",\"use_bti=0\",\"use_csdb=0\"]}",
+    "role": "user"
+  }
+]

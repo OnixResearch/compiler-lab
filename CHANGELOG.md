@@ -2,6 +2,64 @@
 
 ## Unreleased
 
+- Freeze an operation mask for `generate`, `run`, and `guided`. Reject an empty, duplicate, unknown, or partial selection before the first trial.
+- Record the mask and trial identity in campaign and guided reports and decisions. Add `operation-mask.json` to each retained bundle.
+- Reject a changed mask, changed case bytes, or a binding from another mask during replay and reduction. Keep the original mask in reduced evidence.
+- Decode old configurations and bundles without a mask field.
+- Check the selected release executable against Cargo metadata. Reject stale package versions.
+- Pin the lane package outputs for the current Nix system. Reject missing or extra manifest entries and check the LLVM `dev` output at its actual link.
+- Run the four pinned lanes with the executable from the Cargo build report. Support a separate target directory and macOS Bash 3.2.
+- Build both lane runner paths from recorded package outputs. Pin the Rocq and OCaml library paths instead of scanning extra checkout directories.
+- Run boundary tests from the runner's checkout. Reject an empty test run and preserve the Cargo exit status on failure.
+- Check all three direct Cargo corpus tests. Reject empty, filtered, or incomplete Mantle workspace test results.
+- Preserve source fixtures in nested `target` directories. Exclude tagged Cargo caches and root Nix result links from build-system snapshots.
+- Report the native status and command record for a direct Cargo reference failure. Retain the revision, exit code, and diagnostic.
+- Use the same build stage for the outcome and diagnostic. Keep the first failure of equal priority across stages and adapters.
+- Check both the process timeout and script entry for the direct Cargo timeout control. Record the control match before the next build.
+- Keep the failed validation outcome and detail in `before_storage_check` when the final storage check also fails.
+- Use the final pass result for the CLI verdict when a validation report has no outcome label.
+- Accept storage diagnostics in the statement-audit result schema. Reject a pass with a storage error.
+- Use one final storage measurement for the validation verdict and `storage.json`. Keep the used and free byte counts consistent.
+- Reject a statement audit if its proof directions report different sets of imported modules. Ignore list order.
+- Add the kernel receipt hash to statement-audit case evidence. Check the receipt and case evidence hashes in the pilot.
+- Preserve producer replay timeouts and storage stops. Do not count an incomplete kernel recheck as a statement-audit proof refusal.
+- Accept a Lean checker success record from Nanoda or official export replay only if its declaration count is a positive decimal integer.
+- Check the full producer replay line for the requested Lean module. A record for another module cannot establish proof acceptance or rejection.
+- Report `harness_error` if a statement-audit proof direction omits a direct import from the frozen manifest.
+- Preserve a SemantEq proof-audit `ERROR` as `harness_error`, even if the auditor did not select theorem roles. Do not count it as a negative control.
+- Reject `--case` and `--proofs` on a statement-audit repair corpus run. A mixed selection cannot satisfy a corpus control.
+- Check the supplied statement-audit fixture hash before SemantEq setup. A stale submission reports `harness_error` even without the optional tools.
+- Reject an empty or whitespace-only supplied proof before SemantEq runs. Report the file and proof direction instead of a successful negative control.
+- Check the native statement-audit report against the requested mode. Each direction with a verdict must report its exact requested proof term.
+- Stop the native statement audit on evidence I/O errors. A fixture write failure cannot count as a proof refusal.
+- Check completed statement-audit search verdicts against both direction results. Missing or contradictory search evidence cannot satisfy a negative control.
+- Bind each statement-audit search record to its selected proof and direction. Missing, extra, or substituted proof records give `harness_error`.
+- Check each statement-audit verdict against the exact path and contents of its proof fixture. A verdict for another case cannot satisfy a negative control.
+- Check the retained proof file for each native statement-audit refusal. A missing or different file gives `harness_error` and cannot satisfy a negative control.
+- Check statement-audit verdicts against their diagnostics. Include the proof direction and first failure reason in the case report for a `FAIL` without a separate native refusal.
+- Check for matching integer returns before Wasm adapter fault reduction or replay.
+- Add a numeric Wasm corpus and report fuel exhaustion apart from agreement.
+- Check runtime Wasm `f32.add` result bits against SoftFloat 3e and replay the comparison.
+- Check each ABI Cafe function result before accepting the call direction or summary.
+- Check four- and five-field `f32` records across the Darwin arm64 C ABI in both call directions.
+- Protect the LLVM pipeline replay reference before work cleanup. Report a missing held-out case as a mismatch.
+- Measure x86-64 LLVM function bytes separately from file and section sizes for both pipeline fixtures.
+- Check native vector loops against the scalar model at every prefix length. Bind vector coverage to the exact loop remark.
+- Measure omitted writes in bounded-buffer cases. Distinguish detected writes, overwritten writes, and other undetected writes.
+- Report exact teacher byte matches across dataset splits without changing split membership. Distinguish absent matches from incomplete evidence.
+- Check one shared Java class in three HotSpot modes. Report C2 installation and later runtime events separately from model agreement.
+- Check optimized LLDB stops against exact fixture markers before local values. Distinguish unavailable locals from incorrect readable values.
+- Count a campaign case as failed if any backend fails. Keep unresolved cases separate and identify the failed backend in the case report.
+- Append each campaign case once. Publish a progress checkpoint after each case and one complete `campaign.json` at the end.
+- Reduce retained Verilog witnesses by input only. Replay the original reference program and exact module on the reduced inputs.
+- Accept the Noble wrong-fold control only if Alive2 refutes the LLVM pair. A missing report or a concrete disagreement alone cannot satisfy the control.
+- Check external driver paths and BLAKE3 digests before a benchmark comparison. Use `--allow-cross-compiler` to compare different known drivers.
+- Select the exported `.#compiler-lab` package in the Linux and macOS CI package check.
+- Run documentation subprocess checks against the CLI that Cargo builds for the selected target directory. Use the project shell for the Rocq and F* checks.
+- Bind diagnostic suggestions to the source digest and check a rustc `E0384` edit.
+- Accept expected compiler errors and check recovery across a module rename.
+- Compare Rust constant and runtime switch results with the case model at O0 and O3.
+
 ## 0.1.1
 - Rewrite a schema-1 Case with egglog.
 - Reduce a schema-1 Case with egglog.

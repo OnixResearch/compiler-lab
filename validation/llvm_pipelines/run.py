@@ -12,12 +12,17 @@ import sys
 import time
 from pathlib import Path
 
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from validation.llvm_pipelines.function_extent import measure_object
+
 SCHEMA = "compiler-lab.llvm-pipelines-receipt/v1"
 ROOT = Path(__file__).resolve().parent.parent.parent
 TRIPLE = "x86_64-unknown-linux-gnu"
 DATA_LAYOUT = (
     "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 )
+OBJECT_FLAGS = (f"-mtriple={TRIPLE}", "-filetype=obj")
 PIPELINES = [
     ("identity", None),
     ("default-o2", "default<O2>"),
@@ -74,28 +79,151 @@ def request_for(source, target, control=None, entry="add"):
     }
 
 
+def uses_work_tree(reference, work):
+    try:
+        work_stat = work.stat()
+    except FileNotFoundError:
+        return False
+    # Cleanup can remove a link on the reference path even if its target is outside work.
+    pending = [reference]
+    seen = set()
+    while pending:
+        path = pending.pop()
+        for entry in (path, *path.parents):
+            if entry in seen:
+                break
+            seen.add(entry)
+            if os.path.samestat(entry.stat(), work_stat):
+                return True
+            if entry.is_symlink():
+                pending.append(entry.parent / entry.readlink())
+    return False
+
+
+def load_reference(reference, out, work):
+    # r[impl pipeline_replay.reference]
+    reference = Path(reference).absolute()
+    try:
+        target = reference.resolve(strict=True)
+        if target == out.resolve() or (out.exists() and out.samefile(target)):
+            raise ValueError(f"{out} identifies the replay reference. Select a distinct --out.")
+        if uses_work_tree(reference, work):
+            raise ValueError(f"Keep --replay outside the work directory {work}.")
+        saved = json.loads(target.read_bytes())
+        if not isinstance(saved, dict):
+            raise ValueError("Expected a JSON receipt object.")
+    except (OSError, RuntimeError, ValueError) as error:
+        sys.exit(f"Cannot use --replay {reference}: {error}")
+    return saved
+
+
+def llvm_identity(program, timeout):
+    path = shutil.which(str(program))
+    if path is None:
+        return {"status": "unavailable", "detail": f"No executable: {program}"}
+    path = Path(path).absolute()
+    try:
+        result = run([path, "--version"], timeout)
+        version = next((line.strip() for line in result.stdout.splitlines() if "LLVM version " in line), None)
+        if result.returncode or not version:
+            return {"status": "unavailable", "path": str(path), "detail": "No LLVM version"}
+        return {"path": str(path), "version": version, "sha256": digest(path)}
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return {"status": "unavailable", "path": str(path), "detail": str(error)}
+
+
+def measurement_profile(args):
+    opt = llvm_identity(args.opt, args.timeout)
+    llc = llvm_identity(args.llc, args.timeout)
+    reader = args.llvm_readobj or Path(llc.get("path", "llc")).with_name("llvm-readobj")
+    settings = {"target": TRIPLE, "data_layout": DATA_LAYOUT, "opt": opt, "opt_flags": ["-S"],
+                "llc": llc, "llc_flags": list(OBJECT_FLAGS)}
+    key = None
+    if "sha256" in opt and "sha256" in llc:
+        key = hashlib.sha256(json.dumps(settings, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return {"schema": "compiler-lab.llvm-function-bytes/v1", "settings": settings, "profile_sha256": key,
+            "reader": llvm_identity(reader, args.timeout), "fixtures": {}}
+
+
+def compare_extent(baseline, candidate):
+    # r[impl function_bytes.comparison]
+    if baseline["status"] != "measured" or candidate["status"] != "measured":
+        return {"status": "unavailable", "detail": "Both objects need a measured function"}
+    if (baseline["entry"] != candidate["entry"] or not baseline.get("profile_sha256")
+            or baseline["profile_sha256"] != candidate.get("profile_sha256")):
+        return {"status": "unavailable", "detail": "The entry or code generation settings do not match"}
+    return {"status": "compared",
+            "same_object_size": baseline["object_bytes"] == candidate["object_bytes"],
+            "same_section_size": baseline["section"]["bytes"] == candidate["section"]["bytes"],
+            "same_function_size": baseline["function"]["bytes"] == candidate["function"]["bytes"],
+            "same_function_sha256": baseline["function"]["sha256"] == candidate["function"]["sha256"]}
+
+
+def emit_objects(args, source, entry, ir_dir, work, prefix, profile):
+    sizes, rows = {}, {}
+    reader = profile["reader"]
+    for name, passes in PIPELINES:
+        ir = ir_dir / f"{name}.ll"
+        obj = work / f"{prefix}{name}.o"
+        result = run([args.llc, *OBJECT_FLAGS, str(ir), "-o", str(obj)], args.timeout)
+        if result.returncode or not obj.is_file():
+            sizes[name] = {"outcome": "tool-failure", "stderr": result.stderr.strip()[-200:]}
+            row = {"status": "unavailable", "entry": entry, "detail": "llc did not emit the object"}
+        else:
+            path = str(obj.relative_to(ROOT))
+            sizes[name] = {"path": path, "bytes": obj.stat().st_size}
+            row = measure_object(obj, entry, reader["path"] if "sha256" in reader else None, args.timeout)
+            row["path"] = path
+        rows[name] = {**row, "pipeline": passes or "identity", "ir_sha256": digest(ir),
+                      "profile_sha256": profile["profile_sha256"]}
+    profile["fixtures"][entry] = {
+        "input_sha256": digest(source), "objects": rows,
+        "vs_identity": {name: compare_extent(rows["identity"], row) for name, row in rows.items() if name != "identity"},
+    }
+    return sizes
+
+
+def replay_checks(reference, fresh):
+    # r[impl pipeline_replay.comparison]
+    fields = ("schema", "input", "outputs", "pairs", "control", "controls")
+    checks = {key: key in reference and reference[key] == fresh[key] for key in fields}
+
+    def without_times(block):
+        if isinstance(block, dict):
+            return {key: value for key, value in block.items() if key != "times"}
+        return block
+
+    checks["held_out"] = ("held_out" in reference
+                          and without_times(reference["held_out"]) == without_times(fresh["held_out"]))
+    if "function_bytes" in reference:
+        checks["function_bytes"] = "function_bytes" in fresh and reference["function_bytes"] == fresh["function_bytes"]
+    return checks
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--opt", default="opt")
     parser.add_argument("--llc", default="llc")
+    parser.add_argument("--llvm-readobj", help="Object inspector. Default: llvm-readobj beside llc.")
     parser.add_argument("--clang", default="clang")
     parser.add_argument("--compiler-lab", default="target/debug/compiler-lab")
     parser.add_argument("--out", default="validation/llvm_pipelines/receipt.json")
     parser.add_argument("--timeout", type=float, default=120)
-    parser.add_argument("--replay", default="")
+    parser.add_argument("--replay", metavar="RECEIPT", help="Compare with a saved receipt. Use a distinct --out.")
     parser.add_argument("--held-out", action="store_true")
     args = parser.parse_args()
     lane = Path(__file__).resolve().parent
     out = Path(args.out)
     if not out.is_absolute():
         out = ROOT / out
+    work = ROOT / "runs" / "llvm-pipelines"
+    previous = load_reference(args.replay, out, work) if args.replay else None
     compiler_lab = Path(args.compiler_lab)
     if not compiler_lab.is_absolute():
         compiler_lab = ROOT / compiler_lab
     if not compiler_lab.is_file():
         sys.exit(f"missing compiler-lab: {compiler_lab}")
 
-    work = ROOT / "runs" / "llvm-pipelines"
     shutil.rmtree(work, ignore_errors=True)
     pair_dir = work / "pair"
     pair_dir.mkdir(parents=True)
@@ -124,27 +252,8 @@ def main():
             "sha256": digest(target),
         }
 
-    sizes = {}
-    for name in ("identity", "default-o2", "mem2reg-instcombine", "simplifycfg-instcombine"):
-        obj = work / f"{name}.o"
-        result = run(
-            [
-                args.llc,
-                "-filetype=obj",
-                str(pair_dir / f"{name}.ll"),
-                "-o",
-                str(obj),
-            ],
-            args.timeout,
-        )
-        sizes[name] = (
-            {
-                "path": str(obj.relative_to(ROOT)),
-                "bytes": obj.stat().st_size,
-            }
-            if result.returncode == 0 and obj.is_file()
-            else {"outcome": "tool-failure", "stderr": result.stderr.strip()[-200:]}
-        )
+    measurements = measurement_profile(args)
+    sizes = emit_objects(args, source, "add", pair_dir, work, "", measurements)
 
     host = platform.machine()
     runtime = {"host": host, "outcome": "unsupported"}
@@ -263,18 +372,7 @@ def main():
                 "path": str(target.relative_to(ROOT)),
                 "sha256": digest(target),
             }
-        held_sizes = {}
-        for name in ("identity", "default-o2", "mem2reg-instcombine", "simplifycfg-instcombine"):
-            obj = work / f"held-{name}.o"
-            result = run(
-                [args.llc, "-filetype=obj", str(held_dir / f"{name}.ll"), "-o", str(obj)],
-                args.timeout,
-            )
-            held_sizes[name] = (
-                {"path": str(obj.relative_to(ROOT)), "bytes": obj.stat().st_size}
-                if result.returncode == 0 and obj.is_file()
-                else {"outcome": "tool-failure"}
-            )
+        held_sizes = emit_objects(args, held_source, "mul", held_dir, work, "held-", measurements)
         held_pairs = []
         for name in ("identity", "default-o2", "mem2reg-instcombine", "simplifycfg-instcombine"):
             request = request_for(held_dir / "source.ll", held_dir / f"{name}.ll", entry="mul")
@@ -371,6 +469,7 @@ def main():
         "outputs": outputs,
         "times": times,
         "sizes": sizes,
+        "function_bytes": measurements,
         "runtime": runtime,
         "held_out": held_out,
         "pairs": pairs,
@@ -379,41 +478,30 @@ def main():
         "limits": [
             "This host has no independent LLVM pair checker. The relations stay unproved.",
             "The boundary checks use one two-i64-to-i64 function.",
-            "Runtime and size comparisons are not part of this slice.",
+            "Function sizes and digests cover relocatable x86-64 symbol bytes, not linked behavior or speed.",
             "The pipeline set is small and deterministic.",
         ],
     }
+    checks = replay_checks(previous, receipt) if previous is not None else None
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(receipt, indent=2) + "\n")
-    if args.replay:
-        previous = json.loads(Path(args.replay).read_text())
-        checks = {
-            "schema": previous.get("schema") == SCHEMA,
-            "input": previous.get("input") == receipt["input"],
-            "outputs": previous.get("outputs") == outputs,
-            "pairs": previous.get("pairs") == pairs,
-            "control": previous.get("control") == control,
-            "controls": previous.get("controls") == controls,
-            "held_out": {
-                key: value
-                for key, value in ((held_out or {})).items()
-                if key != "times"
-            }
-            == {
-                key: value
-                for key, value in ((previous.get("held_out") or {})).items()
-                if key != "times"
-            },
-        }
+    if checks is not None:
+        if "function_bytes" not in checks:
+            print("Replay reference contains no function-byte measurements. Only the original replay fields compare.")
         ok = all(checks.values())
         print(f"replay: {ok}, checks={checks}")
         if not ok:
-            sys.exit(1)
+            field = next(key for key, matches in checks.items() if not matches)
+            sys.exit(f"replay mismatch: {field}")
     print(
         "LLVM pipelines: "
         + ", ".join(f"{pair['name']}={pair['outcome']}" for pair in pairs)
         + f", control={control['outcome']}, controls={controls}"
     )
+    for entry, fixture in measurements["fixtures"].items():
+        summary = [f"{name}={row['function']['bytes'] if row['status'] == 'measured' else 'unavailable'}"
+                   for name, row in fixture["objects"].items()]
+        print(f"{entry} function bytes: " + ", ".join(summary))
     print(f"wrote {out}")
 
 

@@ -183,7 +183,9 @@ fn is_run_directory(path: &Path) -> bool {
     (path.join("guided.json").is_file()
         && path.join("instrumentation").is_dir()
         && path.join("config.json").is_file())
-        || (path.join("campaign.json").is_file() && path.join("work").is_dir())
+        || (path.join("work").is_dir()
+            && (path.join("campaign.json").is_file()
+                || path.join("campaign-progress.json").is_file()))
         || (path.join("coverage.json").is_file()
             && path.join("storage.json").is_file()
             && path.join("command.json").is_file())
@@ -198,12 +200,7 @@ fn is_cache_directory(path: &Path) -> bool {
     {
         return true;
     }
-    regular_file(&path.join("CACHEDIR.TAG"))
-        .and_then(|mut file| {
-            let count = file.read(&mut prefix)?;
-            Ok(prefix[..count].starts_with(b"Signature: 8a477f597d28d172789f06886806bc55"))
-        })
-        .unwrap_or(false)
+    compiler_lab::storage::has_cache_tag(path)
 }
 
 pub(crate) fn run_directory(out: &Path) -> &Path {

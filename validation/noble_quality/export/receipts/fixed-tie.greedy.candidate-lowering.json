@@ -1,0 +1,68 @@
+{
+  "relation": "candidate-lowering",
+  "status": "semantic-validation",
+  "endpoints": [
+    "90beaa1e8cab46cb9b92f0ba0f861be1b2b5e02a28f163f9fd6c39f19147e5fb",
+    "4fc2ab57e994fed797483a40c484882704ae13ea696f948bb6a1d335b0801fd2"
+  ],
+  "terms": {
+    "input": "90beaa1e8cab46cb9b92f0ba0f861be1b2b5e02a28f163f9fd6c39f19147e5fb",
+    "budget": {
+      "rounds": 4,
+      "variants": 32,
+      "seconds": 5,
+      "smt_ms": 1000
+    },
+    "strategy": {
+      "revision": "greedy",
+      "budget": {
+        "rounds": 4,
+        "variants": 32,
+        "seconds": 5,
+        "smt_ms": 1000
+      },
+      "rules": {
+        "path": "export/greedy.rules",
+        "sha256": "975bffb15713d1286263d839d039e4e3ed193318eb6963179dab6215e9eb88a5"
+      }
+    },
+    "target": "x86_64-unknown-linux-gnu",
+    "tools": {
+      "alive-tv": {
+        "path": "export/tools/alive-tv",
+        "sha256": "de5d49c31bf24ad25694e96652be2d947dd3d15a0d089b96dea3b155956a597c"
+      },
+      "opt": {
+        "path": "export/tools/opt",
+        "sha256": "29c2359c5417e38913a91db429c2377342fb3d8d5c19df243fdc9e2f84f7180d"
+      },
+      "llc": {
+        "path": "export/tools/llc",
+        "sha256": "3e3e19d078caa6a848c4d0b939243227b11592cc01faa92cac5701e08b1f1e99"
+      },
+      "clang": {
+        "path": "export/tools/clang",
+        "sha256": "ea189341e7df1aec0f1703f472d35867b5523c50f325e306a9f52fb1312057cb"
+      },
+      "compiler-lab": {
+        "path": "export/tools/compiler-lab",
+        "sha256": "24fef87d83a0e91ae870d3396308ccea01b1de1c59215e07936e6d65d752b379"
+      }
+    },
+    "build": {
+      "path": "export/build.json",
+      "sha256": "5d6d6eeaeb1f0d52d0bbb83577ea5e8c510cc48958a7313954f9ee43f56a2a78"
+    },
+    "workload": {
+      "path": "export/workload.json",
+      "sha256": "0bf20f0af685dab49d84737754b34b55568b62a0a70b44445002060811c69c65"
+    },
+    "measurement": {
+      "protocol": "optimization-pilot-kernel-batch-v1",
+      "clock": "CLOCK_MONOTONIC_RAW",
+      "warmups": 3,
+      "samples": 15,
+      "repetitions": 4096
+    }
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "artifacts": [
+    {
+      "binary": {
+        "blake3": "ed36b6fb1b055f30d67ebf7b45699a221ed3b306cdaf0545a8f9bed00422abac",
+        "path": "/work/runs/matrix-aarch64-1/reference.bin"
+      },
+      "build_archive": "commands/000001-build-reference",
+      "elf": {
+        "class_bits": 64,
+        "endian": "little",
+        "interpreter": "/lib/ld-linux-aarch64.so.1",
+        "machine": 183
+      },
+      "execution_archive": "commands/000004-execute-reference",
+      "observed": {
+        "rows": [
+          16766776186756310186,
+          3527323263477589055,
+          818679659929228594,
+          7462184850241543965,
+          990161358886204368
+        ],
+        "witness": 1732584193
+      },
+      "optimization": 0,
+      "role": "reference"
+    },
+    {
+      "binary": {
+        "blake3": "613efdee42ae349ea1590c20ee88397635024abd742f4de3450229b0c7aeb436",
+        "path": "/work/runs/matrix-aarch64-1/candidate.bin"
+      },
+      "build_archive": "commands/000002-build-candidate",
+      "elf": {
+        "class_bits": 64,
+        "endian": "little",
+        "interpreter": "/lib/ld-linux-aarch64.so.1",
+        "machine": 183
+      },
+      "execution_archive": "commands/000005-execute-candidate",
+      "observed": {
+        "rows": [
+          16766776186756310186,
+          3527323263477589055,
+          818679659929228594,
+          7462184850241543965,
+          990161358886204368
+        ],
+        "witness": 1732584193
+      },
+      "optimization": 2,
+      "role": "candidate"
+    }
+  ],
+  "case": {
+    "blake3": "db2d76f58a750dccc97b15aec1eb4ba0c60f546ee322c1c1c642972d8e2367b0",
+    "path": "case.json"
+  },
+  "compilation_proved": true,
+  "detail": "Every one of the 25 target stages passed: manifest, case, rust-closure, linker-closure, rustc-version, rustc-version-pin, build-reference, elf-reference, build-candidate, elf-candidate, guest-loader, guest-closure, runner-closure, runner-version, runner-version-pin, launch-pin-reference, execute-reference, decode-reference, model-reference, endian-reference, launch-pin-candidate, execute-candidate, decode-candidate, model-candidate, endian-candidate.",
+  "endian_negative_control": false,
+  "evidence_mode": "emulator",
+  "execution_proved": true,
+  "expected": {
+    "rows": [
+      16766776186756310186,
+      3527323263477589055,
+      818679659929228594,
+      7462184850241543965,
+      990161358886204368
+    ],
+    "witness": 1732584193
+  },
+  "host_arch": "aarch64",
+  "host_os": "linux",
+  "libc": {
+    "blake3": "7d1e74f28ca1e5317d41af29e3b5b74526b405fbad750977534d185d401e180f",
+    "path": "/opt/guest/min-aarch64/lib/aarch64-linux-gnu/libc.so.6"
+  },
+  "libgcc": {
+    "blake3": "fa2f722c861a1098ba3b8e10a5c6ace7d83a5cb18a01de0fce89a450342dd9a4",
+    "path": "/opt/guest/min-aarch64/lib/aarch64-linux-gnu/libgcc_s.so.1"
+  },
+  "linker": {
+    "blake3": "5baca61f2ed03a252ffa64be6a07117ff365780b71ee7549c39468700bf7d34f",
+    "path": "/opt/linker/aarch64/bin/cc"
+  },
+  "loader": {
+    "blake3": "d00269d66a978ed1249c89f41c79e81f9404bc70419ba0a3b43e821d96f825fa",
+    "path": "/opt/guest/min-aarch64/lib/ld-linux-aarch64.so.1"
+  },
+  "manifest": {
+    "blake3": "8fd79c604cc835c3dcaa8097fb0ed0a243060eafe09c3231fd8112935fd2b4f5",
+    "path": "target-manifest.json"
+  },
+  "native_hardware_proof": false,
+  "observations": [
+    {
+      "detail": "Manifest agrees with the selected profile and arguments.",
+      "outcome": "pass",
+      "stage": "manifest"
+    },
+    {
+      "detail": "Saved scalar rows are recorded.",
+      "outcome": "pass",
+      "stage": "case"
+    },
+    {
+      "detail": "Rust compiler and target library closure match their pin.",
+      "outcome": "pass",
+      "stage": "rust-closure"
+    },
+    {
+      "detail": "Linker, helpers, and build sysroot match their pin.",
+      "outcome": "pass",
+      "stage": "linker-closure"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "rustc-version"
+    },
+    {
+      "detail": "Rust compiler version matches its pin.",
+      "outcome": "pass",
+      "stage": "rustc-version-pin"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "build-reference"
+    },
+    {
+      "detail": "ELF64 machine, byte order, and interpreter match the profile.",
+      "outcome": "pass",
+      "stage": "elf-reference"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "build-candidate"
+    },
+    {
+      "detail": "ELF64 machine, byte order, and interpreter match the profile.",
+      "outcome": "pass",
+      "stage": "elf-candidate"
+    },
+    {
+      "detail": "Guest interpreter exists inside the guest root.",
+      "outcome": "pass",
+      "stage": "guest-loader"
+    },
+    {
+      "detail": "Guest loader, libc, libgcc, and sysroot match their pin.",
+      "outcome": "pass",
+      "stage": "guest-closure"
+    },
+    {
+      "detail": "Static QEMU and its closure match their pin.",
+      "outcome": "pass",
+      "stage": "runner-closure"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "runner-version"
+    },
+    {
+      "detail": "QEMU version matches its pin.",
+      "outcome": "pass",
+      "stage": "runner-version-pin"
+    },
+    {
+      "detail": "The exact verified binary is ready for launch.",
+      "outcome": "pass",
+      "stage": "launch-pin-reference"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "execute-reference"
+    },
+    {
+      "detail": "Guest returned rows and a runtime witness.",
+      "outcome": "pass",
+      "stage": "decode-reference"
+    },
+    {
+      "detail": "Every guest row matches the interpreter.",
+      "outcome": "pass",
+      "stage": "model-reference"
+    },
+    {
+      "detail": "The runtime witness matches guest byte order.",
+      "outcome": "pass",
+      "stage": "endian-reference"
+    },
+    {
+      "detail": "The exact verified binary is ready for launch.",
+      "outcome": "pass",
+      "stage": "launch-pin-candidate"
+    },
+    {
+      "detail": "Process status: Success.",
+      "outcome": "pass",
+      "stage": "execute-candidate"
+    },
+    {
+      "detail": "Guest returned rows and a runtime witness.",
+      "outcome": "pass",
+      "stage": "decode-candidate"
+    },
+    {
+      "detail": "Every guest row matches the interpreter.",
+      "outcome": "pass",
+      "stage": "model-candidate"
+    },
+    {
+      "detail": "The runtime witness matches guest byte order.",
+      "outcome": "pass",
+      "stage": "endian-candidate"
+    }
+  ],
+  "outcome": "pass",
+  "passed": true,
+  "profile": {
+    "cpu": "cortex-a72",
+    "endian": "little",
+    "interpreter": "/lib/ld-linux-aarch64.so.1",
+    "machine": 183,
+    "runner": "qemu-aarch64",
+    "target": "aarch64-unknown-linux-gnu",
+    "witness": 1732584193
+  },
+  "runner": {
+    "blake3": "b9baa5c8d4dd2099af6f6a5136e92c6cc5435a25fd24bc8108a090a324a7cb4f",
+    "path": "/opt/runner/aarch64/bin/qemu-aarch64"
+  },
+  "rustc": {
+    "blake3": "7e2167ea49938581e1fee436f5d93f30f467361f1983aa82a7abf79ababcbfe2",
+    "path": "/opt/rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/bin/rustc"
+  },
+  "schema": 1,
+  "source": {
+    "blake3": "4d0a391e7f6ad38f3d2c838aa32259075a92b622a99369ccad37bca4baa43ede",
+    "path": "/work/runs/matrix-aarch64-1/saved-target.rs"
+  },
+  "target": "aarch64-unknown-linux-gnu"
+}

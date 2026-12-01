@@ -43,12 +43,117 @@
   "run": {
     "exit": 0,
     "stderr": [
-      "  compiling   profile_conv_c_repr_c_rustc_callee",
-      "  linking     profile_conv_c_repr_c_cc_calls_rustc",
-      "  running     profile_conv_c_repr_c_cc_calls_rustc",
+      "  compiling   profile_conv_c_repr_c_cc_callee",
+      "  linking     profile_conv_c_repr_c_rustc_calls_cc",
+      "  running     profile_conv_c_repr_c_rustc_calls_cc",
       "  all tests passed"
     ],
-    "work": "runs/abi-cafe/aarch64-apple-darwin"
+    "work": "runs/abi-cafe/aarch64-apple-darwin",
+    "report": "runs/abi-cafe/aarch64-apple-darwin/abi-cafe.stdout",
+    "report_sha256": "09d017d0ad1d07d7274aa643b296cd1a79334daf95a83f9419213cd0d4cfeccc"
+  },
+  "verdict": {
+    "status": "pass",
+    "pairs": {
+      "cc_calls_rustc": {
+        "make_pair": {
+          "Ok": null
+        },
+        "sum_pair": {
+          "Ok": null
+        },
+        "make_triple": {
+          "Ok": null
+        },
+        "nine_args": {
+          "Ok": null
+        }
+      },
+      "rustc_calls_cc": {
+        "make_pair": {
+          "Ok": null
+        },
+        "sum_pair": {
+          "Ok": null
+        },
+        "make_triple": {
+          "Ok": null
+        },
+        "nine_args": {
+          "Ok": null
+        }
+      }
+    },
+    "derived_summary": {
+      "num_tests": 2,
+      "num_passed": 2,
+      "num_failed": 0,
+      "num_busted": 0,
+      "num_skipped": 0
+    },
+    "conflicts": []
+  },
+  "report_controls": {
+    "tampered_value": {
+      "status": "value-error",
+      "detail": "Labeled value error",
+      "pair": "cc_calls_rustc",
+      "function": "make_pair",
+      "conflicts": [
+        "cc_calls_rustc.all_passed",
+        "cc_calls_rustc.conclusion",
+        "summary.num_passed",
+        "summary.num_failed"
+      ],
+      "expected_status": "value-error"
+    },
+    "missing_result": {
+      "status": "incomplete",
+      "detail": "4 names but 3 results",
+      "pair": "cc_calls_rustc",
+      "position": 4,
+      "expected_status": "incomplete"
+    },
+    "duplicate_name": {
+      "status": "incomplete",
+      "detail": "Duplicate function name",
+      "pair": "cc_calls_rustc",
+      "function": "make_pair",
+      "position": 4,
+      "expected_status": "incomplete"
+    },
+    "absent_results": {
+      "status": "incomplete",
+      "detail": "Both subtest_names and subtest_checks must be lists",
+      "pair": "cc_calls_rustc",
+      "expected_status": "incomplete"
+    },
+    "build_only": {
+      "status": "incomplete",
+      "detail": "Missing check stage or check output",
+      "pair": "cc_calls_rustc",
+      "expected_status": "incomplete"
+    },
+    "missing_pair": {
+      "status": "incomplete",
+      "detail": "Missing declared pair",
+      "pair": "rustc_calls_cc",
+      "expected_status": "incomplete"
+    },
+    "out_of_profile": {
+      "status": "out-of-profile",
+      "detail": "Unexpected pair, interface, or options",
+      "pair": "cc_calls_rustc",
+      "expected_status": "out-of-profile"
+    },
+    "changed_summary": {
+      "status": "inconsistent-summary",
+      "detail": "Aggregate disagrees with the comparison results",
+      "conflicts": [
+        "summary.num_skipped"
+      ],
+      "expected_status": "inconsistent-summary"
+    }
   },
   "summary": {
     "num_tests": 2,
@@ -72,6 +177,7 @@
           "repr": "C"
         }
       },
+      "conclusion": "passed",
       "ran_to": "check",
       "check": {
         "all_passed": true,
@@ -134,6 +240,7 @@
           "repr": "C"
         }
       },
+      "conclusion": "passed",
       "ran_to": "check",
       "check": {
         "all_passed": true,
@@ -262,9 +369,13 @@
   ],
   "negative_control": {
     "tampered_value": "rejected",
+    "missing_result": "rejected",
+    "duplicate_name": "rejected",
+    "absent_results": "rejected",
     "build_only": "rejected",
     "missing_pair": "rejected",
     "out_of_profile": "rejected",
+    "changed_summary": "rejected",
     "value_fixture": "detected",
     "status": "pass"
   },

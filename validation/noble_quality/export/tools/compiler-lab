@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /Users/brittonr/git/compiler-lab/target/debug/compiler-lab "$@"

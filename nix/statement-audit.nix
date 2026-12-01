@@ -1,5 +1,6 @@
 { pkgs }:
 [
+  pkgs.b3sum
   pkgs.elan
   pkgs.git
   pkgs.python3

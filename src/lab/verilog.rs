@@ -46,8 +46,8 @@ pub(super) fn run_retained(
     };
     let timeout = Duration::from_millis(config.timeout_ms);
     let module = match retained {
-        Some(text) => text.to_owned(),
-        None => emitter::module(case),
+        Some(text) => Cow::Borrowed(text),
+        None => Cow::Owned(emitter::module(case)),
     };
     let testbench = emitter::testbench(case);
     lane_records(

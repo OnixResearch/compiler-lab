@@ -17,8 +17,7 @@ on:
     - cron: "17 4 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: protocols-${{ github.workflow }}-${{ github.ref }}
@@ -26,7 +25,11 @@ concurrency:
 
 jobs:
   package:
+    permissions:
+      contents: read
     # The sandbox build proves the fileset and the library tests, which a dev shell does not.
+    # Both runners are native. ubuntu-24.04 selects x86_64-linux and macos-15 selects aarch64-darwin.
+    # The package step returns the Nix exit status. A failed package check fails this job.
     strategy:
       fail-fast: false
       matrix:
@@ -34,12 +37,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-      - name: Build the package with its library tests
-        run: nix build .#packages.default --no-link --print-out-paths
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
+      - name: Build .#compiler-lab on ${{ matrix.os }} with its library tests
+        run: nix build .#compiler-lab --no-link --print-out-paths
 
   protocols:
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -47,8 +54,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Check default protocols and compiler traces
         run: nix develop --command bash nix/protocols.sh
       - name: Hold the generator detection floors
@@ -57,9 +66,9 @@ jobs:
         run: |
           nix develop --command ./target/debug/compiler-lab run \
             --lane native --cases 2 --timeout-ms 120000 --out runs/protocols-native
-      - name: Check the CLI unit suite without the instrumented builds
+      - name: Check the CLI unit and contract suites without the instrumented builds
         # The two real-build tests need cargo-llvm-cov inputs that this job does not prepare.
-        run: nix develop --command cargo test --locked --bin compiler-lab -- --skip real_
+        run: nix develop --command cargo test --locked --bin compiler-lab --test docs_cli_contract -- --skip real_
       - name: Check language integer boundaries
         run: nix develop --command cargo test --locked --test source_languages -- --ignored
       - name: Check the extension suites and the external evidence consumer
@@ -67,6 +76,10 @@ jobs:
           nix develop --command python3 -m unittest discover -s tests -p "test_*.py"
           nix develop --command python3 examples/consume.py smoke \
             --lab ./target/debug/compiler-lab --out runs/protocols-consumer
+      - name: Check the validation inventory and compiled profiles
+        run: |
+          nix develop --command python3 nix/test-validation-inventory.py
+          nix develop --command python3 nix/validation-inventory.py target/debug/compiler-lab
       - name: Check larger actor bound
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
@@ -103,7 +116,7 @@ jobs:
             --out runs/protocols-memory
       - name: Retain protocol evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: protocols-${{ matrix.os }}-${{ github.run_attempt }}
           path: runs/protocols*
@@ -111,12 +124,16 @@ jobs:
           retention-days: 14
 
   corpus:
+    permissions:
+      contents: read
     name: Pinned corpus and consumer checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
       - name: Build the lab binary
         run: nix develop --command cargo build --locked
       - name: Run the pinned corpus
@@ -135,7 +152,7 @@ jobs:
         run: nix develop --command python3 -m unittest tests.test_consumer
       - name: Retain the corpus report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: corpus-${{ github.run_attempt }}
           path: runs/corpus-ci*

@@ -1,0 +1,14 @@
+[
+  {"name":"negative-zero", "left":"80000000", "right":"80000000", "hand":"80000000"},
+  {"name":"halfway-even-lower", "left":"3f800000", "right":"33800000", "hand":"3f800000"},
+  {"name":"halfway-even-upper", "left":"3f800001", "right":"33800000", "hand":"3f800002"},
+  {"name":"two-subnormals", "left":"00000001", "right":"00000001", "hand":"00000002"},
+  {"name":"finite-overflow", "left":"7f7fffff", "right":"7f7fffff", "hand":"7f800000"},
+  {"name":"subnormal-to-normal", "left":"007fffff", "right":"00000001"},
+  {"name":"cancellation", "left":"bf800000", "right":"3f800000"},
+  {"name":"negative-infinities", "left":"ff800000", "right":"ff800000"},
+  {"name":"different-exponents", "left":"c0529a31", "right":"37ac4b3d"},
+  {"name":"quiet-nan-left", "left":"7fc00001", "right":"3f800000", "unsupported":"NaN operand"},
+  {"name":"signaling-nan-right", "left":"00000001", "right":"7f800001", "unsupported":"NaN operand"},
+  {"name":"opposite-infinities", "left":"7f800000", "right":"ff800000", "unsupported":"opposite infinities"}
+]

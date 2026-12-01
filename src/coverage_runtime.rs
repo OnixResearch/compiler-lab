@@ -29,6 +29,7 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    /// Read live counters. Each read is atomic, but the snapshot can span updates.
     pub fn capture() -> Result<Self> {
         live::capture()
     }
@@ -139,9 +140,14 @@ fn elapsed_ns(start: Instant) -> u64 {
 static COLLECTION: Mutex<Option<CollectedCounters>> = Mutex::new(None);
 
 /// Start one replay and disable the LLVM exit-time profile writer.
-pub fn begin_collection() -> Result<()> {
+///
+/// # Safety
+/// No LLVM raw profile writer or reset may run during this call. In particular,
+/// the process must not start exit handlers until the call returns.
+pub unsafe fn begin_collection() -> Result<()> {
     let start = Instant::now();
-    prepare_worker()?;
+    // SAFETY: The caller excludes raw profile writes and resets during this call.
+    unsafe { prepare_worker()? };
     let mut collection = COLLECTION
         .lock()
         .map_err(|_| anyhow::anyhow!("The counter collection lock failed"))?;
@@ -221,8 +227,13 @@ pub fn finish_collection() -> Result<CollectedCounters> {
 }
 
 /// Disable raw profile files before the worker executes its engine.
-pub fn prepare_worker() -> Result<()> {
-    live::prepare()
+///
+/// # Safety
+/// No LLVM raw profile writer or reset may run during this call. In particular,
+/// the process must not start exit handlers until the call returns.
+pub unsafe fn prepare_worker() -> Result<()> {
+    // SAFETY: The caller excludes raw profile writes and resets during this call.
+    unsafe { live::prepare() }
 }
 
 #[cfg(not(coverage))]
@@ -238,7 +249,7 @@ mod live {
     pub(super) fn capture() -> Result<Snapshot> {
         unavailable()
     }
-    pub(super) fn prepare() -> Result<()> {
+    pub(super) unsafe fn prepare() -> Result<()> {
         unavailable()
     }
     pub(super) fn validate(_: &Snapshot) -> Result<()> {
@@ -251,7 +262,10 @@ mod live {
     use super::*;
     use std::{
         mem::{align_of, size_of},
-        sync::LazyLock,
+        sync::{
+            LazyLock, Once,
+            atomic::{AtomicU64, Ordering},
+        },
     };
 
     // LLVM 23.1.1 InstrProfData.inc. IntPtrT has pointer width.
@@ -270,6 +284,8 @@ mod live {
         num_bitmap_bytes: u32,
     }
 
+    // SAFETY: These declarations match the C entry points in compiler-rt's
+    // InstrProfiling.h for the LLVM runtime that rustc links with coverage.
     unsafe extern "C" {
         fn __llvm_profile_get_version() -> u64;
         fn __llvm_profile_set_dumped();
@@ -284,10 +300,11 @@ mod live {
 
     struct Record {
         identity: Identity,
-        address: usize,
+        offset: usize,
         count: usize,
     }
 
+    // Cache record offsets and get a fresh section pointer from the runtime at capture.
     struct Layout {
         records: Vec<Record>,
         counts: BTreeMap<Identity, usize>,
@@ -326,14 +343,14 @@ mod live {
             size_of::<ProfileData>() == 72,
             "Incompatible LLVM format-11 data layout"
         );
-        // These runtime APIs return the linked image's section bounds.
+        // SAFETY: The linked profile runtime supplies these queries without caller inputs.
         let (version, begin, end, counters_begin, counters_end, counter_size, continuous) = unsafe {
             (
                 __llvm_profile_get_version(),
                 __llvm_profile_begin_data(),
                 __llvm_profile_end_data(),
-                __llvm_profile_begin_counters() as usize,
-                __llvm_profile_end_counters() as usize,
+                __llvm_profile_begin_counters(),
+                __llvm_profile_end_counters(),
                 __llvm_profile_counter_entry_size(),
                 __llvm_profile_is_continuous_mode_enabled(),
             )
@@ -357,30 +374,37 @@ mod live {
             size_of::<ProfileData>(),
         )?;
         section(
-            counters_begin,
-            counters_end,
-            align_of::<u64>(),
+            counters_begin.addr(),
+            counters_end.addr(),
+            align_of::<AtomicU64>(),
             size_of::<u64>(),
         )?;
         let count = data_length / size_of::<ProfileData>();
         ensure!(count > 0, "The LLVM profile data section is empty");
+        // SAFETY: Both pointers come from the same live runtime data section, with
+        // the start and end bounds checked above.
+        let runtime_count = unsafe { __llvm_profile_get_num_data(begin, end) };
         ensure!(
-            unsafe { __llvm_profile_get_num_data(begin, end) } == count as u64,
+            runtime_count == count as u64,
             "The LLVM runtime data stride differs from the format-11 ABI"
         );
         let mut records = Vec::with_capacity(count);
         let mut counts = BTreeMap::new();
         for position in 0..count {
-            // Section validation proves that the complete record is in bounds.
-            let pointer = unsafe { begin.add(position) };
-            let data = unsafe { &*pointer };
+            // SAFETY: position is in the validated section, which contains complete,
+            // aligned format-11 records. Rust source coverage only updates counters.
+            let (pointer, data) = unsafe {
+                let pointer = begin.add(position);
+                (pointer, &*pointer)
+            };
             ensure!(
                 data.uniform_counter_ptr == 0 && data.offload_device_wave_size == 0,
                 "LLVM offload counters are not supported"
             );
             let count = data.num_counters as usize;
             ensure!(count > 0, "An LLVM profile record has no counters");
-            let address = (pointer as usize)
+            let address = pointer
+                .addr()
                 .checked_add_signed(data.counter_ptr)
                 .context("LLVM counter pointer overflow")?;
             let bytes = count
@@ -390,9 +414,9 @@ mod live {
                 .checked_add(bytes)
                 .context("LLVM counter range overflow")?;
             ensure!(
-                address >= counters_begin
-                    && limit <= counters_end
-                    && address % align_of::<u64>() == 0,
+                address >= counters_begin.addr()
+                    && limit <= counters_end.addr()
+                    && address % align_of::<AtomicU64>() == 0,
                 "LLVM counters exceed the live counter section"
             );
             let identity = (data.name_hash, data.func_hash);
@@ -404,16 +428,20 @@ mod live {
             }
             records.push(Record {
                 identity,
-                address,
+                offset: address - counters_begin.addr(),
                 count,
             });
         }
         Ok(Layout { records, counts })
     }
 
-    pub(super) fn prepare() -> Result<()> {
-        // Mark the profile as dumped before ABI validation.
-        unsafe { __llvm_profile_set_dumped() };
+    pub(super) unsafe fn prepare() -> Result<()> {
+        static DUMPED: Once = Once::new();
+        DUMPED.call_once(|| {
+            // SAFETY: Once serializes our calls to this setter. The caller excludes
+            // writes and resets from compiler-rt, including the exit-time writer.
+            unsafe { __llvm_profile_set_dumped() };
+        });
         layout()?;
         Ok(())
     }
@@ -435,13 +463,19 @@ mod live {
 
     pub(super) fn capture() -> Result<Snapshot> {
         let layout = layout()?;
+        // SAFETY: This query takes no input and returns the start of the same image
+        // counter section that read_layout validated with continuous mode disabled.
+        let counters = unsafe { __llvm_profile_begin_counters() };
         let mut functions: BTreeMap<Identity, Vec<u64>> = BTreeMap::new();
         for record in &layout.records {
-            let pointer = record.address as *const u64;
-            // LLVM owns these numeric counters. The layout validates every read.
+            let pointer = counters.wrapping_add(record.offset).cast_mut().cast::<u64>();
             let mut values = Vec::new();
             for index in 0..record.count {
-                let value = unsafe { pointer.add(index).read_volatile() };
+                // SAFETY: read_layout checked alignment and the full range of initialized
+                // counters. Rust's -C instrument-coverage uses same-width atomic increments
+                // (rust-lang/rust#111469). Replay does not reset or merge raw counters.
+                let value =
+                    unsafe { AtomicU64::from_ptr(pointer.add(index)) }.load(Ordering::Relaxed);
                 if value != 0 || !values.is_empty() {
                     if values.is_empty() {
                         values.reserve_exact(record.count);
@@ -547,8 +581,11 @@ mod tests {
     #[test]
     fn normal_binary_rejects_live_collection() {
         assert!(Snapshot::capture().is_err());
-        assert!(prepare_worker().is_err());
-        assert!(begin_collection().is_err());
+        // SAFETY: This build has no linked coverage runtime to write or reset.
+        unsafe {
+            assert!(prepare_worker().is_err());
+            assert!(begin_collection().is_err());
+        }
         assert!(!is_collecting());
     }
 }

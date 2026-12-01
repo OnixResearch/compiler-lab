@@ -9,6 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod cases;
+
 const WASM_TARGET: &str = "wasm32-unknown-unknown";
 const FIXTURE: &str = include_str!("target_fixtures/bounded.rs");
 const INPUTS: [(u64, u64); 5] = [
@@ -67,6 +69,15 @@ pub struct Options {
     /// Each value is one SCP argument.
     #[arg(long, allow_hyphen_values = true)]
     pub scp_arg: Vec<String>,
+    /// Use the exact rows from a saved scalar case JSON file.
+    #[arg(long, requires = "target_manifest")]
+    pub case: Option<PathBuf>,
+    /// Use a frozen Linux guest manifest for the saved case.
+    #[arg(long, requires = "case")]
+    pub target_manifest: Option<PathBuf>,
+    /// Use a little-endian witness decoder for the s390x negative control.
+    #[arg(long, requires = "case")]
+    pub endian_negative_control: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -167,6 +178,9 @@ impl Report {
 
 pub fn run(options: Options) -> Result<bool> {
     validate_options(&options)?;
+    if options.case.is_some() || options.target_manifest.is_some() || options.endian_negative_control {
+        return cases::run(&options);
+    }
     let mut session = options.common.session()?;
     let mut report = Report {
         schema: 1,

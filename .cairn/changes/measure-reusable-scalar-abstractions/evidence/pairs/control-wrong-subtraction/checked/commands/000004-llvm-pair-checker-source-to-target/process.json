@@ -1,0 +1,16 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "termination": {
+    "schema": 1,
+    "state": {
+      "kind": "exit",
+      "code": 0
+    }
+  },
+  "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = sub i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = sub i64 %b, %a\n  ret i64 %t1\n}\nTransformation doesn't verify!\n\nERROR: Value mismatch\n\nExample:\ni64 %a = #x0000000000000001 (1)\ni64 %b = #x0000000000000000 (0)\n\nSource:\ni64 %t1 = #x0000000000000001 (1)\n\nTarget:\ni64 %t1 = #xffffffffffffffff (18446744073709551615, -1)\nSource value: #x0000000000000001 (1)\nTarget value: #xffffffffffffffff (18446744073709551615, -1)\n\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+  "stderr": "",
+  "stdout_utf8": true,
+  "stderr_utf8": true,
+  "elapsed_ms": 18
+}

@@ -34,6 +34,18 @@ impl RustBackend {
             Self::CgGcc => "cg-gcc",
         }
     }
+
+    /// Cargo plugin and adjacent tools for a daemon build.
+    pub fn daemon_tools(self) -> Option<(&'static str, &'static [&'static str])> {
+        match self {
+            Self::RaJit => Some(("cargo-ra-jit", &["ra-jit", "ra-jit-rustc"])),
+            Self::Rustd => Some((
+                "cargo-rustd",
+                &["rustd", "rustd-rustc", "rustd-rustc-first"],
+            )),
+            Self::Rustc | Self::CgClif | Self::CgGcc => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -889,12 +901,10 @@ impl RustRunner {
     }
 
     fn check_backend_tools(&self, backend: RustBackend) -> Result<()> {
-        let names: &[&str] = match backend {
-            RustBackend::Rustc | RustBackend::CgClif | RustBackend::CgGcc => return Ok(()),
-            RustBackend::RaJit => &["ra-jit", "ra-jit-rustc"],
-            RustBackend::Rustd => &["rustd", "rustd-rustc", "rustd-rustc-first"],
+        let Some((plugin, names)) = backend.daemon_tools() else {
+            return Ok(());
         };
-        let plugin = executable(&format!("cargo-{}", backend.name()), &self.path)?;
+        let plugin = executable(plugin, &self.path)?;
         let directory = plugin
             .parent()
             .context("Cargo plugin has no parent directory")?;
@@ -1131,6 +1141,11 @@ fn daemon_build_evidence(build: &ProcessOutput, backend: RustBackend) -> bool {
             .strip_prefix("Finished ")
             .is_some_and(|rest| rest.trim_start().starts_with(marker))
     })
+}
+
+/// Use the same search order as the Rust runner, including Cargo proxies.
+pub fn driver_executable(name: &str) -> Result<PathBuf> {
+    executable(name, &tool_path()?)
 }
 
 fn tool_path() -> Result<OsString> {

@@ -1,0 +1,7 @@
+{
+  "assembly_sha256": "4f3c82b3ed3a95017a7738945b0b363993585230c08ef17bf10bc61b3cd90503",
+  "case_sha256": "cf2b83ad2865ea402d6eaa965d16c20c8dc2a75cfa8d9b9258b4d38e18e7f25e",
+  "profile": "scalar-u64-aarch64-v1",
+  "schema": 1,
+  "semantic_identity": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1"
+}

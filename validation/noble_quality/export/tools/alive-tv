@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv "$@"

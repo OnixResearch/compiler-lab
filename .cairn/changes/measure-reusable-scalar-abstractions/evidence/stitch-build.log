@@ -1,0 +1,99 @@
+    Updating crates.io index
+    Updating git repository `https://github.com/mlb2251/lambdas`
+     Locking 105 packages to highest compatible versions
+      Adding clap v3.2.25 (available: v4.6.10)
+      Adding colorful v0.2.2 (available: v0.3.2)
+      Adding itertools v0.10.5 (available: v0.15.0)
+      Adding parking_lot v0.12.5 (available: v0.13.0)
+      Adding rand v0.8.8 (available: v0.10.4)
+      Adding rand_chacha v0.9.0 (available: v0.10.0)
+      Adding rustc-hash v1.1.0 (available: v2.1.3)
+      Adding shlex v1.3.0 (available: v2.0.1)
+ Downloading crates ...
+  Downloaded textwrap v0.16.4
+  Downloaded atty v0.2.14
+  Downloaded clap_lex v0.2.4
+  Downloaded new_debug_unreachable v1.0.6
+  Downloaded phf_shared v0.11.3
+  Downloaded strsim v0.10.0
+  Downloaded test-case-core v3.4.1
+  Downloaded heck v0.4.1
+  Downloaded precomputed-hash v0.1.1
+  Downloaded os_str_bytes v6.6.1
+  Downloaded proc-macro-error-attr v1.0.4
+  Downloaded test-case v3.4.1
+  Downloaded test-case-macros v3.4.1
+  Downloaded clap_derive v3.2.25
+  Downloaded proc-macro-error v1.0.4
+  Downloaded string_cache v0.8.9
+  Downloaded colorful v0.2.2
+  Downloaded clap v3.2.25
+  Downloaded zerocopy v0.8.66
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.191
+   Compiling version_check v0.9.5
+   Compiling autocfg v1.5.1
+   Compiling cfg-if v1.0.5
+   Compiling serde_core v1.0.229
+   Compiling zerocopy v0.8.66
+   Compiling syn v3.0.10
+   Compiling proc-macro-error-attr v1.0.4
+   Compiling syn v1.0.109
+   Compiling parking_lot_core v0.9.12
+   Compiling proc-macro-error v1.0.4
+   Compiling scopeguard v1.2.0
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.229
+   Compiling smallvec v1.16.6
+   Compiling ppv-lite86 v0.2.21
+   Compiling lock_api v0.4.14
+   Compiling serde_derive v1.0.229
+   Compiling getrandom v0.2.17
+   Compiling num-traits v0.2.19
+   Compiling indexmap v1.9.3
+   Compiling equivalent v1.0.3
+   Compiling serde_json v1.0.154
+   Compiling siphasher v1.0.4
+   Compiling hashbrown v0.17.2
+   Compiling phf_shared v0.11.3
+   Compiling test-case-core v3.4.1
+   Compiling indexmap v2.14.2
+   Compiling rand_core v0.6.4
+   Compiling parking_lot v0.12.5
+   Compiling foldhash v0.2.0
+   Compiling new_debug_unreachable v1.0.6
+   Compiling heck v0.4.1
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling once_cell v1.21.4
+   Compiling core-foundation-sys v0.8.7
+   Compiling hashbrown v0.12.3
+   Compiling os_str_bytes v6.6.1
+   Compiling precomputed-hash v0.1.1
+   Compiling string_cache v0.8.9
+   Compiling clap_lex v0.2.4
+   Compiling iana-time-zone v0.1.65
+   Compiling clap_derive v3.2.25
+   Compiling rand_chacha v0.3.1
+   Compiling test-case-macros v3.4.1
+   Compiling atty v0.2.14
+   Compiling bitflags v1.3.2
+   Compiling rustc-hash v1.1.0
+   Compiling either v1.19.0
+   Compiling textwrap v0.16.4
+   Compiling termcolor v1.4.1
+   Compiling strsim v0.10.0
+   Compiling rand_core v0.9.5
+   Compiling rand_chacha v0.9.0
+   Compiling clap v3.2.25
+   Compiling itertools v0.10.5
+   Compiling lambdas v0.2.0 (https://github.com/mlb2251/lambdas?rev=2c9bfd0#2c9bfd03)
+   Compiling test-case v3.4.1
+   Compiling rand v0.8.8
+   Compiling chrono v0.4.45
+   Compiling colorful v0.2.2
+   Compiling shlex v1.3.0
+   Compiling stitch_core v0.1.0 (/private/tmp/scalar-library.gQLvrI/stitch)
+    Finished `release` profile [optimized] target(s) in 22.83s

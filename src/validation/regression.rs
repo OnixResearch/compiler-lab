@@ -981,6 +981,25 @@ fn write_bisect_script(session: &Session, options: &Options) -> Result<PathBuf> 
     Ok(script)
 }
 
+fn bisect_arguments(
+    script: &Path,
+    start: Option<&str>,
+    end: Option<&str>,
+) -> Vec<std::ffi::OsString> {
+    let mut args = vec![
+        std::ffi::OsString::from("bisect-rustc"),
+        std::ffi::OsString::from("--script"),
+        script.as_os_str().to_owned(),
+    ];
+    for (flag, value) in [("--start", start), ("--end", end)] {
+        if let Some(value) = value {
+            args.push(std::ffi::OsString::from(flag));
+            args.push(std::ffi::OsString::from(value));
+        }
+    }
+    args
+}
+
 fn is_control(predicate: &Predicate) -> bool {
     predicate
         .args
@@ -1242,9 +1261,11 @@ pub fn run(options: Options) -> Result<bool> {
     } else {
         Value::Null
     };
-    if predicate.is_some() && supported_standalone {
-        write_bisect_script(&session, &options)?;
-    }
+    let bisect_script = if predicate.is_some() && supported_standalone {
+        Some(write_bisect_script(&session, &options)?)
+    } else {
+        None
+    };
     let bisection = if options.bisect {
         if !original_reproduced
             || !supported_standalone
@@ -1257,18 +1278,11 @@ pub fn run(options: Options) -> Result<bool> {
                     json!({"outcome": Outcome::Unavailable, "error": format!("{error:#}")})
                 }
                 Ok(tool) => {
+                    let script = bisect_script.as_deref().context("The bisect script is absent")?;
                     let mut command = Command::new(tool);
                     command
                         .current_dir(&session.root)
-                        .arg("bisect-rustc")
-                        .arg("--script")
-                        .arg(session.root.join("predicate.sh"));
-                    if let Some(start) = &options.bisect_start {
-                        command.arg("--start").arg(start);
-                    }
-                    if let Some(end) = &options.bisect_end {
-                        command.arg("--end").arg(end);
-                    }
+                        .args(bisect_arguments(script, options.bisect_start.as_deref(), options.bisect_end.as_deref()));
                     let rustup_home = session.root.join("bisect-rustup");
                     fs::create_dir(&rustup_home)?;
                     command.env("RUSTUP_HOME", &rustup_home);
@@ -1681,5 +1695,36 @@ mod tests {
                 assert!(result.is_err(), "{case}");
             }
         }
+    }
+
+    #[test]
+    fn bisect_arguments_keep_the_script_and_bounds() {
+        use std::ffi::OsString;
+        let script = Path::new("/tmp/predicate.sh");
+        assert_eq!(
+            bisect_arguments(script, None, None),
+            vec![
+                OsString::from("bisect-rustc"),
+                OsString::from("--script"),
+                script.as_os_str().to_owned(),
+            ]
+        );
+        assert_eq!(
+            bisect_arguments(script, Some("1.90.0"), Some("1.99.0")),
+            vec![
+                OsString::from("bisect-rustc"),
+                OsString::from("--script"),
+                script.as_os_str().to_owned(),
+                OsString::from("--start"),
+                OsString::from("1.90.0"),
+                OsString::from("--end"),
+                OsString::from("1.99.0"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_missing_bisect_tool_is_reported() {
+        assert!(crate::validation::find_tool("compiler-lab-missing-bisect-tool").is_err());
     }
 }

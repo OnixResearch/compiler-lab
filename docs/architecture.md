@@ -218,6 +218,7 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/panic_probe.rs`](../src/panic_probe.rs) | Panic scenarios for self-comparison. |
 | [`src/self_probe.rs`](../src/self_probe.rs) | Self-comparison probe and native comparison staging. |
 | [`src/docs_contract.rs`](../src/docs_contract.rs) | Tests that the guides and the command tree agree. |
+| [`tests/docs_cli_contract.rs`](../tests/docs_cli_contract.rs) | Executes the Cargo-built CLI to check documented options, reports, and exit codes. |
 | [`src/native_candidate/comparison.rs`](../src/native_candidate/comparison.rs) | Budgeted feedback submissions, final-only scoring, retained sources, and model-free replay. |
 | [`nix/`](../nix/), [`.github/workflows/`](../.github/workflows/) | Pinned setup, packages, and CI workflows |
 

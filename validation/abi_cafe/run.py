@@ -12,6 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from validation.abi_cafe.results import check_report
+
 SCHEMA = "compiler-lab.abi-cafe-receipt/v1"
 PROFILE_SCHEMA = "compiler-lab.abi-cafe-profile/v1"
 
@@ -26,46 +30,60 @@ def first_line(command):
     return output.splitlines()[0] if output else "unknown"
 
 
-def accepts(report, pairs, functions, manifest):
-    summary = report.get("summary") or {}
-    if summary.get("num_passed") != len(pairs):
-        return False
-    if summary.get("num_failed") or summary.get("num_busted"):
-        return False
-    conventions = {"c": "C"}
-    reprs = {"c": "C"}
-    generators = {"graffiti": "Graffiti"}
-    writers = {"harness": "HarnessCallback"}
-    seen = set()
-    for test in report.get("tests") or []:
-        key = test.get("key") or {}
-        pair = f"{key.get('caller')}_calls_{key.get('callee')}"
-        if pair not in pairs or pair in seen:
-            return False
-        options = key.get("options") or {}
-        if options.get("convention") != conventions[manifest["convention"]]:
-            return False
-        if options.get("repr") != reprs[manifest["repr"]]:
-            return False
-        if options.get("val_generator") != generators[manifest["generator"]]:
-            return False
-        if options.get("val_writer") != writers[manifest["writer"]]:
-            return False
-        results = test.get("results") or {}
-        if results.get("ran_to") != "check":
-            return False
-        check = results.get("check") or {}
-        if check.get("all_passed") is not True:
-            return False
-        names = check.get("subtest_names") or []
-        for function in functions:
-            if not any(name.endswith("::" + function) for name in names):
-                return False
-        for subtest in check.get("subtest_checks") or []:
-            if (subtest.get("result") or {}) != {"Ok": None}:
-                return False
-        seen.add(pair)
-    return seen == set(pairs)
+def write_receipt(path, receipt):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(receipt, indent=2) + "\n")
+
+
+def abi_command(tool, kdl, manifest):
+    return [
+        str(tool), "--disable-builtin-tests", "--disable-builtin-rules",
+        "--add-tests", str(kdl.parent), "-t", ",".join(manifest["tests"]),
+        "-c", manifest["convention"], "-r", manifest["repr"],
+        "-l", ",".join(manifest["toolchains"]), "-p", ",".join(manifest["pairs"]),
+        "-g", manifest["generator"], "-w", manifest["writer"], "--output-format", "json",
+    ]
+
+
+def report_controls(report, manifest):
+    controls = {}
+
+    def copy_check():
+        changed = copy.deepcopy(report)
+        return changed, changed["tests"][0]["results"]["check"]
+
+    def record(label, expected, changed):
+        verdict = check_report(changed, manifest)
+        controls[label] = {k: v for k, v in verdict.items() if k not in ("pairs", "derived_summary")}
+        controls[label]["expected_status"] = expected
+
+    changed, check = copy_check()
+    check["subtest_checks"][0]["result"] = {"Err": "Labeled value error"}
+    record("tampered_value", "value-error", changed)
+    changed, check = copy_check()
+    check["subtest_checks"].pop()
+    record("missing_result", "incomplete", changed)
+    changed, check = copy_check()
+    check["subtest_names"][-1] = check["subtest_names"][0]
+    record("duplicate_name", "incomplete", changed)
+    changed = copy.deepcopy(report)
+    for test in changed["tests"]:
+        del test["results"]["check"]["subtest_checks"]
+    record("absent_results", "incomplete", changed)
+    changed = copy.deepcopy(report)
+    changed["tests"][0]["results"]["ran_to"] = "build"
+    del changed["tests"][0]["results"]["check"]
+    record("build_only", "incomplete", changed)
+    changed = copy.deepcopy(report)
+    changed["tests"].pop()
+    record("missing_pair", "incomplete", changed)
+    changed = copy.deepcopy(report)
+    changed["tests"][0]["key"]["options"]["convention"] = "Rust"
+    record("out_of_profile", "out-of-profile", changed)
+    changed = copy.deepcopy(report)
+    changed["summary"]["num_skipped"] += 1
+    record("changed_summary", "inconsistent-summary", changed)
+    return controls
 
 
 def value_fixture(root, lane, work):
@@ -142,7 +160,6 @@ def main():
     if not tool.is_absolute():
         tool = root / tool
     manifest_path = lane / "profile.json"
-    kdl = lane / "tests" / "profile.kdl"
     out = Path(args.out)
     if not out.is_absolute():
         out = root / out
@@ -152,6 +169,7 @@ def main():
     manifest = json.loads(manifest_path.read_text())
     if manifest.get("schema") != PROFILE_SCHEMA:
         sys.exit("unexpected profile schema")
+    kdl = lane / manifest["interface"]
     if manifest.get("interface_sha256") != digest(kdl):
         sys.exit("interface hash mismatch")
 
@@ -170,54 +188,29 @@ def main():
         print(f"value control: expected {value['run']['expected']} observed {value['run']['observed']}")
         return
 
-    command = [
-        str(tool),
-        "--disable-builtin-tests",
-        "--disable-builtin-rules",
-        "--add-tests", str(kdl.parent),
-        "-t", "profile",
-        "-c", manifest["convention"],
-        "-r", manifest["repr"],
-        "-l", ",".join(manifest["toolchains"]),
-        "-p", ",".join(manifest["pairs"]),
-        "-g", manifest["generator"],
-        "-w", manifest["writer"],
-        "--output-format", "json",
-    ]
+    command = abi_command(tool, kdl, manifest)
     run = subprocess.run(command, cwd=work, capture_output=True, text=True, check=False)
+    raw = work / "abi-cafe.stdout"
+    raw.write_text(run.stdout)
+    run_record = {"exit": run.returncode, "stderr": run.stderr.strip().splitlines()[-4:],
+                  "work": str(work.relative_to(root)), "report": str(raw.relative_to(root)),
+                  "report_sha256": digest(raw)}
     try:
         report = json.loads(run.stdout)
-    except json.JSONDecodeError:
-        sys.exit(f"ABI Cafe did not return JSON: {run.stdout[:400]} {run.stderr[:400]}")
+        verdict = check_report(report, manifest)
+    except json.JSONDecodeError as error:
+        verdict = {"status": "incomplete", "detail": f"Invalid ABI Cafe JSON: {error}"}
+    if verdict["status"] == "pass" and run.returncode != 0:
+        verdict.update(status="tool-failure", detail=f"ABI Cafe exited with {run.returncode}")
+    failure_record = {"schema": SCHEMA, "run": run_record, "manifest_sha256": digest(manifest_path)}
+    if verdict["status"] != "pass":
+        write_receipt(out, {**failure_record, "verdict": verdict})
+        sys.exit(f"ABI Cafe refused the report: {verdict['status']}. See {out}")
 
-    pairs = manifest["pairs"]
-    functions = manifest["functions"]
-    accepted = accepts(report, pairs, functions, manifest)
-
-    tampered = copy.deepcopy(report)
-    tampered["tests"][0]["results"]["check"]["subtest_checks"][0]["result"] = {
-        "Err": {"value": "tampered"}
-    }
-    tampered_accepted = accepts(tampered, pairs, functions, manifest)
-
-    build_only = copy.deepcopy(report)
-    build_only["tests"][0]["results"]["ran_to"] = "build"
-    build_only["tests"][0]["results"].pop("check", None)
-    build_only_accepted = accepts(build_only, pairs, functions, manifest)
-
-    missing = copy.deepcopy(report)
-    missing["tests"] = missing["tests"][1:]
-    missing["summary"]["num_passed"] = len(pairs) - 1
-    missing_accepted = accepts(missing, pairs, functions, manifest)
-
-    out_of_profile = copy.deepcopy(report)
-    out_of_profile["tests"][0]["key"]["options"]["convention"] = "Rust"
-    out_of_profile_accepted = accepts(out_of_profile, pairs, functions, manifest)
-
-    if not accepted:
-        sys.exit(f"ABI Cafe profile not accepted: exit {run.returncode}, {json.dumps(report.get('summary', {}))}")
-    if tampered_accepted or build_only_accepted or missing_accepted or out_of_profile_accepted:
-        sys.exit("negative control accepted")
+    controls = report_controls(report, manifest)
+    if any(control["status"] != control["expected_status"] for control in controls.values()):
+        write_receipt(out, {**failure_record, "verdict": {"status": "control-failure"}, "report_controls": controls})
+        sys.exit(f"ABI Cafe report control failed. See {out}")
 
     artifacts = []
     for directory in ("generated_impls", "temp"):
@@ -263,16 +256,15 @@ def main():
             "kdl_sha256": digest(kdl),
             "command": command,
         },
-        "run": {
-            "exit": run.returncode,
-            "stderr": run.stderr.strip().splitlines()[-4:],
-            "work": str(work.relative_to(root)),
-        },
+        "run": run_record,
+        "verdict": verdict,
+        "report_controls": controls,
         "summary": report.get("summary"),
         "tests": [
             {
                 "pair": f"{test['key']['caller']}_calls_{test['key']['callee']}",
                 "key": test["key"],
+                "conclusion": test.get("conclusion"),
                 "ran_to": test["results"].get("ran_to"),
                 "check": test["results"].get("check"),
                 "source": test["results"].get("source"),
@@ -282,21 +274,18 @@ def main():
         ],
         "artifacts": artifacts,
         "negative_control": {
-            "tampered_value": "rejected" if not tampered_accepted else "accepted",
-            "build_only": "rejected" if not build_only_accepted else "accepted",
-            "missing_pair": "rejected" if not missing_accepted else "accepted",
-            "out_of_profile": "rejected" if not out_of_profile_accepted else "accepted",
+            **{name: "rejected" for name in controls},
             "value_fixture": "detected",
             "status": "pass",
         },
         "value_control": value,
         "limits": manifest["limits"],
     }
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(receipt, indent=2) + "\n")
+    write_receipt(out, receipt)
     print(
-        f"ABI Cafe: {len(report['tests'])} pairings, {report['summary']['num_passed']} passed, "
-        f"{len(artifacts)} artifacts, negative control rejected"
+        f"ABI Cafe: {len(verdict['pairs'])} pairings, "
+        f"{sum(map(len, verdict['pairs'].values()))} function results passed, "
+        f"{len(artifacts)} artifacts, value control detected"
     )
     print(f"wrote {out}")
 

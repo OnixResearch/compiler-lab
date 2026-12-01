@@ -11,6 +11,48 @@ use std::sync::{
 };
 use std::time::Duration;
 
+#[cfg(unix)]
+struct RequestControl {
+    check: Box<dyn Fn() -> Result<()>>,
+    budget: StorageBudget,
+}
+
+#[cfg(unix)]
+thread_local! {
+    static REQUEST_CONTROL: std::cell::RefCell<Option<RequestControl>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Limit process work on this thread for the duration of one local request.
+#[cfg(unix)]
+pub fn with_request_control<T>(
+    check: impl Fn() -> Result<()> + 'static,
+    budget: StorageBudget,
+    run: impl FnOnce() -> T,
+) -> T {
+    struct Restore(Option<RequestControl>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            REQUEST_CONTROL.with(|slot| slot.replace(self.0.take()));
+        }
+    }
+    let saved = REQUEST_CONTROL.with(|slot| {
+        slot.replace(Some(RequestControl {
+            check: Box::new(check),
+            budget,
+        }))
+    });
+    let _scope = Restore(saved);
+    run()
+}
+
+#[cfg(unix)]
+fn check_request() -> Result<()> {
+    REQUEST_CONTROL.with(|slot| match slot.borrow().as_ref() {
+        Some(control) => (control.check)(),
+        None => Ok(()),
+    })
+}
+
 /// A program that cannot start because its file is absent.
 ///
 /// The type keeps the advice text and the `NotFound` meaning without an OS tail.
@@ -439,6 +481,7 @@ pub enum ProcessEvent {
     Reaped { success: bool },
     StorageObserved {},
     Stop { cause: StopCause },
+    GroupCleanupRequested {},
     TerminationRequested {},
     ExecutionFinished {},
     FinalStorageChecked { exceeded: bool },
@@ -491,7 +534,15 @@ pub fn run_command_traced(
         events: Vec::new(),
     };
     #[cfg(unix)]
-    let result = unix::run_with_sink(command, timeout, stdout_path, budget, &mut trace, false);
+    let result = unix::run_with_sink(
+        command,
+        timeout,
+        stdout_path,
+        budget,
+        &mut trace,
+        false,
+        None,
+    );
     #[cfg(not(unix))]
     let result = {
         let _ = (command, timeout, stdout_path, budget);
@@ -512,6 +563,44 @@ pub fn run_command(command: &mut Command, timeout: Duration) -> Result<ProcessOu
         let _ = (command, timeout);
         anyhow::bail!("bounded process execution needs Unix process groups")
     }
+}
+
+/// Share a byte budget across both streams and successive commands.
+/// Return whether this command discarded any bytes. The budget counts raw bytes.
+/// Check the truncation flag before comparing captured output to expected output.
+pub fn run_command_with_capture_budget(
+    command: &mut Command,
+    timeout: Duration,
+    remaining: &mut usize,
+) -> Result<(ProcessOutput, bool)> {
+    #[cfg(unix)]
+    {
+        let mut capture = CaptureBudget {
+            remaining,
+            truncated: false,
+        };
+        let output = unix::run_with_sink(
+            command,
+            timeout,
+            None,
+            None,
+            &mut NoTrace,
+            false,
+            Some(&mut capture),
+        )?;
+        Ok((output, capture.truncated))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (command, timeout, remaining);
+        anyhow::bail!("bounded process execution needs Unix process groups")
+    }
+}
+
+#[cfg(unix)]
+struct CaptureBudget<'a> {
+    remaining: &'a mut usize,
+    truncated: bool,
 }
 
 /// Stream stdout to a file without the pipe capture limit.
@@ -621,21 +710,89 @@ mod unix {
     }
 
     impl<S: EventSink> ProcessGroup<'_, S> {
+        fn exited(&mut self) -> Result<bool> {
+            // SAFETY: Zero is valid for the integer and pointer fields of siginfo_t.
+            let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+            loop {
+                // SAFETY: info is writable for one siginfo_t. P_PID selects our child.
+                // WNOWAIT keeps its PID reserved until we reap it.
+                let result = unsafe {
+                    libc::waitid(
+                        libc::P_PID,
+                        self.group as libc::id_t,
+                        &mut info,
+                        libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
+                    )
+                };
+                if result == 0 {
+                    // SAFETY: WEXITED selects child status information. With no event,
+                    // the PID field stays zero or is set to zero by waitid.
+                    return Ok(unsafe { info.si_pid() } != 0);
+                }
+                let error = io::Error::last_os_error();
+                if error.kind() == io::ErrorKind::Interrupted {
+                    continue;
+                }
+                if error.raw_os_error() == Some(libc::ECHILD) {
+                    // Without wait ownership, do not use this PID again.
+                    self.reaped = true;
+                }
+                return Err(error).context("cannot observe child process exit");
+            }
+        }
+
+        fn reap(&mut self) -> Result<std::process::ExitStatus> {
+            let status = self.child.wait().context("cannot reap child process")?;
+            self.reaped = true;
+            self.sink.emit(|| ProcessEvent::Reaped {
+                success: status.success(),
+            });
+            Ok(status)
+        }
+
+        #[cfg(target_os = "macos")]
+        fn only_leader_in_group(&self) -> bool {
+            const PROC_PGRP_ONLY: u32 = 2; // <sys/proc_info.h>
+            let mut members = [0 as libc::pid_t; 2];
+            // SAFETY: The buffer holds two process IDs. The group ID is positive.
+            let count = unsafe {
+                libc::proc_listpids(
+                    PROC_PGRP_ONLY,
+                    self.group as u32,
+                    members.as_mut_ptr().cast(),
+                    std::mem::size_of_val(&members) as libc::c_int,
+                )
+            };
+            count == std::mem::size_of::<libc::pid_t>() as libc::c_int && members[0] == self.group
+        }
+
         fn terminate(&mut self) -> Result<()> {
-            // A second signal can target a reused group ID.
-            if self.termination_requested {
+            self.signal_group(|| ProcessEvent::TerminationRequested {})
+        }
+
+        fn signal_group(&mut self, event: impl FnOnce() -> ProcessEvent) -> Result<()> {
+            if self.reaped || self.termination_requested {
                 return Ok(());
             }
-            // The child starts a new group before exec. Kill descendants as well.
+            // SAFETY: process_group(0) gives the child its own group with a positive
+            // PID. We signal that group only while we own the unreaped child PID.
             let result = unsafe { libc::kill(-self.group, libc::SIGKILL) };
             if result < 0 {
                 let error = io::Error::last_os_error();
-                if error.raw_os_error() != Some(libc::ESRCH) {
+                let empty = error.raw_os_error() == Some(libc::ESRCH);
+                // macOS returns EPERM for a group with only an exited leader.
+                // Keep the error if the group contains another member.
+                #[cfg(target_os = "macos")]
+                let empty = empty
+                    || error.raw_os_error() == Some(libc::EPERM)
+                        && self.exited()?
+                        && self.only_leader_in_group();
+                if !empty {
                     return Err(error).context("cannot terminate child process group");
                 }
             }
             self.termination_requested = true;
-            self.sink.emit(|| ProcessEvent::TerminationRequested {});
+            self.sink.emit(event);
             Ok(())
         }
     }
@@ -669,10 +826,14 @@ mod unix {
     impl<R: Read + AsRawFd> Capture<R> {
         fn new(pipe: R) -> Result<Self> {
             let descriptor = pipe.as_raw_fd();
+            // SAFETY: pipe owns this open descriptor. F_GETFL takes no extra argument.
             let flags = unsafe { libc::fcntl(descriptor, libc::F_GETFL) };
-            if flags < 0
-                || unsafe { libc::fcntl(descriptor, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0
-            {
+            if flags < 0 {
+                return Err(io::Error::last_os_error()).context("cannot read child pipe flags");
+            }
+            // SAFETY: The descriptor is still open. F_SETFL takes a c_int and changes
+            // the status flags of the parent read end, not the child's write end.
+            if unsafe { libc::fcntl(descriptor, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
                 return Err(io::Error::last_os_error())
                     .context("cannot set nonblocking child pipe");
             }
@@ -687,6 +848,7 @@ mod unix {
         fn drain<S: EventSink>(
             &mut self,
             sink: &mut S,
+            budget: &mut Option<&mut CaptureBudget<'_>>,
             closed: impl FnOnce() -> ProcessEvent,
         ) -> Result<()> {
             let mut buffer = [0_u8; 8192];
@@ -701,7 +863,14 @@ mod unix {
                         return Ok(());
                     }
                     Ok(count) => {
-                        let retained = count.min(OUTPUT_LIMIT - self.bytes.len());
+                        let retained = if let Some(budget) = budget.as_deref_mut() {
+                            let retained = count.min(*budget.remaining);
+                            *budget.remaining -= retained;
+                            budget.truncated |= retained != count;
+                            retained
+                        } else {
+                            count.min(OUTPUT_LIMIT - self.bytes.len())
+                        };
                         self.bytes.extend_from_slice(&buffer[..retained]);
                         self.truncated |= retained != count;
                     }
@@ -713,7 +882,7 @@ mod unix {
             Ok(())
         }
 
-        fn finish(self) -> (String, Option<bool>, Option<Vec<u8>>) {
+        fn finish(self, annotate_truncation: bool) -> (String, Option<bool>, Option<Vec<u8>>) {
             let (mut output, utf8, raw) = match String::from_utf8(self.bytes) {
                 Ok(text) => (text, Some(true), None),
                 Err(error) => {
@@ -722,7 +891,7 @@ mod unix {
                     (text, Some(false), Some(bytes))
                 }
             };
-            if self.truncated {
+            if self.truncated && annotate_truncation {
                 output.push_str(TRUNCATION_NOTICE);
             }
             (output, utf8, raw)
@@ -754,6 +923,7 @@ mod unix {
             budget,
             &mut NoTrace,
             sample_group_rss,
+            None,
         )
     }
 
@@ -764,7 +934,12 @@ mod unix {
         budget: Option<&StorageBudget>,
         sink: &mut S,
         sample_group_rss: bool,
+        mut capture: Option<&mut CaptureBudget<'_>>,
     ) -> Result<ProcessOutput> {
+        let request_budget = REQUEST_CONTROL.with(|slot| {
+            slot.borrow().as_ref().map(|control| control.budget.clone())
+        });
+        let budget = budget.or(request_budget.as_ref());
         let start = Instant::now();
         if let Some(cause) = storage_cause(budget)? {
             sink.emit(|| ProcessEvent::PrecheckBlocked {});
@@ -799,6 +974,7 @@ mod unix {
             .stdout(stdout_file.map(Stdio::from).unwrap_or_else(Stdio::piped))
             .stderr(Stdio::piped());
         command.process_group(0);
+        check_request()?;
         let child = command.spawn().map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 MissingProgram {
@@ -840,29 +1016,15 @@ mod unix {
                 .take()
                 .context("child stderr is absent")?,
         )?;
-        let mut exit = None;
         let mut timed_out = false;
         let mut storage_limit = None;
         let mut next_storage_check = Instant::now() + STORAGE_CHECK_INTERVAL;
-        loop {
+        let exit = loop {
+            check_request()?;
             if let Some(stdout) = &mut stdout {
-                stdout.drain(process.sink, || ProcessEvent::StdoutClosed {})?;
+                stdout.drain(process.sink, &mut capture, || ProcessEvent::StdoutClosed {})?;
             }
-            stderr.drain(process.sink, || ProcessEvent::StderrClosed {})?;
-            if exit.is_none() {
-                exit = process
-                    .child
-                    .try_wait()
-                    .context("cannot wait for child process")?;
-                process.reaped = exit.is_some();
-                if S::ENABLED
-                    && let Some(status) = &exit
-                {
-                    process.sink.emit(|| ProcessEvent::Reaped {
-                        success: status.success(),
-                    });
-                }
-            }
+            stderr.drain(process.sink, &mut capture, || ProcessEvent::StderrClosed {})?;
             if budget.is_some() && Instant::now() >= next_storage_check {
                 storage_limit = storage_cause(budget)?;
                 if S::ENABLED && storage_limit.is_some() {
@@ -871,11 +1033,12 @@ mod unix {
                 next_storage_check = Instant::now() + STORAGE_CHECK_INTERVAL;
             }
             if storage_limit.is_none()
-                && exit.is_some()
                 && stdout.as_ref().is_none_or(|pipe| pipe.eof)
                 && stderr.eof
+                && process.exited()?
             {
-                break;
+                process.signal_group(|| ProcessEvent::GroupCleanupRequested {})?;
+                break process.reap()?;
             }
             if storage_limit.is_some() || start.elapsed() >= timeout {
                 timed_out = storage_limit.is_none();
@@ -887,29 +1050,18 @@ mod unix {
                     },
                 });
                 process.terminate()?;
-                if exit.is_none() {
-                    exit = Some(
-                        process
-                            .child
-                            .wait()
-                            .context("cannot reap stopped process")?,
-                    );
-                    process.reaped = true;
-                    process.sink.emit(|| ProcessEvent::Reaped {
-                        success: exit.as_ref().unwrap().success(),
-                    });
-                }
+                let status = process.reap()?;
                 // Drain bytes already in the pipes. Do not wait for detached pipe holders.
                 if let Some(stdout) = &mut stdout {
-                    stdout.drain(process.sink, || ProcessEvent::StdoutClosed {})?;
+                    stdout.drain(process.sink, &mut capture, || ProcessEvent::StdoutClosed {})?;
                 }
-                stderr.drain(process.sink, || ProcessEvent::StderrClosed {})?;
-                break;
+                stderr.drain(process.sink, &mut capture, || ProcessEvent::StderrClosed {})?;
+                break status;
             }
             std::thread::sleep(
                 Duration::from_millis(5).min(timeout.saturating_sub(start.elapsed())),
             );
-        }
+        };
         process.sink.emit(|| ProcessEvent::ExecutionFinished {});
         let final_storage = storage_cause(budget)?;
         process.sink.emit(|| ProcessEvent::FinalStorageChecked {
@@ -917,12 +1069,13 @@ mod unix {
         });
         if let Some(cause) = final_storage {
             storage_limit.get_or_insert(cause);
-            process.terminate()?;
         }
-        let exit = exit.context("child exit status is absent")?;
-        let (stdout, stdout_utf8, stdout_raw) =
-            stdout.map_or_else(|| (String::new(), None, None), Capture::finish);
-        let (mut stderr, stderr_utf8, stderr_raw) = stderr.finish();
+        let annotate_truncation = capture.is_none();
+        let (stdout, stdout_utf8, stdout_raw) = stdout.map_or_else(
+            || (String::new(), None, None),
+            |stdout| stdout.finish(annotate_truncation),
+        );
+        let (mut stderr, stderr_utf8, stderr_raw) = stderr.finish(annotate_truncation);
         if let Some(cause) = &storage_limit {
             if !stderr.is_empty() && !stderr.ends_with('\n') {
                 stderr.push('\n');
@@ -1299,14 +1452,15 @@ mod tests {
                 1,
             );
             assert!(matches!(
-                &events[events.len() - 6..],
+                &events[events.len() - 7..],
                 [
+                    ProcessEvent::GroupCleanupRequested {},
+                    ProcessEvent::Reaped { success: false },
                     ProcessEvent::ExecutionFinished {},
                     ProcessEvent::FinalStorageChecked { exceeded: false },
                     ProcessEvent::ResultSelected {
                         status: ProcessStatus::Failure
                     },
-                    ProcessEvent::TerminationRequested {},
                     ProcessEvent::CleanupFinished {},
                     ProcessEvent::Returned {
                         status: ProcessStatus::Failure
@@ -1388,6 +1542,10 @@ mod tests {
         assert!(matches!(
             trace.events[stop + 1],
             ProcessEvent::TerminationRequested {}
+        ));
+        assert!(matches!(
+            trace.events[stop + 2],
+            ProcessEvent::Reaped { .. }
         ));
         assert!(matches!(
             &trace.events[trace.events.len() - 3..],

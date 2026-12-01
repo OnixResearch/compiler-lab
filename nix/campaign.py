@@ -16,6 +16,50 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
+def failures(out, results):
+    return [
+        {"seed": result["seed"],
+         "bundle": f"{out.name}/failures/case-{index:06}-seed-{result['seed']}",
+         "backends": sorted({observation["backend"] for observation in result["observations"]
+                             if observation["outcome"] != "pass"})}
+        for index, result in enumerate(results) if not result["passed"]
+    ]
+
+
+def lane_evidence(out, requested, process):
+    record = {}
+    report_path = out / "campaign.json"
+    progress_path = out / "campaign-progress.json"
+    if report_path.is_file():
+        report = json.loads(report_path.read_text())
+        completed = report["completed_cases"]
+        outcome = report["outcome"]
+        record["failure_groups"] = report["failure_groups"]
+        record["failures"] = failures(out, report["results"])
+        if completed != requested or (process.returncode != 0 and outcome == "pass"):
+            outcome = "error"
+            record["detail"] = f"Campaign exited {process.returncode} after {completed}/{requested} cases."
+    elif progress_path.is_file():
+        report = json.loads(progress_path.read_text())
+        completed = report["completed_cases"]
+        with (out / "campaign-cases.jsonl").open("rb") as stream:
+            prefix = (json.loads(stream.readline()) for _ in range(completed))
+            record["failures"] = failures(out, prefix)
+        outcome = "error"
+        record["detail"] = f"No final campaign.json after {completed}/{requested} cases (exit {process.returncode})."
+    else:
+        record["outcome"] = "error"
+        record["detail"] = process.stderr[-4000:]
+        return record
+    record.update({
+        "outcome": outcome,
+        "completed_cases": completed,
+        "failed_cases": report["failed_cases"],
+        "unverified_cases": report["unverified_cases"],
+    })
+    return record
+
+
 def run_lane(binary, lane, size, seed, arguments, out):
     command = [str(binary), "run", "--lane", lane, "--generation", arguments.generation,
                "--cases", str(arguments.cases), "--size", str(size), "--seed", str(seed),
@@ -26,34 +70,11 @@ def run_lane(binary, lane, size, seed, arguments, out):
     process = subprocess.run(command, capture_output=True, text=True)
     elapsed = time.monotonic() - started
     (out.parent / f"{out.name}.stderr").write_text(process.stderr)
-    record = {"lane": lane, "size": size, "seed": seed, "exit_code": process.returncode,
-              "elapsed_seconds": round(elapsed, 3), "out": str(out)}
-    report_path = out / "campaign.json"
-    if not report_path.is_file():
-        record["outcome"] = "error"
-        record["detail"] = process.stderr[-4000:]
-        return record
-    report = json.loads(report_path.read_text())
-    completed = report["completed_cases"]
-    outcome = report["outcome"]
-    if completed != arguments.cases or (process.returncode != 0 and outcome == "pass"):
-        outcome = "error"
-        record["detail"] = f"Campaign exited {process.returncode} after {completed}/{arguments.cases} cases."
-    record.update({
-        "outcome": outcome,
-        "completed_cases": completed,
-        "failed_cases": report["failed_cases"],
-        "unverified_cases": report["unverified_cases"],
-        "cases_per_hour": round(completed * 3600 / elapsed) if elapsed else None,
-        "failure_groups": report["failure_groups"],
-        "failures": [
-            {"seed": result["seed"],
-             "bundle": f"{out.name}/failures/case-{index:06}-seed-{result['seed']}",
-             "backends": sorted({observation["backend"] for observation in result["observations"]
-                                 if observation["outcome"] != "pass"})}
-            for index, result in enumerate(report["results"]) if not result["passed"]
-        ],
-    })
+    record = lane_evidence(out, arguments.cases, process)
+    record.update(lane=lane, size=size, seed=seed, exit_code=process.returncode,
+                  elapsed_seconds=round(elapsed, 3), out=str(out))
+    if "completed_cases" in record:
+        record["cases_per_hour"] = round(record["completed_cases"] * 3600 / elapsed) if elapsed else None
     return record
 
 
