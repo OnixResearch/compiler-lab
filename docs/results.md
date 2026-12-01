@@ -474,10 +474,10 @@ See [compiler validation](validation.md), [formal verification](formal-verificat
 ## Current delivery gates
 
 The local `main` branch holds the current delivery.
-Code HEAD is `54da36b9 Add the x86-64 candidate runner support`.
-The snapshot is 110 commits ahead of `origin/main`.
-Six Cairns have an open task.
-The open task count is 9.
+Code HEAD is `02470943 Bind the x86-64 linker in the candidate gate`.
+The snapshot is 112 commits ahead of `origin/main`.
+Five Cairns have an open task.
+The open task count is 8.
 
 All other Cairns have a closed task list and a merged implementation.
 The open tasks need an external host, a private input, or a paired release measurement.
@@ -485,8 +485,8 @@ The open tasks need an external host, a private input, or a paired release measu
 The local controls pass:
 - 18 explicit SIMD tests.
 - 6 operation-mask CLI tests and 5 core tests.
-- 8 AArch64 target tests. The x86-64 profile stays open.
-- The x86-64 guest builds the binary and test harness. `check-linux.sh` stops at `runner-build` with `toolchain_unavailable`. clang-19 cannot resolve the bound linker.
+- The AArch64 target tests pass 8 with 1 ignored. The x86-64 gate passes.
+- The x86-64 guest passes the full control. The ABI rows pass with 5 comparisons. Replay bytes match.
 - The Debian aarch64 guest passes the host control, refusal matrix, full control, campaign worker test, and replay.
 - 6 packet example tests and 6 contract tests.
 - 12 dependency controls and 4 downstream tests.
@@ -516,7 +516,6 @@ The delivery handoff in `.cairn/handoff.md` records each open Cairn, its local e
 
 External inputs remain absent:
 - hosted Actions billing for the private repository.
-- an x86-64 clang toolchain with a bound linker for the ABI gate.
 - third-party custody for the local timing supervisor.
 - an interactive developer-tools enable for LLDB.
 - the Noble XOR opcode and certificate profile.
