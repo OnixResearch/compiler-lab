@@ -37,7 +37,7 @@ fn case_profile(case: &Case) -> &'static str {
 pub enum Isolation {
     Darwin,
     AppleContainer,
-    /// Native Linux AArch64 isolation with rootless Bubblewrap and the Debian 13 ARM64 toolchain.
+    /// Native Linux isolation with rootless Bubblewrap and the Debian 13 toolchain.
     Linux,
     Unavailable,
 }
@@ -58,7 +58,7 @@ pub struct Options {
     /// Check public inputs only. Share only public-handoff/reply.json, not the evidence directory.
     #[arg(long, requires = "comparison")]
     pub feedback: bool,
-    /// OS security boundary. Select linux on a supported Linux AArch64 host.
+    /// OS security boundary. Select linux on a supported Linux x86-64 or AArch64 host.
     #[arg(long, value_enum, default_value = "darwin")]
     pub isolation: Isolation,
     #[arg(long, default_value = "probe:x")]
@@ -441,7 +441,11 @@ fn run_single_bound(
     session.write("candidate-options.json", &options)?;
     session.write("acceptance-profile.json", &json!({"schema": 1, "profiles": [PROFILE, BUFFER_PROFILE],
         "attempt_budget": 1, "selection": "first attempt", "reference": "independent case evaluator",
-        "buffer_call": "X2 contains read-only input words. X3 contains distinct output words. Reset outputs before every call. Observe return then all output words.",
+        "buffer_call": if cfg!(target_arch = "x86_64") {
+            "RDX contains read-only input words. RCX contains distinct output words. Reset outputs before every call. Observe return then all output words."
+        } else {
+            "X2 contains read-only input words. X3 contains distinct output words. Reset outputs before every call. Observe return then all output words."
+        },
         "require_abi": true, "require_exact_outputs": true, "require_proof": options.proofs_root.is_some(),
         "security_boundary": options.isolation, "max_steps": options.max_steps}))?;
     let mut report = json!({"schema": 1, "kind": "native_candidate", "profile": PROFILE,
@@ -452,8 +456,16 @@ fn run_single_bound(
         "timings_ms": {"generation_supplied": options.generation_ms, "assembly": 0,
             "isolation_setup": 0, "execution": 0, "proof": 0, "evidence_overhead": 0},
         "acceptance": "Valid independent reference, exact output agreement, ABI checks, and fresh proof when requested",
-        "assumptions": "Sequential little-endian AArch64. X0 and X1 contain scalar arguments. Buffered calls also use X2 for input words and X3 for output words. Result in X0. Complete single text section. No relocations.",
-        "native_checks": "SP, X19-X29, low 64 bits of D8-D15, FPCR, and Darwin X18",
+        "assumptions": if cfg!(target_arch = "x86_64") {
+            "Sequential little-endian x86-64. RDI and RSI contain scalar arguments. Buffered calls also use RDX for input words and RCX for output words. Result in RAX. Complete single text section. No relocations."
+        } else {
+            "Sequential little-endian AArch64. X0 and X1 contain scalar arguments. Buffered calls also use X2 for input words and X3 for output words. Result in X0. Complete single text section. No relocations."
+        },
+        "native_checks": if cfg!(target_arch = "x86_64") {
+            "RSP, RBX, RBP, R12-R15, MXCSR control bits, x87 control word, and DF"
+        } else {
+            "SP, X19-X29, low 64 bits of D8-D15, FPCR, and Darwin X18"
+        },
         "security": "Execution needs an explicit operating-system security boundary. Process limits alone cannot authorize execution."});
     let work = evaluate(&mut session, &options, case_bytes, &mut report, identity);
     if let Err(error) = work {
@@ -690,7 +702,9 @@ fn evaluate(
         ));
     }
     ensure!(
-        !bytes.is_empty() && bytes.len() <= 1024 * 1024 && bytes.len().is_multiple_of(4),
+        !bytes.is_empty()
+            && bytes.len() <= 1024 * 1024
+            && (cfg!(target_arch = "x86_64") || bytes.len().is_multiple_of(4)),
         "The final code size is invalid"
     );
     fs::write(session.root.join("final.bin"), &bytes)?;
@@ -757,7 +771,11 @@ fn evaluate(
         compiler: format!("External assembly encoded by {}", version.stdout.trim()),
         flags: serde_json::to_string(&arguments)?,
         isa_flags: vec![
-            "sequential-little-endian-aarch64".into(),
+            (if cfg!(target_arch = "x86_64") {
+                "sequential-little-endian-x86-64"
+            } else {
+                "sequential-little-endian-aarch64"
+            }).into(),
             "no-relocations".into(),
         ],
         call_convention: if options.isolation == Isolation::Darwin {

@@ -131,6 +131,19 @@ for(unsigned long sample=0;sample<{benchmark_samples};++sample) {{
         .unwrap();
     }
     source.push_str("return 0;\n}\n");
+    (source, checked_call())
+}
+
+/// The native wrapper that detects a change to preserved ABI state.
+fn checked_call() -> String {
+    if cfg!(target_arch = "x86_64") {
+        x86_64_checked_call()
+    } else {
+        aarch64_checked_call()
+    }
+}
+
+fn aarch64_checked_call() -> String {
     let mut assembly = String::from(
         "#ifdef __APPLE__\n#define SYM(x) _##x\n#else\n#define SYM(x) x\n#endif\n.text\n.p2align 2\n.globl SYM(lab_checked_call)\nSYM(lab_checked_call):\nsub sp,sp,#192\n",
     );
@@ -170,7 +183,106 @@ for(unsigned long sample=0;sample<{benchmark_samples};++sample) {{
         writeln!(assembly, "ldr x{register},[sp,#{}]", index * 8).unwrap();
     }
     assembly.push_str("add sp,sp,#192\nret\n");
-    (source, assembly)
+    assembly
+}
+
+/// SysV AMD64 preserves RBX, RBP, R12-R15, MXCSR control bits, and the x87
+/// control word. The candidate must restore RSP and return with DF clear.
+/// The frame uses RSP offsets because RBP itself is under test.
+fn x86_64_checked_call() -> String {
+    String::from(
+        r#".text
+.p2align 4
+.globl lab_checked_call
+.type lab_checked_call,@function
+lab_checked_call:
+	pushq %rbx
+	pushq %rbp
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+	subq $56, %rsp
+	movq %rsp, lab_saved_sp(%rip)
+	stmxcsr 8(%rsp)
+	fnstcw 12(%rsp)
+	cld
+	movq %r8, %r11
+	movabsq $0x5a5a5a5a5a5a5a5a, %r9
+	movq %r9, %rbx
+	movq %r9, %rbp
+	movq %r9, %r12
+	movq %r9, %r13
+	movq %r9, %r14
+	movq %r9, %r15
+	callq *%r11
+	xorl %r10d, %r10d
+	movq lab_saved_sp(%rip), %r11
+	cmpq %r11, %rsp
+	je 1f
+	orq $1, %r10
+1:
+	movq %r11, %rsp
+	movq %rax, 16(%rsp)
+	pushfq
+	popq %r11
+	testq $0x400, %r11
+	je 2f
+	orq $16, %r10
+2:
+	movabsq $0x5a5a5a5a5a5a5a5a, %r11
+	cmpq %r11, %rbx
+	je 3f
+	orq $2, %r10
+3:
+	cmpq %r11, %rbp
+	je 4f
+	orq $2, %r10
+4:
+	cmpq %r11, %r12
+	je 5f
+	orq $2, %r10
+5:
+	cmpq %r11, %r13
+	je 6f
+	orq $2, %r10
+6:
+	cmpq %r11, %r14
+	je 7f
+	orq $2, %r10
+7:
+	cmpq %r11, %r15
+	je 8f
+	orq $2, %r10
+8:
+	stmxcsr 24(%rsp)
+	movl 8(%rsp), %r11d
+	cmpl 24(%rsp), %r11d
+	je 9f
+	orq $4, %r10
+9:
+	fnstcw 24(%rsp)
+	movzwl 12(%rsp), %r11d
+	movzwl 24(%rsp), %r9d
+	cmpl %r9d, %r11d
+	je 10f
+	orq $8, %r10
+10:
+	ldmxcsr 8(%rsp)
+	fldcw 12(%rsp)
+	movq 16(%rsp), %rax
+	movq %r10, %rdx
+	addq $56, %rsp
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbp
+	popq %rbx
+	retq
+.size lab_checked_call, .-lab_checked_call
+"#,
+    )
 }
 
 fn saved_sp_address() -> String {

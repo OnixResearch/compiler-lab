@@ -3,10 +3,20 @@ use crate::validation::Session;
 use anyhow::Result;
 use serde_json::{Value, json};
 
-pub(super) const TARGET: &str = "aarch64-unknown-linux-gnu";
-const HOST_REQUIREMENT: &str = "Linux isolation requires a non-root Linux AArch64 host with unprivileged user namespaces and the Debian 13 ARM64 toolchain";
+const AARCH64_TARGET: &str = "aarch64-unknown-linux-gnu";
+const X86_64_TARGET: &str = "x86_64-unknown-linux-gnu";
+pub(super) const TARGET: &str = if cfg!(target_arch = "aarch64") {
+    AARCH64_TARGET
+} else {
+    X86_64_TARGET
+};
+const HOST_REQUIREMENT: &str = "Linux isolation requires a non-root Linux x86-64 or AArch64 host with unprivileged user namespaces and the Debian 13 toolchain";
 
-#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+#[cfg(all(
+    target_os = "linux",
+    target_env = "gnu",
+    any(target_arch = "aarch64", target_arch = "x86_64")
+))]
 #[doc(hidden)]
 pub use supported::{namespace_inodes, pid_exited, system_file};
 
@@ -25,10 +35,18 @@ pub(super) fn prepare(
     result.map_err(|error| stop("isolation_unavailable", format!("{error:#}")))
 }
 
-#[cfg(not(all(target_os = "linux", target_arch = "aarch64")))]
+#[cfg(not(all(
+    target_os = "linux",
+    target_env = "gnu",
+    any(target_arch = "aarch64", target_arch = "x86_64")
+)))]
 pub(super) enum Boundary {}
 
-#[cfg(not(all(target_os = "linux", target_arch = "aarch64")))]
+#[cfg(not(all(
+    target_os = "linux",
+    target_env = "gnu",
+    any(target_arch = "aarch64", target_arch = "x86_64")
+)))]
 impl Boundary {
     fn prepare(_: &mut Session, _: &Options) -> Result<Self> {
         anyhow::bail!(
@@ -60,10 +78,18 @@ impl Boundary {
     }
 }
 
-#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+#[cfg(all(
+    target_os = "linux",
+    target_env = "gnu",
+    any(target_arch = "aarch64", target_arch = "x86_64")
+))]
 pub(super) use supported::Boundary;
 
-#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+#[cfg(all(
+    target_os = "linux",
+    target_env = "gnu",
+    any(target_arch = "aarch64", target_arch = "x86_64")
+))]
 mod supported {
     use super::{HOST_REQUIREMENT, Options, Result, Session, TARGET, Value, json, stop};
     use crate::dataset::{digest, file_digest};
@@ -82,11 +108,39 @@ mod supported {
     use std::time::{Duration, Instant};
 
     const BWRAP: &str = "/usr/bin/bwrap";
-    const GCC: &str = "/usr/bin/aarch64-linux-gnu-gcc";
+    const GCC: &str = if cfg!(target_arch = "aarch64") {
+        "/usr/bin/aarch64-linux-gnu-gcc"
+    } else {
+        "/usr/bin/x86_64-linux-gnu-gcc"
+    };
     const CLANG: &str = "/usr/bin/clang-19";
     const OBJDUMP: &str = "/usr/bin/llvm-objdump-19";
     const LLD: &str = "/usr/bin/ld.lld-19";
-    const LOADER: &str = "/lib/ld-linux-aarch64.so.1";
+    const LOADER: &str = if cfg!(target_arch = "aarch64") {
+        "/lib/ld-linux-aarch64.so.1"
+    } else {
+        "/lib64/ld-linux-x86-64.so.2"
+    };
+    const RUNNER_TARGET: &str = if cfg!(target_arch = "aarch64") {
+        "aarch64-unknown-linux-musl"
+    } else {
+        "x86_64-unknown-linux-musl"
+    };
+    const MUSL_INCLUDE: &str = if cfg!(target_arch = "aarch64") {
+        "/usr/include/aarch64-linux-musl"
+    } else {
+        "/usr/include/x86_64-linux-musl"
+    };
+    const MUSL_LIB: &str = if cfg!(target_arch = "aarch64") {
+        "/usr/lib/aarch64-linux-musl"
+    } else {
+        "/usr/lib/x86_64-linux-musl"
+    };
+    const LIBGCC: &str = if cfg!(target_arch = "aarch64") {
+        "/usr/lib/gcc/aarch64-linux-gnu/14/libgcc.a"
+    } else {
+        "/usr/lib/gcc/x86_64-linux-gnu/14/libgcc.a"
+    };
     const OUTPUT_BYTES: u64 = 4 * 1024 * 1024;
     const SCRATCH_BYTES: &str = "33554432";
     const READY: &str = "compiler-lab Linux boundary ready";
@@ -95,6 +149,11 @@ mod supported {
     const INSPECTOR: &str = "/tools/llvm-objdump-19";
     const LINKER: &str = "/tools/ld.lld";
     const NAMESPACES: &[&str] = &["user", "mnt", "pid", "net", "ipc", "uts"];
+    const LINKER_ARG: &str = if cfg!(target_arch = "aarch64") {
+        "--ld-path=/tools/ld.lld"
+    } else {
+        "-B/tools"
+    };
 
     #[derive(Clone, Serialize)]
     struct Binding {
@@ -210,7 +269,7 @@ mod supported {
                 let library = system_file(path, false)?;
                 if library == loader {
                     // A merged-/usr host prints the program interpreter as
-                    // `/lib/ld-linux-aarch64.so.1 => <canonical loader>`. The loader
+                    // `/lib64/ld-linux-x86-64.so.2 => <canonical loader>`. The loader
                     // is already bound at its canonical path under LOADER.
                     ensure!(soname.starts_with('/'), "Unrecognized loader entry: {line}");
                     continue;
@@ -229,11 +288,11 @@ mod supported {
         // Only the trusted build stage can see these two package header trees.
         let mut bindings = vec![
             Binding::new(system_file("/usr/lib/llvm-19/lib/clang/19/include", true)?, "/sdk/clang"),
-            Binding::new(system_file("/usr/include/aarch64-linux-musl", true)?, "/sdk/musl"),
-            Binding::new(system_file("/usr/lib/gcc/aarch64-linux-gnu/14/libgcc.a", false)?, "/sdk/libgcc.a"),
+            Binding::new(system_file(MUSL_INCLUDE, true)?, "/sdk/musl"),
+            Binding::new(system_file(LIBGCC, false)?, "/sdk/libgcc.a"),
         ];
         for name in ["crt1.o", "crti.o", "crtn.o", "libc.a"] {
-            let source = system_file(&format!("/usr/lib/aarch64-linux-musl/{name}"), false)?;
+            let source = system_file(&format!("{MUSL_LIB}/{name}"), false)?;
             bindings.push(Binding::new(source, format!("/sdk/{name}")));
         }
         Ok(bindings)
@@ -432,6 +491,11 @@ mod supported {
             let mut bindings = self.tools[0].clone();
             bindings.extend(self.tools[2].iter().cloned());
             bindings.extend(self.sdk.iter().cloned());
+            // The x86-64 clang driver links with the system BFD linker. The
+            // AArch64 Debian driver accepts the bound LLD path directly.
+            if cfg!(target_arch = "x86_64") {
+                bindings.push(Binding::new(system_file("/usr/bin/ld", false)?, "/tools/ld"));
+            }
             for file in ["runner.c", "abi.S"] {
                 bindings.push(Binding::new(session.root.join(file), format!("/work/{file}")));
             }
@@ -440,9 +504,10 @@ mod supported {
                 "runner_source_sha256": file_digest(&session.root.join("runner.c"))?,
                 "abi_source_sha256": file_digest(&session.root.join("abi.S"))?});
             let output = self.stage(session, "runner-build", Stage::Build, &bindings, &[
-                ASSEMBLER, "--no-default-config", "--target=aarch64-unknown-linux-musl", "-fintegrated-as",
+                ASSEMBLER, "--no-default-config", "-target", RUNNER_TARGET, "-fintegrated-as",
                 "-nostdinc", "-isystem", "/sdk/clang", "-isystem", "/sdk/musl", "-O2", "-fno-omit-frame-pointer",
-                "-fno-stack-protector", "-fno-pie", "-static", "-no-pie", "-nostdlib", "--ld-path=/tools/ld.lld",
+                "-fno-stack-protector", "-fno-pie", "-static", "-no-pie", "-nostdlib",
+                LINKER_ARG,
                 "-Wl,--threads=1,-z,noexecstack", "/sdk/crt1.o", "/sdk/crti.o", "/work/runner.c", "/work/abi.S",
                 "/sdk/libc.a", "/sdk/libgcc.a", "/sdk/crtn.o", "-o", "/tmp/runner",
             ], Some(&output_file), identity.clone())?;

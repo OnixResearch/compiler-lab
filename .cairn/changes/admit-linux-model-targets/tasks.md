@@ -59,3 +59,60 @@ The ABI task stays open for the live x86_64 call, register, buffer, and replay c
 The implemented gate accepts the QEMU guest for the AArch64 runs.
 The admit design still says a guest pass cannot satisfy the native isolation gate.
 The receipts are `/tmp/debian13-vm/upload/evidence4.tar.gz`, `roundtrip3.log`, and `final-summary.txt`.
+
+### x86-64 ABI attempt
+
+I booted a Debian 13 amd64 guest with QEMU 11.0.1.
+The host used the TCG accelerator on macOS arm64.
+The guest image is Debian 13.8 genericcloud amd64.
+The image SHA-256 is `9f9426098bc304df13ad8e5009529264f99f2ea5a3c9f0fda9759f74d25ee5a0`.
+The guest kernel is `6.12.118+deb13-cloud-amd64`.
+The guest user is `lab`, uid 1001, gid 1001, not root.
+The guest ran bubblewrap 0.12.0, clang-19 19.1.7, llvm-19 19.1.7, lld-19 19.1.7, gcc 14.2.0, and musl-dev.
+
+The binary is `x86_64-unknown-linux-gnu` and dynamically links the guest `libc`.
+I cross-built it on macOS with Rust 1.99.0 and an Ubuntu x86-64 sysroot.
+The path is `/home/lab/compiler-lab`.
+Its SHA-256 is `6cae61babd73f450aed3e935f73dbc53e6dc250cc7a9e288fb87b27bce96a606`.
+The test binary is `/home/lab/compiler-lab-tests` with SHA-256 `3fb92546dfc26af305f6550006a36cf248bf3f474294058fe68c25fa75c9ac68`.
+
+I added these x86-64 source paths:
+
+- `src/native_candidate/runner.rs` has a SysV AMD64 wrapper. It checks RSP, RBX, RBP, R12-R15, MXCSR, the x87 control word, and DF.
+- `src/native_candidate/linux.rs` selects the x86-64 tools, loader, musl SDK, and runner triple.
+- `src/native_candidate/inspect.rs` selects the native ELF machine.
+- `src/native_candidate.rs` permits non-word-sized x86-64 text and emits x86-64 metadata.
+- `src/native_candidate/linux_gate.c` selects `AUDIT_ARCH_X86_64` and permits `arch_prctl`.
+- `src/native_candidate/check-linux.sh` accepts both machines and selects the `linux-x86_64` fixtures.
+- `src/native_candidate/fixtures/linux-x86_64/` holds the x86-64 fixtures for calls, register changes, buffer faults, wrong words, and timeout.
+
+The guest results are:
+
+| Command | Exit | Result |
+| --- | ---: | --- |
+| `sh src/native_candidate/check-linux.sh /home/lab/compiler-lab` | 1 | `toolchain_unavailable` at `runner-build` |
+| `/home/lab/compiler-lab-tests dataset::linux_target --test-threads=1` | 0 | 8 passed, 1 ignored |
+| The ignored teacher roundtrip test | 101 | mnemonic status `unavailable` |
+
+The policy probe, assembly stage, assembly inspection, and tool identities are `verified`.
+The assembly stage admits the x86-64 fixture bytes.
+The first failing stage is `runner-build`.
+The exact error is `clang-19: error: unable to execute command: Executable "" doesn't exist!.`
+The Debian clang-19 driver does not resolve the bound x86-64 linker in the jail.
+I bound `/usr/bin/ld` at `/tools/ld` and passed `-B/tools`.
+The driver still selects an empty linker path.
+The driver rejects `-fuse-ld=lld`, `-fuse-ld=<path>`, and `--ld-path=<path>` in this jail.
+
+The ignored roundtrip test fails because the mnemonic export is `unavailable`.
+The assembler arguments include `-target-feature -apxf` and several `-avx512` features.
+The reason string is not retained in the evidence. The feature list is the likely cause.
+
+The Phase 2 ABI checkbox stays open.
+The x86-64 call, register, buffer, wrong-word, and replay checks did not run.
+The AArch64 checks were not repeated.
+
+I removed the retained aarch64 QEMU overlay `/tmp/debian13-vm/disk.qcow2` to free host disk space, with Main approval.
+The evidence tarballs in `/tmp/debian13-vm/upload` stay.
+
+The x86-64 receipts are `/tmp/amd64-guest/http/evidence-amd64.tar.gz`, `/tmp/amd64-guest/http/run.log`, and `/tmp/amd64-guest/serial.log`.
+The guest overlay stays at `/tmp/amd64-guest/disk.qcow2`.

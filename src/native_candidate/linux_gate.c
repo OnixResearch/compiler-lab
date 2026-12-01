@@ -25,6 +25,21 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#if defined(__aarch64__)
+#define LAB_AUDIT_ARCH AUDIT_ARCH_AARCH64
+#elif defined(__x86_64__)
+#define LAB_AUDIT_ARCH AUDIT_ARCH_X86_64
+#else
+#error "The Linux policy gate supports AArch64 and x86-64 only"
+#endif
+
+/* Static x86-64 startup sets the thread pointer through arch_prctl. */
+#if defined(SYS_arch_prctl)
+#define LAB_ARCH_PRCTL SYS_arch_prctl,
+#else
+#define LAB_ARCH_PRCTL
+#endif
+
 #define OUTPUT_BYTES (4U * 1024U * 1024U)
 #define SCRATCH_BYTES (32U * 1024U * 1024U)
 #define MEMORY_BYTES (1024U * 1024U * 1024U)
@@ -172,6 +187,7 @@ static void filter(int tool, int build) {
         SYS_set_robust_list, SYS_rseq, SYS_rt_sigaction, SYS_rt_sigprocmask,
         SYS_rt_sigreturn, SYS_sigaltstack, SYS_clock_gettime, SYS_gettimeofday,
         SYS_getpid, SYS_gettid, SYS_sched_getaffinity, SYS_getrandom,
+        LAB_ARCH_PRCTL
     };
     static const int tools[] = {
         SYS_openat, SYS_readv, SYS_pread64, SYS_pwrite64, SYS_fcntl, SYS_getcwd,
@@ -181,6 +197,7 @@ static void filter(int tool, int build) {
         SYS_sched_yield, SYS_fsync, SYS_fdatasync, SYS_unlinkat, SYS_renameat,
         SYS_renameat2, SYS_fchmod, SYS_fchmodat, SYS_dup, SYS_dup3, SYS_pipe2,
         SYS_mremap, SYS_getrusage, SYS_times,
+        LAB_ARCH_PRCTL
     };
     static const int build_only[] = {SYS_wait4, SYS_waitid};
     struct sock_filter code[256];
@@ -191,7 +208,7 @@ static void filter(int tool, int build) {
         ADD(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW)); \
     } while (0)
     ADD(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)));
-    ADD(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 1, 0));
+    ADD(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LAB_AUDIT_ARCH, 1, 0));
     ADD(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS));
     ADD(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)));
     for (size_t i = 0; i < sizeof(runtime) / sizeof(*runtime); ++i) PERMIT(runtime[i]);
@@ -299,7 +316,8 @@ int main(int argc, char **argv) {
     limit(RLIMIT_MEMLOCK, 0);
     limit(RLIMIT_STACK, 8U * 1024U * 1024U);
     filesystem(argv[2], build);
-    require(clearenv() == 0 && setenv("LC_ALL", "C", 1) == 0, "construct the payload environment");
+    require(clearenv() == 0 && setenv("LC_ALL", "C", 1) == 0 &&
+            setenv("PATH", "/tools:/usr/bin:/bin", 1) == 0, "construct the payload environment");
     if (tool) require(setenv("LD_LIBRARY_PATH", "/libraries", 1) == 0, "select named runtime libraries");
     if (build) require(setenv("TMPDIR", "/tmp", 1) == 0, "select private scratch");
     filter(tool, build);
