@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": 260,
+  "tool": "K framework",
+  "checks": {
+    "binary": false,
+    "nix_package": false,
+    "definitions": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No K framework binary or package is available.",
+    "No executable semantics or proof kit was pinned.",
+    "No HumanEval-style task was attempted.",
+    "The default lanes stay unchanged."
+  ]
+}

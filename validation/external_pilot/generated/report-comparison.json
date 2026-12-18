@@ -1,0 +1,100 @@
+{
+  "admitted": 3,
+  "backend": "rustc",
+  "compiled_failures": 0,
+  "compiler": {
+    "cargo": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/cargo",
+    "cargo_blake3": "41ef718b1856a7b1f2eec80ef7b6320e8a435a175d32857827f8224c98160414",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "host": "aarch64-apple-darwin",
+    "linker": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+    "name": "1.99.0",
+    "rustc": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/rustc",
+    "rustc_blake3": "fc40dc9aa4020f920c791676fb99cba446473a9f9fb1e5807b0a1a83888d0c46",
+    "sysroot": "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0",
+    "tool_paths": [
+      "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin",
+      "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin",
+      "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin"
+    ],
+    "version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n"
+  },
+  "detail": "Admitted 3 external candidates and refused 0.",
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "outcome": "pass",
+  "passed": true,
+  "records": [
+    {
+      "admitted": true,
+      "failure": null,
+      "id": "comparison.rs-60-66-eq-to-ne",
+      "outcome": "pass",
+      "producer": {
+        "kind": "ast-grep",
+        "receipt": "validation/external_pilot/ast-grep-receipt.json",
+        "rule": "eq-to-ne"
+      },
+      "trial": "external/000000"
+    },
+    {
+      "admitted": true,
+      "failure": null,
+      "id": "comparison.rs-68-74-ne-to-eq",
+      "outcome": "pass",
+      "producer": {
+        "kind": "ast-grep",
+        "receipt": "validation/external_pilot/ast-grep-receipt.json",
+        "rule": "ne-to-eq"
+      },
+      "trial": "external/000001"
+    },
+    {
+      "admitted": true,
+      "failure": null,
+      "id": "comparison.rs-76-81-lt-to-le",
+      "outcome": "pass",
+      "producer": {
+        "kind": "ast-grep",
+        "receipt": "validation/external_pilot/ast-grep-receipt.json",
+        "rule": "lt-to-le"
+      },
+      "trial": "external/000002"
+    }
+  ],
+  "reference": {
+    "cargo": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/cargo",
+    "cargo_blake3": "41ef718b1856a7b1f2eec80ef7b6320e8a435a175d32857827f8224c98160414",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "host": "aarch64-apple-darwin",
+    "linker": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+    "name": "1.99.0",
+    "rustc": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/rustc",
+    "rustc_blake3": "fc40dc9aa4020f920c791676fb99cba446473a9f9fb1e5807b0a1a83888d0c46",
+    "sysroot": "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0",
+    "tool_paths": [
+      "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin",
+      "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin",
+      "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin"
+    ],
+    "version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n"
+  },
+  "refusals": [],
+  "refused": 0,
+  "request": {
+    "execution": "compile only",
+    "isolation": "bounded child processes, not an OS sandbox",
+    "manifest": "validation/external_pilot/generated/manifest-comparison.json",
+    "max_source_bytes": 262144,
+    "reference_toolchain": "1.99.0"
+  },
+  "schema": 3
+}

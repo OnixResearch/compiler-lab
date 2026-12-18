@@ -1,0 +1,467 @@
+{
+  "schema": 1,
+  "witness_replay": {
+    "count": 4,
+    "all_consistent": true,
+    "witnesses": [
+      {
+        "line": "iadd({bits: 8}, #x40, #x00) -> #x40",
+        "bits": 8,
+        "sum_matches": true,
+        "mutated_side_differs": true
+      },
+      {
+        "line": "iadd({bits: 16}, #x4000, #x0000) -> #x4000",
+        "bits": 16,
+        "sum_matches": true,
+        "mutated_side_differs": true
+      },
+      {
+        "line": "iadd({bits: 32}, #x40000000, #x00000000) -> #x40000000",
+        "bits": 32,
+        "sum_matches": true,
+        "mutated_side_differs": true
+      },
+      {
+        "line": "iadd({bits: 64}, #x4000000000000000, #x0000000000000000) -> #x4000000000000000",
+        "bits": 64,
+        "sum_matches": true,
+        "mutated_side_differs": true
+      }
+    ]
+  },
+  "tool": {
+    "wasmtime": "v50.0.0",
+    "revision": "ebe5e8df1f4e12c5fc2f5954926881d8d61367d8",
+    "binary": "/workspace/git/compiler-lab/.tools/veriisle/wasmtime/target/debug/veri"
+  },
+  "solvers": {
+    "z3": "Z3 version 4.16.0 - 64 bit",
+    "cvc5": "cvc5 1.3.4"
+  },
+  "sources": [
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/inst.isle",
+      "sha256": "f87ca29374c52330f9711e03b1165a119d5fa36d316b84c0fd2dfa41e2a3a695"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/inst_neon.isle",
+      "sha256": "61f4eecfa087eb1eee1bdb74678da7bc3093edc7d17a13cc3bcc44eb04d0c420"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/lower.isle",
+      "sha256": "aff806614918fb736912c51bf68cba27970900e597049685e93dce2e3902e074"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/lower_dynamic_neon.isle",
+      "sha256": "61c8094d5cb71f86744cc30ad9836d0d7dac2be827627260fd44c7156b30db8b"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/alu_rr_imm12.isle",
+      "sha256": "5a062be8b5d3b33c17ce898782f3509e786437b69d114311a48c42f1fdddf06f"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/alu_rrr.isle",
+      "sha256": "ca42eadb664fcc4830e8478bec24e7d63ed8fa0b1fe8f598d61674f451a0d8df"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/alu_rrr_extend.isle",
+      "sha256": "3e202cc681a1460b33b0c9e7186ea4fc705d4a4351e474218b85e90a7bfa38d2"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/alu_rrr_shift.isle",
+      "sha256": "55e6c51ed933bd00b3b525c6a04b30855f8c9d997ddd5b67a679d8ebfdbe8f1d"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/alu_rrrr.isle",
+      "sha256": "8093bf8524e9e7d1e603e0602988779fd83f2e2f8d0a8767d1d7f3fc432db890"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/bit_rr.isle",
+      "sha256": "2804e3a0d52205bfe89b5fc8526e925c19c23609a005959b8d74d8ab7215b6c2"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/conds.isle",
+      "sha256": "860a911179552835ae68b3f883a94d72329fdaedee580539693b931ea8c26c2b"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/extend.isle",
+      "sha256": "a7939d0ed1f90097b4b18816d3e8a0a88b7231f587f9281c2dca38ca0089d494"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/fp_const.isle",
+      "sha256": "322bd3a574fc6ba8149eff18db27a5fc2af95eb1ecf8523cf5911d09d0dbb8a0"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/fpu_cmp.isle",
+      "sha256": "3b224ecdee766f57b9b3d1fb6b4f2d0cf21e206e54da02657753f48dd9734d9e"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/fpu_move_imm.isle",
+      "sha256": "95687974d4c1e7a05fece965c787ca7b69f89744c13acf250cf56e5cecf90699"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/fpu_round.isle",
+      "sha256": "12a9708bdc28f4d2cb3587aa932b0b54aba6a10ce70c28c283763d0cb2c4d2cf"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/fpu_rr.isle",
+      "sha256": "827d3bd269c0edaab06034ba31e9767153456614a7e91dbbc2b6d6cf103efa25"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/fpu_rri.isle",
+      "sha256": "26d00395581cd22f15b6c782b984132b61269cff3b591bd2d6fd924ca1128da2"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/fpu_rrimod.isle",
+      "sha256": "66dd09f9462c5f8f7e1a8b330bc58e7efd492d826774a5eaeef6f3e94b17a979"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/fpu_rrr.isle",
+      "sha256": "9db11fe6b0a4feb50c3a7a0ceada130fc1ad56a9fb89f7ac0034f1135f7740d8"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/fpu_to_int.isle",
+      "sha256": "1bee44499c4651fb746a18b207ffc2b31eb01c473c31e720131e59defe5fdc7e"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/int_to_fpu.isle",
+      "sha256": "2d30e7463b7d4f1bce3484c14d0d9495c25de30bf2f834b5300025f54dc9bc57"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/loads.isle",
+      "sha256": "4a1792716334c81e6be060f81d438d26646159ad2e3442409c2406ae6f285a5e"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/mov_from_vec.isle",
+      "sha256": "52701abeeb4a4256e768fb6e405a864d17d14852f5d475398ead1bc79dd06360"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/mov_to_fpu.isle",
+      "sha256": "305f0f7c1f7be5ed11119ee87fa2713bbf3c60712ad2252958aef0f0f77ab3c9"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/mov_wide.isle",
+      "sha256": "323c978ccbfcdc3d678d3297587c6a4a189fdd0278347023bd759b3d54fde0a1"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/primitives.isle",
+      "sha256": "c95ed950de9bfc7cae916365068a1d7238786684c27b7a1dce8a7ab0d4a3c0b1"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/state.isle",
+      "sha256": "923b1ea5ad1e1658fbc6711d54af7fdc479406bbc7b5be2306316ff7f8b53a76"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/stores.isle",
+      "sha256": "68d263b90f9113e396cf5f2c425bb59f1dfd4f492f3ec3fdfbba7f125856db05"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/vec_dup_imm.isle",
+      "sha256": "5a40827dabb58a7e7cc936fbf67820b29ab462e9cbd877bc4b092cf216c4c3f8"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/vec_lanes.isle",
+      "sha256": "1c6894c626b03d2ebf196c2967dad13fce9a1dec547cdaaced0bc717664eadd1"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/vec_misc.isle",
+      "sha256": "8cee497323c5e3d5c0bb610fe91172ce1b6f52e13455e950e8252134a152d5de"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/aarch64/spec/vec_rrr.isle",
+      "sha256": "b235416401b10d567167d57b9d8e20338ed97a6d8b264547587f038cc79f448c"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/pulley_shared/inst.isle",
+      "sha256": "0ff390f4a0d278108ce0da8dceeb301f66d8e00b5375d0a4e8766ab3ada3763f"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/pulley_shared/lower.isle",
+      "sha256": "971897a63464354d18bafe9afd14784d8233b2f513c7bf0cc6ea074fd204ad09"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/riscv64/inst.isle",
+      "sha256": "0562d91eb1c08bb85b0d3ce93975972a804318f198a9d2810e34af9a7dd784db"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/riscv64/inst_vector.isle",
+      "sha256": "e6c29838fec6920cf84a47d2ba2dfbdcaf8ad3073cff7ad88f49b80d9a433d98"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/riscv64/lower.isle",
+      "sha256": "9d29e497d2b8e039429ec830caeeda7985ffc26ba8739aff5b9094434f006988"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/s390x/inst.isle",
+      "sha256": "8b6c0010d939d4e15c5ed72ce3b3d2835dab5ab92ae0c6cca20e7a6fac21b216"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/s390x/lower.isle",
+      "sha256": "cf7632a68e4464029efa5b0d7c51735515fb21b8be57be2fb272d794bba85720"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/x64/inst.isle",
+      "sha256": "2cc6e5b1cebdd2b601de85ae6f636712ad1933ef8e8363fd4aa6ce5a258dadcd"
+    },
+    {
+      "path": "cranelift/codegen/src/isa/x64/lower.isle",
+      "sha256": "4c1ca6378ff2c3d5973ccd624b931fc8c5d27b4a1472cba524ec67b8f1143126"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/arithmetic.isle",
+      "sha256": "5135a9a2c913f15bafc9f39af0cb4282b65c2d1a00a7f5d10819ab2f5445242f"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/bitops.isle",
+      "sha256": "bdc20b5e35a94d79d9d08a8ba93bb7cfd15aa9922e70bb4eb69bb1efc03a14f8"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/cprop.isle",
+      "sha256": "cb942b24e74ac3877826e8fc76767cdc586f0949981e74cb136227fef3735a00"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/extends.isle",
+      "sha256": "75bc719ec1ef2b0a4fe63af114434ac4be9be788ea651fe0cf0823a7ed1b4e2f"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/icmp.isle",
+      "sha256": "9ec3f5b109d08071cf80735ae209f731186cb2cf3eb3b59d23bacd8e05a4e600"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/remat.isle",
+      "sha256": "f996f00c2b2d8607a32305b8665b7088779de0fb6fd23cabb38a2c8a2c9accc3"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/selects.isle",
+      "sha256": "032747a43d2efc6127ec2b81f8d3a4fa6261caa08ebf6f00eeb80f3deaef6598"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/shifts.isle",
+      "sha256": "fcc049829caec7beaf0030b3ede6181eab43efe8085fc6d0f04242ae053b0585"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/skeleton.isle",
+      "sha256": "b7b1f5ff40a21eb518a84bf7db3f40852d05db4f40a1821afb796184bfd0f363"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/spaceship.isle",
+      "sha256": "c3e6fe70d31d11994260eb96bdd11da73621c6884b953f55f1011d9e8c9ae4f3"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/spectre.isle",
+      "sha256": "5907470b0a15b5856a22b6a9a30d8d9ae8b6a0a8ff7e621e2b61f858f8320e2a"
+    },
+    {
+      "path": "cranelift/codegen/src/opts/vector.isle",
+      "sha256": "c565199aab0f157b6d3adc99fdc15e9fd028073591faee392e337611065f887e"
+    },
+    {
+      "path": "cranelift/codegen/src/prelude.isle",
+      "sha256": "04782e2895b18d84d927d2bfb7a5da14a2964bc7710c86c8db326b45b94051b4"
+    },
+    {
+      "path": "cranelift/codegen/src/prelude_lower.isle",
+      "sha256": "7a183de46fb60d8c79c90db691c946ca0e5173d199640eb5f2568178f049919a"
+    },
+    {
+      "path": "cranelift/codegen/src/prelude_opt.isle",
+      "sha256": "33edbda1a98cc4b2cb7f2b5ade901d6040afac0d137d93552a6f80634f433a95"
+    },
+    {
+      "path": "cranelift/codegen/src/spec/fpconst.isle",
+      "sha256": "04d41f0fec4f557085525dc740912af65c705b6974b3467e62287ca7a4c9b59c"
+    },
+    {
+      "path": "cranelift/codegen/src/spec/inst_specs.isle",
+      "sha256": "b52199a723734d18c15a37bee56d899306222979783ff30a3256ffa058b2f8ff"
+    },
+    {
+      "path": "cranelift/codegen/src/spec/inst_tags.isle",
+      "sha256": "c2a0dd7ed2eb740ca315076bf5c0c2ecb74bceaf3e279476ce926eff401e8953"
+    },
+    {
+      "path": "cranelift/codegen/src/spec/opt.isle",
+      "sha256": "c5b975f84cbff55eb4752180706707004dce14ad0951319f8f0a4f83fe5142ff"
+    },
+    {
+      "path": "cranelift/codegen/src/spec/prelude_lower_spec.isle",
+      "sha256": "ec6ba970054a0b7f44c9753ddf6187a0d76159ca3aaaf910f33cca55691e2aae"
+    },
+    {
+      "path": "cranelift/codegen/src/spec/prelude_spec.isle",
+      "sha256": "463df76fd3dbfd436ac914c24ae0ae8a1a32e7b5c959898728f16f7b49026cbb"
+    },
+    {
+      "path": "cranelift/codegen/src/spec/state.isle",
+      "sha256": "7ef4204f19cf844a26fc0777d4030898b3e9339d800b6d90dff25a95c5cfc0b6"
+    },
+    {
+      "path": "cranelift/isle/veri/configs/aarch64-fast.args",
+      "sha256": "799a311328a0b94970bed28507c4b1f8b2efc1a3f1bea5460f422dfb04907ef2"
+    },
+    {
+      "path": "cranelift/isle/veri/configs/aarch64.args",
+      "sha256": "2ae33afc591e2613a0a91cf595c36095f7da0d64399674c7bd3521a73184ad97"
+    },
+    {
+      "path": "cranelift/isle/veri/configs/opt-fast.args",
+      "sha256": "8ec79771d2829dd502aa8b2a92b9258043abbaa32da8d861365ae15be330305c"
+    },
+    {
+      "path": "cranelift/isle/veri/configs/opt.args",
+      "sha256": "3acd869fe8bc6830a3b35c5b4dd36d1d770605003eac04e5e717338f59ac3c03"
+    },
+    {
+      "path": "cranelift/isle/veri/configs/x64-iadd-base-case.args",
+      "sha256": "c453e3ebde4ca1d57cff165ced8682671d21f156875d8d92541798a521a2c286"
+    },
+    {
+      "path": "cranelift/isle/veri/aslp/src/ast.rs",
+      "sha256": "a526db655b436172a58343a4f1129ae95ce142aa35b069b661e9711b80f6261a"
+    },
+    {
+      "path": "cranelift/isle/veri/aslp/src/client.rs",
+      "sha256": "201f914c4e2c33183c59af243662b46442fec7405d7c6b93952a95fe2ad85160"
+    },
+    {
+      "path": "cranelift/isle/veri/aslp/src/io.rs",
+      "sha256": "2ad0e44bd5ae77a49ddb9d08e2406fdaf1cb419944ca41f7629da8c89a801489"
+    },
+    {
+      "path": "cranelift/isle/veri/aslp/src/lib.rs",
+      "sha256": "8274eedc89f94d1277d01d132d317c55242f62336a380d32fbb75f2731045f2c"
+    },
+    {
+      "path": "cranelift/isle/veri/aslp/src/main.rs",
+      "sha256": "4c5f4d2d9ce8b73b928b93be70ca22731ea9dcf1da6b7bde52c54153158a4699"
+    },
+    {
+      "path": "cranelift/isle/veri/aslp/src/opcode.rs",
+      "sha256": "88c84e3a78e0f2fed8b9f9d08e38203c83bc2fc97da6da53f1a014e7b9e0aff1"
+    },
+    {
+      "path": "cranelift/isle/veri/aslp/src/parser.rs",
+      "sha256": "07f53ed14790d3b5fe20aaba3485fd8bef51bb8b614e1b2642e219fcdcbcf045"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/aarch64.rs",
+      "sha256": "72266e4dd534cd4c9616bb921d6b079fbf7d13b9e061dd153f5c870d637758c1"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/bin/constraints.rs",
+      "sha256": "79165a6ed6783b7442750a50c46a1cd88c49c06ad9eb91ee4919ed615e92405f"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/bin/fpconst.rs",
+      "sha256": "49ad9333c7c68b871279b6eedfc01b50a284377214b721ed4a64fcfcf3415403"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/bin/isaspec.rs",
+      "sha256": "53e1be3c93cf607801c276ab0586c5e463ce0ceb40cb7bba1e44b41376cb00f4"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/bits.rs",
+      "sha256": "331857981e4c563a644a4b39c9d6a1718a2eb0b85b27590746b355e702232626"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/builder.rs",
+      "sha256": "9675d4ecb591403f785566fadb9ceaea168f733dbc328ae1737480bbcab49d22"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/configure.rs",
+      "sha256": "9bb05953396224974fc0059f1896ceff17a30325c630e0954d29ea5c06c502dc"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/constraints.rs",
+      "sha256": "35f3a21fa8f2bda15aadae36645a77100cac57598508b25d730fac9414109f8b"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/instructions.rs",
+      "sha256": "4dc745d4f55f5b1978b6145c4036d2c0efc02ccc1f1f68258f03118d604b1e39"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/lib.rs",
+      "sha256": "e4b5b4e5d3eacca96677e9f057b9b6cfc173cd8cd391b00b1b32c63f2f1ddf38"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/memory.rs",
+      "sha256": "c5e54a6fb131903a59535df18dfdec06a5e07db49ac94832734ad0df7e74956f"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/semantics.rs",
+      "sha256": "9d5e70f2e0591c4e1bcb24cc60ea1ac805f840d2794d98fe072c1069b450202b"
+    },
+    {
+      "path": "cranelift/isle/veri/isaspec/src/spec.rs",
+      "sha256": "658ba1bd1f3a7ad6aea0a74b5b725c5d21eda2d727885282f1c0c2fcbdcbae1e"
+    }
+  ],
+  "checks": {
+    "opt_smoke": {
+      "exit": 0,
+      "summary": {
+        "number_of_threads": 10,
+        "total_expansions": 1473,
+        "in_scope_expansions": 1189,
+        "type_instantiations": 5815,
+        "applicable": 5801,
+        "verification_passed": 5785,
+        "verification_failed": 0,
+        "verification_unknown": 16
+      },
+      "output_tail": [
+        "===============================================================================",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/numerics.isle",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/isle_numerics.rs",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/clif_opt.isle",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/clif_lower.isle",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/assembler.isle"
+      ]
+    },
+    "opt_wrong_rule": {
+      "exit": 1,
+      "summary": {
+        "number_of_threads": 10,
+        "total_expansions": 1473,
+        "in_scope_expansions": 1189,
+        "type_instantiations": 5815,
+        "applicable": 5801,
+        "verification_passed": 5781,
+        "verification_failed": 4,
+        "verification_unknown": 16
+      },
+      "output_tail": [
+        "iadd({bits: 64}, #x4000000000000000, #x0000000000000000) -> #x4000000000000000",
+        "all_zero({bits: 64}) -> #x0000000000000000",
+        "ineg({bits: 64}, #x4000000000000000) -> #xc000000000000000",
+        "subsume(#xc000000000000000) -> #xc000000000000000",
+        "simplify(#x4000000000000000) -> #xc000000000000000",
+        "Error: verification failures: 4, expansion errors: 0, spec type conflicts: 0"
+      ]
+    },
+    "aarch64_add": {
+      "exit": 0,
+      "summary": {
+        "number_of_threads": 10,
+        "total_expansions": 24398,
+        "in_scope_expansions": 386,
+        "type_instantiations": 745,
+        "applicable": 532,
+        "verification_passed": 528,
+        "verification_failed": 0,
+        "verification_unknown": 4
+      },
+      "output_tail": [
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/numerics.isle",
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/isle_numerics.rs",
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/clif_opt.isle",
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/clif_lower.isle",
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/assembler.isle",
+        "Unreachable expansion warnings (21) (only reachable to the right of excluded rules; see .veriisle/unreachable_warnings.out)"
+      ]
+    }
+  },
+  "control": "The wrong-rewrite check must report a nonzero failure count and a nonzero exit.",
+  "passed": true
+}

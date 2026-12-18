@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "wasmcert": {
+    "repository": "https://github.com/WasmCert/WasmCert-Coq",
+    "revision": "58a3d3f8b7af4dc8aa9351f254a9e672643b21f8",
+    "archive_url": "https://codeload.github.com/WasmCert/WasmCert-Coq/tar.gz/58a3d3f8b7af4dc8aa9351f254a9e672643b21f8",
+    "archive_sha256": "sha256-qS/9b+5Z+roiEmPss6k4LQ4Ew8z16tSkc7ENoNYnb/Q=",
+    "archive_bytes": 266129,
+    "decoder": "Wasm.binary_format_parser.run_parse_module",
+    "execution": "Wasm.interpreter_ctx.run_multi_step_raw",
+    "semantics": "Wasm.opsem.reduce",
+    "binary_decoder_verified": false
+  },
+  "nixpkgs": {
+    "revision": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
+    "nar_hash": "sha256-/NAkDSsve+GNM0Bt6tleJdCGfsTlK89nPjkVOzZMo0s="
+  },
+  "allowed_upstream_axioms": [
+    "ClassicalDedekindReals.sig_not_dec",
+    "ClassicalDedekindReals.sig_forall_dec",
+    "FunctionalExtensionality.functional_extensionality_dep",
+    "Classical_Prop.classic"
+  ],
+  "opaque_semantics_parameters": [
+    "SIMD_ops.app_vunop_str",
+    "SIMD_ops.app_vtestop_str",
+    "SIMD_ops.app_vternop_str",
+    "SIMD_ops.app_vshiftop_str",
+    "SIMD_ops.app_vbinop_str"
+  ],
+  "opaque_parameter_scope": "These parameters do not prove SIMD behavior. The module guard rejects all SIMD instructions.",
+  "kernel": {
+    "name": "Rocq",
+    "version": "9.1.1"
+  }
+}

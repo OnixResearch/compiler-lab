@@ -1,0 +1,582 @@
+{
+  "claim": "universal-lab-eval-result-termination-abi-event-memory-v2",
+  "detail": "",
+  "hol": "d30e8239887b2348a063f82232a864de1cc2df15",
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "lifecycle_checker": {
+    "manifest": {
+      "blake3": "db362efa63b1b1db90517c07ddb52a753b3dac5d4a898e7346376f6fe6bf5b2d",
+      "path": "/workspace/git/compiler-lab/runs/assembly-proof-scalar/lifecycle/checker.json"
+    }
+  },
+  "model": "5e2c9de8192c93396847692f7626d8d8ecee958c",
+  "outcome": "pass",
+  "passed": true,
+  "proof_domain": "Every pair of 64-bit inputs and every model state under the retained ISA-specific valid-call preconditions. The exact theorem defines code, stack, return, ABI, and memory assumptions. Buffered claims fix input contents and initially zero output words. Their input, output, code, and stack ranges are separate. The theorem states the return word and every output word. The total execution relation must close every path. An invariant proof applies the search bound to each finite proof block, not each complete execution.",
+  "results": [
+    {
+      "controls": [
+        {
+          "detail": "The stock theorem exchanges Rn and Rm: 0x9ac109c2 decodes as arm_UDIV X2 X14 X1. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+          "name": "stock-decode-admission-swapped-rn-rm",
+          "rejected": true
+        },
+        {
+          "detail": "The stock decoder proves NONE for the SDIV variant 0x9ace0c22. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+          "name": "stock-decode-admission-sdiv-variant",
+          "rejected": true
+        },
+        {
+          "detail": "The stock theorem uses a different instruction word: 0x9ace0823 decodes as arm_UDIV X3 X1 X14. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+          "name": "stock-decode-admission-different-instruction-word",
+          "rejected": true
+        },
+        {
+          "detail": "The exact UDIV decode theorem has the open hypothesis T. The same exact closed admission check rejects it with open-hypothesis after the proved baseline.",
+          "name": "stock-decode-admission-open-hypothesis",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "stale-bytes",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "stale-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The proof claim or schema differs",
+          "name": "changed-claim",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "changed-statement",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained artifact differs from its bundle bytes",
+          "name": "changed-retained-artifact",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained case specification differs",
+          "name": "changed-retained-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: No such file or directory (os error 2)",
+          "name": "missing-retained-artifact",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: No such file or directory (os error 2)",
+          "name": "missing-retained-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained lab_eval.ml differs",
+          "name": "changed-lab-eval",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: No such file or directory (os error 2)",
+          "name": "missing-lab-eval",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained case-term.txt differs",
+          "name": "changed-case-term",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained unrolled-definitions.ml differs",
+          "name": "changed-unrolled-definitions",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained recursive-specification.txt differs",
+          "name": "changed-recursive-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: Decode the proof evidence /workspace/git/compiler-lab/runs/assembly-proof-scalar/artifact-0/controls/changed-contract/contract.json: expected value at line 1 column 1",
+          "name": "changed-contract",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: Decode the proof evidence /workspace/git/compiler-lab/runs/assembly-proof-scalar/artifact-0/controls/changed-supplement/supplement.json: expected value at line 1 column 1",
+          "name": "changed-supplement",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: Decode the proof evidence /workspace/git/compiler-lab/runs/assembly-proof-scalar/artifact-0/controls/changed-replay-identity/proof-identity.json: expected value at line 1 column 1",
+          "name": "changed-replay-identity",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "changed-checker-identity",
+          "rejected": true
+        },
+        {
+          "detail": "The kernel rejected a concrete result mismatch.",
+          "name": "wrong-result",
+          "rejected": true
+        },
+        {
+          "detail": "The kernel axiom check rejected an extra axiom.",
+          "name": "unexpected-axiom",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_EQUIVALENCE_REJECT:TAC_PROOF: Unsolved goals",
+          "name": "wrong-specification",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_SPEC_MISMATCH:0:lab_eval lab_case (word 0) (word 0):expected=word 1:actual=word 0",
+          "name": "changed-specification-sample",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_SPEC_MISMATCH:0:lab_eval lab_case (word 0) (word 0):expected=word 1:actual=word 0",
+          "name": "wrong-evaluator-sample",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_RECURSIVE_REJECT:TAC_PROOF: Unsolved goals",
+          "name": "non-equivalent-recursive-specification",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_CONTRACT_REJECT:TAC_PROOF: Unsolved goals",
+          "name": "false-contract",
+          "rejected": true
+        },
+        {
+          "detail": "Contract composition mismatch",
+          "name": "skipped-contract-composition",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: unknown variant `new_axiom`, expected one of `rewrite`, `asm_rewrite`, `simp`, `asm_simp`, `meson`, `asm_meson`, `word_bitwise`, `word_arithmetic`, `arithmetic`, `asm_arithmetic`, `reduce`, `gen`, `strip`, `conj`, `induct`, `cases`, `contained`, `discharge_memory_inbounds`",
+          "name": "supplement-extra-axiom",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: unknown field `claim`, expected one of `schema`, `generation`, `lemmas`, `stages`",
+          "name": "supplement-changed-claim",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: unknown field `specification`, expected one of `schema`, `generation`, `lemmas`, `stages`",
+          "name": "supplement-changed-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: The HOL term contains a forbidden character",
+          "name": "supplement-ocaml-escape",
+          "rejected": true
+        },
+        {
+          "detail": "The kernel proof reached its machine execution search bound.",
+          "name": "incomplete-bound",
+          "rejected": true
+        },
+        {
+          "detail": "The established decoder did not provide an execution rule.",
+          "name": "unsupported-instruction",
+          "rejected": true
+        }
+      ],
+      "detail": "",
+      "first_attempt_outcome": "pass",
+      "identity": "18ae7a2cc89a65027c643900efda190276505b017c9348217d54c900bb10c9e6",
+      "kernel_runs": 2,
+      "machine_proof": "aarch64-symbolic-execution",
+      "optimization": "none",
+      "outcome": "pass",
+      "supplement_applied": false
+    },
+    {
+      "controls": [
+        {
+          "detail": "The stock theorem exchanges Rn and Rm: 0x9ac109c2 decodes as arm_UDIV X2 X14 X1. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+          "name": "stock-decode-admission-swapped-rn-rm",
+          "rejected": true
+        },
+        {
+          "detail": "The stock decoder proves NONE for the SDIV variant 0x9ace0c22. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+          "name": "stock-decode-admission-sdiv-variant",
+          "rejected": true
+        },
+        {
+          "detail": "The stock theorem uses a different instruction word: 0x9ace0823 decodes as arm_UDIV X3 X1 X14. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+          "name": "stock-decode-admission-different-instruction-word",
+          "rejected": true
+        },
+        {
+          "detail": "The exact UDIV decode theorem has the open hypothesis T. The same exact closed admission check rejects it with open-hypothesis after the proved baseline.",
+          "name": "stock-decode-admission-open-hypothesis",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "stale-bytes",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "stale-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The proof claim or schema differs",
+          "name": "changed-claim",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "changed-statement",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained artifact differs from its bundle bytes",
+          "name": "changed-retained-artifact",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained case specification differs",
+          "name": "changed-retained-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: No such file or directory (os error 2)",
+          "name": "missing-retained-artifact",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: No such file or directory (os error 2)",
+          "name": "missing-retained-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained lab_eval.ml differs",
+          "name": "changed-lab-eval",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: No such file or directory (os error 2)",
+          "name": "missing-lab-eval",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained case-term.txt differs",
+          "name": "changed-case-term",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained unrolled-definitions.ml differs",
+          "name": "changed-unrolled-definitions",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained recursive-specification.txt differs",
+          "name": "changed-recursive-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: Decode the proof evidence /workspace/git/compiler-lab/runs/assembly-proof-scalar/artifact-1/controls/changed-contract/contract.json: expected value at line 1 column 1",
+          "name": "changed-contract",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: Decode the proof evidence /workspace/git/compiler-lab/runs/assembly-proof-scalar/artifact-1/controls/changed-supplement/supplement.json: expected value at line 1 column 1",
+          "name": "changed-supplement",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: Decode the proof evidence /workspace/git/compiler-lab/runs/assembly-proof-scalar/artifact-1/controls/changed-replay-identity/proof-identity.json: expected value at line 1 column 1",
+          "name": "changed-replay-identity",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "changed-checker-identity",
+          "rejected": true
+        },
+        {
+          "detail": "The kernel rejected a concrete result mismatch.",
+          "name": "wrong-result",
+          "rejected": true
+        },
+        {
+          "detail": "The kernel axiom check rejected an extra axiom.",
+          "name": "unexpected-axiom",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_EQUIVALENCE_REJECT:TAC_PROOF: Unsolved goals",
+          "name": "wrong-specification",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_SPEC_MISMATCH:0:lab_eval lab_case (word 0) (word 0):expected=word 1:actual=word 0",
+          "name": "changed-specification-sample",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_SPEC_MISMATCH:0:lab_eval lab_case (word 0) (word 0):expected=word 1:actual=word 0",
+          "name": "wrong-evaluator-sample",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_RECURSIVE_REJECT:TAC_PROOF: Unsolved goals",
+          "name": "non-equivalent-recursive-specification",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_CONTRACT_REJECT:TAC_PROOF: Unsolved goals",
+          "name": "false-contract",
+          "rejected": true
+        },
+        {
+          "detail": "Contract composition mismatch",
+          "name": "skipped-contract-composition",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: unknown variant `new_axiom`, expected one of `rewrite`, `asm_rewrite`, `simp`, `asm_simp`, `meson`, `asm_meson`, `word_bitwise`, `word_arithmetic`, `arithmetic`, `asm_arithmetic`, `reduce`, `gen`, `strip`, `conj`, `induct`, `cases`, `contained`, `discharge_memory_inbounds`",
+          "name": "supplement-extra-axiom",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: unknown field `claim`, expected one of `schema`, `generation`, `lemmas`, `stages`",
+          "name": "supplement-changed-claim",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: unknown field `specification`, expected one of `schema`, `generation`, `lemmas`, `stages`",
+          "name": "supplement-changed-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: The HOL term contains a forbidden character",
+          "name": "supplement-ocaml-escape",
+          "rejected": true
+        },
+        {
+          "detail": "The kernel proof reached its machine execution search bound.",
+          "name": "incomplete-bound",
+          "rejected": true
+        },
+        {
+          "detail": "The established decoder did not provide an execution rule.",
+          "name": "unsupported-instruction",
+          "rejected": true
+        }
+      ],
+      "detail": "",
+      "first_attempt_outcome": "pass",
+      "identity": "87f6562c753b321fbfc7b489c865f6ed9d1e84f413183f3b65f095fa50e351d5",
+      "kernel_runs": 2,
+      "machine_proof": "aarch64-symbolic-execution",
+      "optimization": "speed",
+      "outcome": "pass",
+      "supplement_applied": false
+    },
+    {
+      "controls": [
+        {
+          "detail": "The stock theorem exchanges Rn and Rm: 0x9ac109c2 decodes as arm_UDIV X2 X14 X1. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+          "name": "stock-decode-admission-swapped-rn-rm",
+          "rejected": true
+        },
+        {
+          "detail": "The stock decoder proves NONE for the SDIV variant 0x9ace0c22. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+          "name": "stock-decode-admission-sdiv-variant",
+          "rejected": true
+        },
+        {
+          "detail": "The stock theorem uses a different instruction word: 0x9ace0823 decodes as arm_UDIV X3 X1 X14. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+          "name": "stock-decode-admission-different-instruction-word",
+          "rejected": true
+        },
+        {
+          "detail": "The exact UDIV decode theorem has the open hypothesis T. The same exact closed admission check rejects it with open-hypothesis after the proved baseline.",
+          "name": "stock-decode-admission-open-hypothesis",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "stale-bytes",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "stale-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The proof claim or schema differs",
+          "name": "changed-claim",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "changed-statement",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained artifact differs from its bundle bytes",
+          "name": "changed-retained-artifact",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained case specification differs",
+          "name": "changed-retained-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: No such file or directory (os error 2)",
+          "name": "missing-retained-artifact",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: No such file or directory (os error 2)",
+          "name": "missing-retained-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained lab_eval.ml differs",
+          "name": "changed-lab-eval",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: No such file or directory (os error 2)",
+          "name": "missing-lab-eval",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained case-term.txt differs",
+          "name": "changed-case-term",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained unrolled-definitions.ml differs",
+          "name": "changed-unrolled-definitions",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The retained recursive-specification.txt differs",
+          "name": "changed-recursive-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: Decode the proof evidence /workspace/git/compiler-lab/runs/assembly-proof-scalar/artifact-2/controls/changed-contract/contract.json: expected value at line 1 column 1",
+          "name": "changed-contract",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: Decode the proof evidence /workspace/git/compiler-lab/runs/assembly-proof-scalar/artifact-2/controls/changed-supplement/supplement.json: expected value at line 1 column 1",
+          "name": "changed-supplement",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: Decode the proof evidence /workspace/git/compiler-lab/runs/assembly-proof-scalar/artifact-2/controls/changed-replay-identity/proof-identity.json: expected value at line 1 column 1",
+          "name": "changed-replay-identity",
+          "rejected": true
+        },
+        {
+          "detail": "The offline evidence validator rejected the submitted evidence: The certificate differs from its bytes, specification, claim, or bound",
+          "name": "changed-checker-identity",
+          "rejected": true
+        },
+        {
+          "detail": "The kernel rejected a concrete result mismatch.",
+          "name": "wrong-result",
+          "rejected": true
+        },
+        {
+          "detail": "The kernel axiom check rejected an extra axiom.",
+          "name": "unexpected-axiom",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_EQUIVALENCE_REJECT:TAC_PROOF: Unsolved goals",
+          "name": "wrong-specification",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_SPEC_MISMATCH:0:lab_eval lab_case (word 0) (word 0):expected=word 1:actual=word 0",
+          "name": "changed-specification-sample",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_SPEC_MISMATCH:0:lab_eval lab_case (word 0) (word 0):expected=word 1:actual=word 0",
+          "name": "wrong-evaluator-sample",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_RECURSIVE_REJECT:TAC_PROOF: Unsolved goals",
+          "name": "non-equivalent-recursive-specification",
+          "rejected": true
+        },
+        {
+          "detail": "COMPILER_LAB_CONTRACT_REJECT:TAC_PROOF: Unsolved goals",
+          "name": "false-contract",
+          "rejected": true
+        },
+        {
+          "detail": "Contract composition mismatch",
+          "name": "skipped-contract-composition",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: unknown variant `new_axiom`, expected one of `rewrite`, `asm_rewrite`, `simp`, `asm_simp`, `meson`, `asm_meson`, `word_bitwise`, `word_arithmetic`, `arithmetic`, `asm_arithmetic`, `reduce`, `gen`, `strip`, `conj`, `induct`, `cases`, `contained`, `discharge_memory_inbounds`",
+          "name": "supplement-extra-axiom",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: unknown field `claim`, expected one of `schema`, `generation`, `lemmas`, `stages`",
+          "name": "supplement-changed-claim",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: unknown field `specification`, expected one of `schema`, `generation`, `lemmas`, `stages`",
+          "name": "supplement-changed-specification",
+          "rejected": true
+        },
+        {
+          "detail": "The parsed admission gate rejected the supplement: The HOL term contains a forbidden character",
+          "name": "supplement-ocaml-escape",
+          "rejected": true
+        },
+        {
+          "detail": "The kernel proof reached its machine execution search bound.",
+          "name": "incomplete-bound",
+          "rejected": true
+        },
+        {
+          "detail": "The established decoder did not provide an execution rule.",
+          "name": "unsupported-instruction",
+          "rejected": true
+        }
+      ],
+      "detail": "",
+      "first_attempt_outcome": "pass",
+      "identity": "62c7c8928538c9b453a144bed78c9d6751f6c37ca55023e7a0510e0f1b7f0ce6",
+      "kernel_runs": 2,
+      "machine_proof": "aarch64-symbolic-execution",
+      "optimization": "speed_and_size",
+      "outcome": "pass",
+      "supplement_applied": false
+    }
+  ],
+  "schema": 1,
+  "trust_boundary": "The fixed, reviewed lab_eval.ml semantics, pinned HOL kernel and libraries, OCaml runtime, pinned s2n decoder and ISA model, canonical checker, pinned Nix toolchain, trusted Nix store database and builders, and execution environment form the trust boundary. Every run proves the generated specifications equal to lab_eval CASE for all inputs. Sampled checks still link the fixed HOL semantics to the Rust evaluator. Neither the generator nor an external tactic consumer can establish correctness. Parsed tactics cannot execute arbitrary OCaml. The complete checker comes from the pinned derivation. Recursive NAR content verification authenticates its store closure. Caller-supplied code is not a compiler replacement. No SMT summary establishes acceptance. The selected model assumes sequential little-endian AArch64 or x86-64 execution. It omits system exceptions, hardware, operating systems, speculative behavior, and memory translation. Event bounds supply the declared memory-access condition. This does not prove compiler correctness."
+}

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "issue": 145,
+  "outcome": "pass",
+  "commit": "a3f4c83ed57acd45c9c478cf4268f2ec6222f301",
+  "manifest_sha256": "67cf59f8448d320e8439680eaad8da4494f11ca1403f250dfa87538e4d70b521",
+  "binary": {
+    "path": "target/debug/compiler-lab",
+    "sha256": "7d1f5af87b08ddb4bc1523aefee88ce7ddb4641800e2da6df28c2c779535a886"
+  },
+  "lean": {
+    "path": ".tools/lean4331/lean-4.33.1-darwin_aarch64/bin/lean",
+    "version": "Lean (version 4.33.1, arm64-apple-darwin24.6.0, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)",
+    "model_sha256": "bf03d27f067260ab0b02ec6a65e8e690618e859e012fbf2b81430b37990da4d6"
+  },
+  "seed": 145,
+  "ops": [
+    "add",
+    "sub",
+    "mul",
+    "xor",
+    "and",
+    "or",
+    "shl",
+    "shr",
+    "signed_shr",
+    "rotate_left"
+  ],
+  "vectors_per_op": 512,
+  "interpreter": {
+    "mode": "interpreter",
+    "worker_runs": 40,
+    "vectors": 5120,
+    "disagreements": 0
+  },
+  "model": {
+    "lean_exit": 0,
+    "pins": 25,
+    "control_exit": 1
+  },
+  "run_dir": "validation/interpret_model/run",
+  "limits": [
+    "The model covers ten scalar schema-1 operations.",
+    "The vectors cover edge pairs and seeded random pairs.",
+    "A passing model check is not an interpreter correctness proof.",
+    "The result measures concrete differential agreement only."
+  ]
+}

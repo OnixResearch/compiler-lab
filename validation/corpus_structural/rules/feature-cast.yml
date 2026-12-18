@@ -1,0 +1,6 @@
+id: feature-cast
+language: Rust
+severity: hint
+message: Find a cast expression.
+rule:
+  pattern: $A as $T

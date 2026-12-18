@@ -1,0 +1,208 @@
+{
+  "claim": "verus-source-rustc-object-hol-lab-eval-v2",
+  "detail": "The Verus postcondition and the HOL artifact proofs hold for this fixture.",
+  "evidence": {
+    "bundle_sha256": "55364a143f9ff69cf37abebf1ddfee1bc37d52a0ef9a2b499805fa56b8e361fb",
+    "controls": [
+      {
+        "name": "verus-rejected-source",
+        "rejected": true,
+        "verus": {
+          "func-details": {
+            "compiler_lab_verus_artifact::compiler_lab_probe": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            },
+            "compiler_lab_verus_artifact::lab_samples": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            },
+            "compiler_lab_verus_artifact::lab_spec": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            },
+            "vstd::function::axiom_fn_mut_call_ensures": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            },
+            "vstd::function::axiom_fn_mut_call_requires": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            }
+          },
+          "verification-results": {
+            "encountered-error": true,
+            "encountered-vir-error": false,
+            "errors": 1,
+            "is-verifying-entire-crate": true,
+            "success": false,
+            "verified": 1
+          },
+          "verus": {
+            "commit": "7d829946231d6413a398f6e4160cdfe951261dad",
+            "platform": {
+              "arch": "aarch64",
+              "os": "macos"
+            },
+            "profile": "release",
+            "toolchain": "1.99.1-aarch64-apple-darwin (overridden by environment variable RUSTUP_TOOLCHAIN)",
+            "version": "0.2026.10.18.7d82994"
+          }
+        }
+      },
+      {
+        "hol": {
+          "controls": [
+            {
+              "detail": "The stock theorem exchanges Rn and Rm: 0x9ac109c2 decodes as arm_UDIV X2 X14 X1. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+              "name": "stock-decode-admission-swapped-rn-rm",
+              "rejected": true
+            },
+            {
+              "detail": "The stock decoder proves NONE for the SDIV variant 0x9ace0c22. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+              "name": "stock-decode-admission-sdiv-variant",
+              "rejected": true
+            },
+            {
+              "detail": "The stock theorem uses a different instruction word: 0x9ace0823 decodes as arm_UDIV X3 X1 X14. The same exact closed admission check rejects it with decode-conclusion-mismatch after the proved baseline.",
+              "name": "stock-decode-admission-different-instruction-word",
+              "rejected": true
+            },
+            {
+              "detail": "The exact UDIV decode theorem has the open hypothesis T. The same exact closed admission check rejects it with open-hypothesis after the proved baseline.",
+              "name": "stock-decode-admission-open-hypothesis",
+              "rejected": true
+            }
+          ],
+          "detail": "The kernel proof did not close every goal.",
+          "first_attempt_outcome": "unverified",
+          "identity": "45305a176ac8950382f0ead5616967d701c5e12a7b34a28490459afe50bfc667",
+          "kernel_runs": 1,
+          "machine_proof": "aarch64-symbolic-execution",
+          "optimization": "external",
+          "outcome": "unverified",
+          "supplement_applied": false
+        },
+        "name": "bytes-from-different-source",
+        "rejected": true
+      },
+      {
+        "admitted": false,
+        "lab_eval_samples": [
+          0,
+          131072,
+          18446744073709551615,
+          0,
+          65536,
+          129454288905636
+        ],
+        "name": "verus-specification-disagrees-with-lab-eval",
+        "reason": "The Verus specification values differ from the fixed lab_eval sample path",
+        "rejected": true,
+        "verus": {
+          "func-details": {
+            "compiler_lab_verus_artifact::compiler_lab_probe": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            },
+            "compiler_lab_verus_artifact::lab_samples": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            },
+            "compiler_lab_verus_artifact::lab_spec": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            },
+            "vstd::function::axiom_fn_mut_call_ensures": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            },
+            "vstd::function::axiom_fn_mut_call_requires": {
+              "failed_proof_notes": [],
+              "obligation_proof_notes": []
+            }
+          },
+          "verification-results": {
+            "encountered-error": false,
+            "encountered-vir-error": false,
+            "errors": 0,
+            "is-verifying-entire-crate": true,
+            "success": true,
+            "verified": 2
+          },
+          "verus": {
+            "commit": "7d829946231d6413a398f6e4160cdfe951261dad",
+            "platform": {
+              "arch": "aarch64",
+              "os": "macos"
+            },
+            "profile": "release",
+            "toolchain": "1.99.1-aarch64-apple-darwin (overridden by environment variable RUSTUP_TOOLCHAIN)",
+            "version": "0.2026.10.18.7d82994"
+          }
+        },
+        "verus_specification_samples": [
+          1,
+          131073,
+          18446744073709551614,
+          1,
+          65537,
+          129454288905637
+        ]
+      }
+    ],
+    "erased_source_sha256": "2834de6c604f158fb9c6d0d4e6989e55ef2b9c91997b188388db71951a67b170",
+    "function_bytes_sha256": "f759c32ac47b9fcf7ba3d0edcaf683fa6d75106c57245da29c10e3fa612564c6",
+    "hol_identity": "bf8384ccdc22dd2e1b4dbad2f04c164f31001c4b974774fa2c06343063af665c",
+    "object_sha256": "6e1737d935ce60ca118dc8052d6c5a5e0674e630752d788c9308fe2669a9aa1a",
+    "source_sha256": "2178f1680aa17729526691b4e89fa7ce9bebbd38119dd8b1481280c193ddc708",
+    "tools": {
+      "compiler_binary": "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0/bin/rustc",
+      "compiler_sha256": "dd6f58440b3418aa9157ae3f05d71eecff741ca41bc4eec120e7e8f2d933b9a0",
+      "rustc": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc",
+      "rustc_driver_sha256": "fd92915a31b9602a92a2c05982c813696ee255055d3272a33539b7c4203b4302",
+      "rustc_version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+      "verus": {
+        "artifacts_sha256": {
+          "libverus_builtin.rlib": "8d9040e79cfb731ab5081d0074df7795aa8c433cad43cf4ed00c5e656b7d38b9",
+          "libverus_builtin_macros.dylib": "1bc6e58ce9caa9ae20dc6f0c7108dabd22b4ed2f48ca0e1880c92381c3968d0e",
+          "libverus_state_machines_macros.dylib": "53755f96176c8e1d35486cf79eedcc1866a1c257b9cacee87ea3e8f0cdfea096",
+          "libvstd.rlib": "b837a0e92ac000c0e9763340c223a77243a047de1f68d7b7208baf071d342f3e",
+          "rust_verify": "261789c83d4f9949f2db4e6aa205987a22a5ed6f576b1f3663ca52b246a4bc7a",
+          "vstd.vir": "3f5618deeedb04faa1042deffcc0a13eaa2b3300de3ef3cb2fa114ec806c0010",
+          "z3": "edae32f9e37ea4b5bb35310d72f0e352d0dc07626cac4e9e30bc1ea9a5bc8efb"
+        },
+        "commit": "7d829946231d6413a398f6e4160cdfe951261dad",
+        "metadata": {
+          "verus": {
+            "commit": "7d829946231d6413a398f6e4160cdfe951261dad",
+            "platform": {
+              "arch": "aarch64",
+              "os": "macos"
+            },
+            "profile": "release",
+            "toolchain": "1.99.1-aarch64-apple-darwin (overridden by environment variable RUSTUP_TOOLCHAIN)",
+            "version": "0.2026.10.18.7d82994"
+          }
+        },
+        "root": "/nix/store/hj1d8q8ndg03yh2i0n0yml04kj2dlc69-terrane-verus-0.2026.10.18.7d82994",
+        "version": "0.2026.10.18.7d82994",
+        "wrapper_sha256": "8520273e677e9792ff03a4804027dc43fdfbae47b7d6304558d88b9d608363af"
+      }
+    }
+  },
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "non_claims": [
+    "rustc correctness",
+    "Verus soundness",
+    "Vermilion checking",
+    "a universal Verus-to-HOL bridge"
+  ],
+  "outcome": "pass",
+  "passed": true,
+  "proved": "Verus proves the source postcondition and the stored specification samples. HOL independently proves the exact object bytes against fixed lab_eval. The XOR fixture also has a HOL source-property theorem and an artifact composition theorem.",
+  "reviewed": "The source map removes ghost-only declarations and the named return binder. It preserves every executable byte of source. Stored input checks connect the two specification texts. No universal cross-prover equivalence theorem exists.",
+  "schema": 1,
+  "semantics_link": "reviewed-not-proved"
+}

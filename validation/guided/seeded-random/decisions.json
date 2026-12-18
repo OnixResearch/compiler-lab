@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "policy": "seeded-random",
+  "feature_version": "guided-parent-v3",
+  "policy_blake3": "fc0bc762f2fae648e39a541158e90ed4df95b4511337e86397f4a91204544582",
+  "decisions": [
+    {
+      "trial": 0,
+      "action": "fresh",
+      "parent": null,
+      "reason": "exploration",
+      "observation_blake3": "73ec80153ee6ebb27f5688665c37ec38a8ffd330a50af546cf9034151467c9f1"
+    },
+    {
+      "trial": 1,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "6c12a90e31f6336c744f3693d0c8299dd0f9611ef99ff33091ab268ef2b1167b"
+    },
+    {
+      "trial": 2,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "4168ba57a5b574855ec049f9c528bbc0e395699a8b1235488d9ef620a75c46c4"
+    }
+  ]
+}

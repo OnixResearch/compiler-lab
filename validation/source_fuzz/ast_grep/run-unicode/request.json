@@ -1,0 +1,8 @@
+{
+  "out": "validation/source_fuzz/ast_grep/run-unicode",
+  "toolchain": "1.99.0",
+  "timeout_ms": 30000,
+  "max_storage_mib": 2048,
+  "min_free_mib": 1024,
+  "check_lifecycle": false
+}

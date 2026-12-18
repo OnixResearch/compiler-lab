@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-llvm-pair-request",
+  "source_module": {
+    "path": "source/probe.ll",
+    "entry": "probe",
+    "triple": "arm64-apple-macosx14.0.0",
+    "data_layout": "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
+  },
+  "target_module": {
+    "path": "target/probe.ll",
+    "entry": "probe",
+    "triple": "arm64-apple-macosx14.0.0",
+    "data_layout": "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
+  },
+  "relation": "refinement",
+  "direction": "source-to-target",
+  "triples": {
+    "source": "arm64-apple-macosx14.0.0",
+    "target": "arm64-apple-macosx14.0.0"
+  },
+  "data_layouts": {
+    "source": "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32",
+    "target": "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
+  },
+  "arguments": [
+    "i64",
+    "i64"
+  ],
+  "result": "i64",
+  "calling_convention": "ccc",
+  "attributes": [],
+  "input_domain": "all-u64-pairs",
+  "poison_policy": "exclude",
+  "permitted_externals": []
+}

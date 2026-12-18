@@ -1,0 +1,232 @@
+name: Nightly differential campaign
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+    - cron: "47 4 * * 6"
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: Cases per lane and size
+        required: false
+        default: "200"
+        type: string
+      seed:
+        description: Campaign seed. Empty selects the UTC date
+        required: false
+        default: ""
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: campaign-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  campaign:
+    if: github.event.schedule != '47 4 * * 6'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
+      - name: Build the release executable
+        run: nix develop --command cargo build --release --locked
+      - name: Hold the detection floors
+        run: nix develop --command cargo test --locked --lib detection
+      - name: Run the rotating-seed campaign
+        id: campaign
+        env:
+          CAMPAIGN_CASES: ${{ inputs.cases || '200' }}
+          CAMPAIGN_SEED: ${{ inputs.seed }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$CAMPAIGN_SEED" ]]; then
+            args+=(--seed "$CAMPAIGN_SEED")
+          fi
+          # The macOS development shell does not provide TinyCC.
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            args+=(--compiler-matrix)
+          fi
+          status=0
+          nix develop --command python3 nix/campaign.py "${args[@]}" \
+            --lanes clif,rust,c,cpp --sizes 24,96,256 --cases "$CAMPAIGN_CASES" \
+            --out runs/campaign || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          cat runs/campaign/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain reports, failure bundles, and throughput
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: campaign-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runs/campaign
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Fail the job if the campaign found failures
+        if: always() && steps.campaign.outputs.status != '' && steps.campaign.outputs.status != '0'
+        run: exit 1
+
+  planted-bugs:
+    # The weekly control proves that a campaign still catches known planted miscompiles.
+    permissions:
+      contents: read
+    if: github.event.schedule == '47 4 * * 6' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
+      - name: Build the release executable
+        run: nix develop --command cargo build --release --locked
+      - name: Run the planted Cranelift bugs
+        run: |
+          nix develop --command python3 nix/planted-bugs.py --cases 200 --size 24 \
+            --work "$RUNNER_TEMP/planted" --out runs/planted-bugs
+      - name: Retain the planted-bug report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: planted-bugs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runs/planted-bugs
+          if-no-files-found: warn
+          retention-days: 90
+
+  lane-sweep:
+    # A few cases in each remaining lane, so a toolchain drift shows up each night.
+    if: github.event.schedule != '47 4 * * 6'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
+      - name: Build the release executable
+        run: nix develop --command cargo build --release --locked
+      - name: Sweep the remaining lanes
+        id: sweep
+        env:
+          CAMPAIGN_SEED: ${{ inputs.seed }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$CAMPAIGN_SEED" ]]; then
+            args+=(--seed "$CAMPAIGN_SEED")
+          fi
+          lanes=zig,go,java,swift,kotlin,ocaml,haskell,javascript,bend
+          lanes=$lanes,rocq,fstar,verilog,datalog,chicken,prolog,wasm
+          status=0
+          nix develop --command python3 nix/campaign.py "${args[@]}" \
+            --lanes "$lanes" --sizes 24 --cases 5 --out runs/lane-sweep || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          cat runs/lane-sweep/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain the sweep report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lane-sweep-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runs/lane-sweep
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Fail the job if the sweep found failures
+        if: always() && steps.sweep.outputs.status != '' && steps.sweep.outputs.status != '0'
+        run: exit 1
+
+  historical-clang:
+    permissions:
+      contents: read
+    if: github.event.schedule == '47 4 * * 6' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
+      - name: Compare affected and fixed Clang releases
+        run: |
+          set -euo pipefail
+          pkgs=github:NixOS/nixpkgs/f205b5574fd0cb7da5b702a2da51507b7f4fdd1b
+          affected=$(nix build "$pkgs#llvmPackages_19.clang" --no-link --print-out-paths)
+          fixed=$(nix build "$pkgs#llvmPackages_20.clang" --no-link --print-out-paths)
+          python3 nix/known-clang-control.py --affected "$affected/bin/clang" \
+            --fixed "$fixed/bin/clang" --out runs/historical-clang
+      - name: Retain historical compiler evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: historical-clang-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runs/historical-clang
+          if-no-files-found: warn
+          retention-days: 90
+
+  report-failures:
+    needs: [campaign, lane-sweep]
+    if: >-
+      always() && !cancelled() && github.repository == 'brittonr/compiler-lab' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      vars.COMPILER_LAB_ENABLE_CAMPAIGN_ISSUES == 'true' &&
+      (needs.campaign.result == 'failure' || needs.lane-sweep.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Report the failed jobs without report contents
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAMPAIGN_RESULT: ${{ needs.campaign.result }}
+          SWEEP_RESULT: ${{ needs.lane-sweep.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REPOSITORY" != brittonr/compiler-lab || "$GITHUB_REF" != refs/heads/main ||
+                "$GITHUB_REF_PROTECTED" != true || ! "$GITHUB_RUN_ID" =~ ^[1-9][0-9]{0,19}$ ||
+                ! "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]{0,9}$ ]]; then
+            exit 1
+          fi
+          case "$GITHUB_EVENT_NAME" in schedule|workflow_dispatch) ;; *) exit 1 ;; esac
+          for result in "$CAMPAIGN_RESULT" "$SWEEP_RESULT"; do
+            case "$result" in success|failure|skipped|cancelled) ;; *) exit 1 ;; esac
+          done
+          report() {
+            local title=$1 job=$2 number body
+            body=$(printf 'The %s job failed. See the run for job details and artifacts.\n\nRun: https://github.com/brittonr/compiler-lab/actions/runs/%s/attempts/%s\n' \
+              "$job" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT")
+            number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label triage \
+              --search "\"$title\" in:title" --json title,number \
+              --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+            if [[ -z "$number" ]]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label triage --body "$body"
+            elif [[ "$number" =~ ^[1-9][0-9]*$ ]]; then
+              gh issue comment --repo "$GITHUB_REPOSITORY" "$number" --body "$body"
+            else
+              return 1
+            fi
+          }
+          # The repository must have the triage label before issue publication is enabled.
+          if [[ "$CAMPAIGN_RESULT" == failure ]]; then
+            report 'Campaign failures' campaign
+          fi
+          if [[ "$SWEEP_RESULT" == failure ]]; then
+            report 'Lane sweep failures' lane-sweep
+          fi

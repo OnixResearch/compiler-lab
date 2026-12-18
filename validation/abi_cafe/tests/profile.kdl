@@ -1,0 +1,59 @@
+struct "Pair" {
+    a "u64"
+    b "u64"
+}
+
+struct "Triple" {
+    a "u64"
+    b "u64"
+    c "u64"
+}
+
+fn "make_pair" {
+    inputs {
+        a "u64"
+        b "u64"
+    }
+    outputs {
+        _ "Pair"
+    }
+}
+
+fn "sum_pair" {
+    inputs {
+        pair "Pair"
+    }
+    outputs {
+        _ "u64"
+    }
+}
+
+fn "make_triple" {
+    inputs {
+        a "u64"
+        b "u64"
+        c "u64"
+    }
+    outputs {
+        _ "Triple"
+    }
+}
+
+fn "nine_args" {
+    inputs {
+        a1 "u64"
+        a2 "u64"
+        a3 "u64"
+        a4 "u64"
+        a5 "u64"
+
+        a6 "u64"
+        a7 "u64"
+        a8 "u64"
+        a9 "u64"
+    }
+
+    outputs {
+        _ "u64"
+    }
+}

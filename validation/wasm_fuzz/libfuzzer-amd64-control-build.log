@@ -1,0 +1,220 @@
+warning: struct `Evidence` is never constructed
+  --> /work/compiler-lab/src/validation/repair_checker.rs:19:19
+   |
+19 | pub(super) struct Evidence {
+   |                   ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Checker` is never constructed
+  --> /work/compiler-lab/src/validation/repair_checker.rs:30:19
+   |
+30 | pub(super) struct Checker {
+   |                   ^^^^^^^
+
+warning: multiple associated items are never used
+   --> /work/compiler-lab/src/validation/repair_checker.rs:180:12
+    |
+179 | impl Checker {
+    | ------------ associated items in this implementation
+180 |     pub fn prepare(
+    |            ^^^^^^^
+...
+412 |     fn prepare_source_patches(&self, session: &mut Session) -> Result<()> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+...
+458 |     pub fn command(&self, program: impl AsRef<OsStr>) -> Command {
+    |            ^^^^^^^
+...
+464 |     pub fn run(
+    |            ^^^
+...
+482 |     pub fn generator(&self, command: &Command, external_root: &Path) -> Result<Command> {
+    |            ^^^^^^^^^
+...
+497 |     pub fn verify_identity(&self) -> Result<()> {
+    |            ^^^^^^^^^^^^^^^
+...
+508 |     fn capture_identity(
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `prepare_verus_checkout` is never used
+   --> /work/compiler-lab/src/validation/repair_checker.rs:584:4
+    |
+584 | fn prepare_verus_checkout(source: &Path, destination: &Path) -> Result<()> {
+    |    ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `copy_tree` is never used
+   --> /work/compiler-lab/src/validation/repair_checker.rs:607:4
+    |
+607 | fn copy_tree(source: &Path, destination: &Path) -> Result<()> {
+    |    ^^^^^^^^^
+
+warning: function `link_directory` is never used
+   --> /work/compiler-lab/src/validation/repair_checker.rs:641:4
+    |
+641 | fn link_directory(source: &Path, destination: &Path) -> Result<()> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `collect_artifacts` is never used
+   --> /work/compiler-lab/src/validation/repair_checker.rs:656:4
+    |
+656 | fn collect_artifacts(
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: struct `Evidence` is never constructed
+   --> /work/compiler-lab/src/validation/repair_protocol/mod.rs:257:19
+    |
+257 | pub(crate) struct Evidence {
+    |                   ^^^^^^^^
+
+warning: function `record` is never used
+   --> /work/compiler-lab/src/validation/repair_protocol/mod.rs:264:15
+    |
+264 | pub(crate) fn record(
+    |               ^^^^^^
+
+warning: method `identities_match` is never used
+  --> /work/compiler-lab/src/validation/repair_protocol/admission.rs:69:19
+   |
+52 | impl Evidence {
+   | ------------- method in this implementation
+...
+69 |     pub(crate) fn identities_match(&self) -> bool {
+   |                   ^^^^^^^^^^^^^^^^
+
+warning: constant `SUPPORT` is never used
+ --> /work/compiler-lab/src/validation/repair_support.rs:9:7
+  |
+9 | const SUPPORT: &str = include_str!("repair_support/Sequence.lean");
+  |       ^^^^^^^
+
+warning: constant `INTEGER` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:10:7
+   |
+10 | const INTEGER: &str = include_str!("repair_support/Integer.lean");
+   |       ^^^^^^^
+
+warning: constant `SMOKE` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:11:7
+   |
+11 | const SMOKE: &str = include_str!("repair_support/Smoke.lean");
+   |       ^^^^^
+
+warning: constant `PROOF_STRATEGY` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:12:7
+   |
+12 | const PROOF_STRATEGY: &str = include_str!("repair_support/vermilion-opaque-first.patch");
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `ADAPTER` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:13:7
+   |
+13 | const ADAPTER: &str = include_str!("repair_support/vermilion-stable-resolution.patch");
+   |       ^^^^^^^
+
+warning: constant `NATIVE_EFFECTS` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:14:7
+   |
+14 | const NATIVE_EFFECTS: &str = include_str!("repair_support/vermilion-native-effects.patch");
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `INTEGER_BOUNDS` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:15:7
+   |
+15 | const INTEGER_BOUNDS: &str = include_str!("repair_support/vermilion-integer-bounds.patch");
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `SUPPORT_PATH` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:16:7
+   |
+16 | const SUPPORT_PATH: &str = "lean/Vermilion/RepairSupport.lean";
+   |       ^^^^^^^^^^^^
+
+warning: constant `INTEGER_PATH` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:17:7
+   |
+17 | const INTEGER_PATH: &str = "lean/Vermilion/RepairInteger.lean";
+   |       ^^^^^^^^^^^^
+
+warning: constant `SMOKE_PATH` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:18:7
+   |
+18 | const SMOKE_PATH: &str = ".vermilion/repair-support-smoke.lean";
+   |       ^^^^^^^^^^
+
+warning: constant `PROOF_STRATEGY_PATH` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:19:7
+   |
+19 | const PROOF_STRATEGY_PATH: &str = ".vermilion/repair-proof-strategy.patch";
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `ADAPTER_PATH` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:20:7
+   |
+20 | const ADAPTER_PATH: &str = ".vermilion/repair-stable-resolution.patch";
+   |       ^^^^^^^^^^^^
+
+warning: constant `NATIVE_EFFECTS_PATH` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:21:7
+   |
+21 | const NATIVE_EFFECTS_PATH: &str = ".vermilion/repair-native-effects.patch";
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `INTEGER_BOUNDS_PATH` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:22:7
+   |
+22 | const INTEGER_BOUNDS_PATH: &str = ".vermilion/repair-integer-bounds.patch";
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `OBLIGATIONS_PATH` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:23:7
+   |
+23 | const OBLIGATIONS_PATH: &str = "lean/Vermilion/Obligations.lean";
+   |       ^^^^^^^^^^^^^^^^
+
+warning: constant `IMPORT` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:24:7
+   |
+24 | const IMPORT: &str = "import Vermilion.RepairSupport\n";
+   |       ^^^^^^
+
+warning: struct `SourceEvidence` is never constructed
+  --> /work/compiler-lab/src/validation/repair_support.rs:27:19
+   |
+27 | pub(super) struct SourceEvidence {
+   |                   ^^^^^^^^^^^^^^
+
+warning: struct `SupportEvidence` is never constructed
+  --> /work/compiler-lab/src/validation/repair_support.rs:33:19
+   |
+33 | pub(super) struct SupportEvidence {
+   |                   ^^^^^^^^^^^^^^^
+
+warning: function `prepare` is never used
+  --> /work/compiler-lab/src/validation/repair_support.rs:58:15
+   |
+58 | pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
+   |               ^^^^^^^
+
+warning: function `evidence` is never used
+   --> /work/compiler-lab/src/validation/repair_support.rs:164:4
+    |
+164 | fn evidence(root: &Path, relative: &str) -> Result<SourceEvidence> {
+    |    ^^^^^^^^
+
+warning: function `install` is never used
+   --> /work/compiler-lab/src/validation/repair_support.rs:171:4
+    |
+171 | fn install(root: &Path, relative: &str, source: &str) -> Result<()> {
+    |    ^^^^^^^
+
+warning: function `writable_path` is never used
+   --> /work/compiler-lab/src/validation/repair_support.rs:185:4
+    |
+185 | fn writable_path(root: &Path, relative: &str) -> Result<PathBuf> {
+    |    ^^^^^^^^^^^^^
+
+warning: `compiler-lab` (lib) generated 32 warnings
+   Compiling compiler-lab-fuzz v0.0.0 (/work/compiler-lab/fuzz)
+    Finished `release` profile [optimized + debuginfo] target(s) in 5.96s

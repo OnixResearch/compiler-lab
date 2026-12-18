@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 166,
+  "checks": {
+    "plain_elf": false,
+    "ubsan_elf": false,
+    "pair_proof": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "The binary-proof lane covers the 132-byte exit0 image, not a plain/instrumented RISC-V pair.",
+    "No plain static RISC-V ELF or UBSan-instrumented ELF exists.",
+    "No pair proposition is kernel-checked.",
+    "The default lanes stay unchanged."
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "manifest": "combinational-strategy.manifest.json",
+      "receipt": "combinational-strategy.receipt.json",
+      "decision": "accepted"
+    },
+    {
+      "manifest": "combinational.manifest.json",
+      "receipt": "combinational.receipt.json",
+      "decision": "accepted"
+    },
+    {
+      "manifest": "hosted.manifest.json",
+      "receipt": "hosted.receipt.json",
+      "decision": "rejected"
+    },
+    {
+      "manifest": "i32-tensor.manifest.json",
+      "receipt": "i32-tensor.receipt.json",
+      "decision": "accepted"
+    },
+    {
+      "manifest": "unsupported-width.manifest.json",
+      "receipt": null,
+      "decision": "unsupported"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": [189, 190],
+  "checks": {
+    "relax_host": false,
+    "live_updates": false,
+    "persistent_sessions": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Relax host exists, so no live source update or checker verdict ran.",
+    "No persistent session or memory measurement ran.",
+    "The #188 adapter gate blocks both lanes.",
+    "The default lanes stay unchanged."
+  ]
+}

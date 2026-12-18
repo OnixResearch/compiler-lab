@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "variants": [
+    {
+      "name": "original",
+      "base": "original",
+      "edits": [],
+      "expected_sample_outcome": "fail"
+    },
+    {
+      "name": "corrected",
+      "base": "original",
+      "edits": [
+        {
+          "old": "sys_redirect_target_o <= (stvec_q[1:0] == 2'b01)\n                                           ? ({stvec_q[63:2], 2'b00} + {57'd0, retire_exc_cause_i, 2'b00})\n                                           : {stvec_q[63:2], 2'b00};",
+          "new": "sys_redirect_target_o <= {stvec_q[63:2], 2'b00};",
+          "count": 1
+        },
+        {
+          "old": "sys_redirect_target_o <= (mtvec_q[1:0] == 2'b01)\n                                           ? ({mtvec_q[63:2], 2'b00} + {57'd0, retire_exc_cause_i, 2'b00})\n                                           : {mtvec_q[63:2], 2'b00};",
+          "new": "sys_redirect_target_o <= {mtvec_q[63:2], 2'b00};",
+          "count": 1
+        }
+      ],
+      "expected_sample_outcome": "pass"
+    },
+    {
+      "name": "vectors-sync",
+      "base": "corrected",
+      "edits": [
+        {
+          "old": "sys_redirect_target_o <= {stvec_q[63:2], 2'b00};",
+          "new": "sys_redirect_target_o <= (stvec_q[1:0] == 2'b01)\n                                           ? ({stvec_q[63:2], 2'b00} + {57'd0, retire_exc_cause_i, 2'b00})\n                                           : {stvec_q[63:2], 2'b00};",
+          "count": 1
+        },
+        {
+          "old": "sys_redirect_target_o <= {mtvec_q[63:2], 2'b00};",
+          "new": "sys_redirect_target_o <= (mtvec_q[1:0] == 2'b01)\n                                           ? ({mtvec_q[63:2], 2'b00} + {57'd0, retire_exc_cause_i, 2'b00})\n                                           : {mtvec_q[63:2], 2'b00};",
+          "count": 1
+        }
+      ],
+      "expected_sample_outcome": "fail"
+    },
+    {
+      "name": "no-interrupt-vector",
+      "base": "corrected",
+      "edits": [
+        {
+          "old": "({stvec_q[63:2], 2'b00} + {57'd0, irq_candidate_cause[3:0], 2'b00})",
+          "new": "{stvec_q[63:2], 2'b00}",
+          "count": 2
+        },
+        {
+          "old": "({mtvec_q[63:2], 2'b00} + {57'd0, irq_candidate_cause[3:0], 2'b00})",
+          "new": "{mtvec_q[63:2], 2'b00}",
+          "count": 2
+        }
+      ],
+      "expected_sample_outcome": "fail"
+    }
+  ]
+}

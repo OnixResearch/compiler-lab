@@ -1,0 +1,17 @@
+(module
+  (func $add (param i32 i32) (result i32)
+    (i32.add (local.get 0) (local.get 1))
+  )
+  (func (export "f") (param i32 i32) (result i32)
+    (local i32)
+    (block $done
+      (br_if $done (i32.eqz (local.get 1)))
+      (local.set 2 (call $add (local.get 0) (local.get 1)))
+      (br $done)
+    )
+    (local.get 0)
+  )
+  (func (export "g") (param i64) (result i64)
+    (local.get 0)
+  )
+)

@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-fursoy-zbb-source-closure",
+  "candidate": {
+    "repository": "https://github.com/FURSOY/fursoy-cpu",
+    "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+    "license": "Apache-2.0"
+  },
+  "encoding_contract": {
+    "repository": "https://github.com/riscv/riscv-opcodes",
+    "revision": "f24ac23ec9fa947011781a09cd6fd25a7c36dc45",
+    "license": "BSD-3-Clause"
+  },
+  "files": [
+    {
+      "path": "upstream/LICENSE",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/LICENSE",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "040098646a312b3290cfe1964f11f0bbf10a72ef4f83c50aaa43166ad3eb290a"
+    },
+    {
+      "path": "upstream/fursoy_s1_pkg.sv",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/rtl/core/fursoy_s1_pkg.sv",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "eccfd362c7b1454518b027d8b6fc5cb2c60e82e67760d4a8e68d074a95ac7905"
+    },
+    {
+      "path": "upstream/fursoy_s1_decode.sv",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/rtl/core/fursoy_s1_decode.sv",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "a7ca571de3d1a79209b19edd071f813dbf2280c60e1879660a4c491d3b25c605"
+    },
+    {
+      "path": "upstream/fursoy_s1_alu.sv",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/rtl/core/fursoy_s1_alu.sv",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "59ea55431eec46b254c09cfc40283ba6e68ee8d37485b55ca4b5281aad106d0d"
+    },
+    {
+      "path": "encodings/LICENSE",
+      "source": "https://raw.githubusercontent.com/riscv/riscv-opcodes/f24ac23ec9fa947011781a09cd6fd25a7c36dc45/LICENSE",
+      "revision": "f24ac23ec9fa947011781a09cd6fd25a7c36dc45",
+      "sha256": "1b24700313c5720c31e52f914d80c3e652f4b0abd4410d37755165d73d79acc4"
+    },
+    {
+      "path": "encodings/rv_zbb",
+      "source": "https://raw.githubusercontent.com/riscv/riscv-opcodes/f24ac23ec9fa947011781a09cd6fd25a7c36dc45/extensions/rv_zbb",
+      "revision": "f24ac23ec9fa947011781a09cd6fd25a7c36dc45",
+      "sha256": "f5d7d97b8d5d74135170cc13ba935bf97f39eac03893428604df71c9f8b64c13"
+    },
+    {
+      "path": "encodings/rv64_zbb",
+      "source": "https://raw.githubusercontent.com/riscv/riscv-opcodes/f24ac23ec9fa947011781a09cd6fd25a7c36dc45/extensions/rv64_zbb",
+      "revision": "f24ac23ec9fa947011781a09cd6fd25a7c36dc45",
+      "sha256": "45d3514729cd135ee08ede34d9787f0a647dfed10a571b163b4b37b9ea03e3bd"
+    }
+  ],
+  "companion_changes": "variants.json",
+  "claim": "Finite RV64 Zbb decoder and ALU regression controls. No whole-core or formal equivalence claim."
+}

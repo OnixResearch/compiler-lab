@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 169,
+  "checks": {
+    "vine_runtime": false,
+    "reproducer": false,
+    "scheduler_controls": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Vine runtime is available.",
+    "No parallel error-preservation reproducer ran.",
+    "No worker or breadth-first scheduler control ran.",
+    "The default lanes stay unchanged."
+  ]
+}

@@ -1,0 +1,160 @@
+name: Native protocol checks
+
+on:
+  pull_request:
+  push:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "devenv.*"
+      - "flake.*"
+      - "nix/**"
+      - ".github/workflows/protocols.yml"
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: protocols-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    permissions:
+      contents: read
+    # The sandbox build proves the fileset and the library tests, which a dev shell does not.
+    # Both runners are native. ubuntu-24.04 selects x86_64-linux and macos-15 selects aarch64-darwin.
+    # The package step returns the Nix exit status. A failed package check fails this job.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
+      - name: Build .#compiler-lab on ${{ matrix.os }} with its library tests
+        run: nix build .#compiler-lab --no-link --print-out-paths
+
+  protocols:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
+      - name: Check default protocols and compiler traces
+        run: nix develop --command bash nix/protocols.sh
+      - name: Hold the generator detection floors
+        run: nix develop --command cargo test --locked --lib detection
+      - name: Check native languages
+        run: |
+          nix develop --command ./target/debug/compiler-lab run \
+            --lane native --cases 2 --timeout-ms 120000 --out runs/protocols-native
+      - name: Check the CLI unit and contract suites without the instrumented builds
+        # The two real-build tests need cargo-llvm-cov inputs that this job does not prepare.
+        run: nix develop --command cargo test --locked --bin compiler-lab --test docs_cli_contract -- --skip real_
+      - name: Check language integer boundaries
+        run: nix develop --command cargo test --locked --test source_languages -- --ignored
+      - name: Check the extension suites and the external evidence consumer
+        run: |
+          nix develop --command python3 -m unittest discover -s tests -p "test_*.py"
+          nix develop --command python3 examples/consume.py smoke \
+            --lab ./target/debug/compiler-lab --out runs/protocols-consumer
+      - name: Check the validation inventory and compiled profiles
+        run: |
+          nix develop --command python3 nix/test-validation-inventory.py
+          nix develop --command python3 nix/validation-inventory.py target/debug/compiler-lab
+      - name: Check larger actor bound
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          nix develop --command ./target/debug/compiler-lab validate cache-protocol \
+            --actors 3 --keys 2 --check-lifecycle \
+            --timeout-ms 120000 --max-storage-mib 1024 --min-free-mib 128 \
+            --out runs/protocols-actors
+      - name: Check larger key bound
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          nix develop --command ./target/debug/compiler-lab validate cache-protocol \
+            --actors 2 --keys 3 --check-lifecycle \
+            --timeout-ms 120000 --max-storage-mib 1024 --min-free-mib 128 \
+            --out runs/protocols-keys
+      - name: Prepare pinned Miri sysroot
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          mkdir -p runs/protocols-memory-setup
+          nix develop .#validation --command env MIRI_SYSROOT="$PWD/.tools/miri-sysroot" \
+            bash -euo pipefail -c '
+            cargo +nightly-2026-10-26 miri --version
+            cargo +nightly-2026-10-26 miri setup
+          ' 2>&1 | tee runs/protocols-memory-setup/setup.log
+      - name: Check real Miri memory lane and invalid control
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 20
+        run: |
+          nix develop .#validation --command ./target/debug/compiler-lab validate memory \
+            --detector miri --detector-toolchain nightly-2026-10-26 \
+            --miri-sysroot "$PWD/.tools/miri-sysroot" --check-lifecycle \
+            --timeout-ms 180000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/protocols-memory
+      - name: Retain protocol evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: protocols-${{ matrix.os }}-${{ github.run_attempt }}
+          path: runs/protocols*
+          if-no-files-found: warn
+          retention-days: 14
+
+  corpus:
+    permissions:
+      contents: read
+    name: Pinned corpus and consumer checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-nix
+      - name: Build the lab binary
+        run: nix develop --command cargo build --locked
+      - name: Run the pinned corpus
+        run: |
+          nix develop --command ./target/debug/compiler-lab validate corpus \
+            --manifest validation/corpus/manifest.json --check-lifecycle \
+            --timeout-ms 300000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/corpus-ci
+      - name: Run the pinned corpus at optimization level 2
+        run: |
+          nix develop --command ./target/debug/compiler-lab validate corpus \
+            --manifest validation/corpus/manifest.json --check-lifecycle --optimization 2 \
+            --timeout-ms 300000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/corpus-ci-o2
+      - name: Run the external consumer tests
+        run: nix develop --command python3 -m unittest tests.test_consumer
+      - name: Retain the corpus report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: corpus-${{ github.run_attempt }}
+          path: runs/corpus-ci*
+          if-no-files-found: warn
+          retention-days: 14

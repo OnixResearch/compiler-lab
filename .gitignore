@@ -1,0 +1,13 @@
+/target/
+/.tools/
+/runs/
+/core
+/core.*
+/.devenv/
+/.direnv/
+/result
+/result-*
+/devenv.local.nix
+__pycache__/
+*.py[cod]
+/.hol/

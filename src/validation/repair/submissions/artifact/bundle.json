@@ -1,0 +1,104 @@
+{
+  "schema": 2,
+  "claim": "universal-lab-eval-result-termination-abi-event-memory-v2",
+  "case": {
+    "schema": 1,
+    "seed": 40,
+    "inputs": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        18446744073709551615,
+        0
+      ],
+      [
+        0,
+        18446744073709551615
+      ],
+      [
+        9223372036854775808,
+        9223372036854775807
+      ],
+      [
+        123456789,
+        987654321
+      ]
+    ],
+    "steps": [
+      {
+        "kind": "scalar",
+        "op": "xor",
+        "immediate": 0
+      }
+    ],
+    "contract": {
+      "precondition": "\\x y:int64. T",
+      "predicate": "\\x y r:int64. bit 0 r <=> ~(bit 0 (word_xor x y) <=> bit 0 (word_rol y 17))",
+      "proof": [
+        {
+          "tactic": "rewrite",
+          "rules": [
+            "BIT_WORD_XOR_ALT",
+            "BIT_WORD_0"
+          ]
+        }
+      ]
+    }
+  },
+  "artifact": {
+    "code_address": 4096,
+    "bytes": [
+      8,
+      188,
+      193,
+      202,
+      0,
+      1,
+      1,
+      202,
+      192,
+      3,
+      95,
+      214
+    ],
+    "target": "aarch64-apple-darwin",
+    "optimization": "external",
+    "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+    "flags": "--crate-type=lib --crate-name=compiler_lab_verus_artifact --edition=2024 --emit=obj -Copt-level=2 -Cpanic=abort -Ccodegen-units=1 -Cforce-unwind-tables=no -Crelocation-model=static -Cdebuginfo=0",
+    "isa_flags": [],
+    "call_convention": "AppleAarch64"
+  },
+  "max_steps": 4096,
+  "semantics_sha256": "3388fb7ff9632dc367033083b3a59c5270eabd3a0ae09f4b37735cd58af40828",
+  "checker_identity": {
+    "authentication": "Pinned checker derivation and recursive Nix store NAR content verification. Caller-supplied binary hashes do not authorize admission.",
+    "checker_expression_sha256": "ac6afe01de2c3dbb6f8fc648d360da2ac4792602b08864dcf1a496dfe357a32e",
+    "checker_root": "/nix/store/a1bw79j345xgff8zcppw82m80bj2xfrb-compiler-lab-aarch64-kernel-d30e8239-5e2c9de8-1",
+    "hol": "d30e8239887b2348a063f82232a864de1cc2df15",
+    "kernel_binary_blake3": "81afe9a9889658e6f453cf47b73921379ca733a2d35e4a39cca58c8302a6deb2",
+    "launcher_blake3": "af3e82002b3dc392b6357d96eba62a22c95dc6e62c6a20518cc031b33523b857",
+    "model": "5e2c9de8192c93396847692f7626d8d8ecee958c",
+    "nix": "/nix/var/nix/profiles/default/bin/nix",
+    "nix_blake3": "eed970be536bae3d6e82c1927648add6a8133d46325276be7de2bf158d7e978e"
+  },
+  "contract": {
+    "precondition": "\\x y:int64. T",
+    "predicate": "\\x y r:int64. bit 0 r <=> ~(bit 0 (word_xor x y) <=> bit 0 (word_rol y 17))",
+    "proof": [
+      {
+        "tactic": "rewrite",
+        "rules": [
+          "BIT_WORD_XOR_ALT",
+          "BIT_WORD_0"
+        ]
+      }
+    ]
+  },
+  "supplement": null
+}

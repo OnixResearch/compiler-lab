@@ -1,0 +1,27 @@
+{
+  "schema": "compiler-lab.dylint-profile/v1",
+  "dylint": "6.4.0",
+  "toolchain": "nightly-2026-08-20",
+  "upstream": "https://github.com/trailofbits/dylint/tree/v6.4.0",
+  "example": "examples/general/non_local_effect_before_unhandled_error",
+  "lint_library": "lints/effect_lint",
+  "empty_library": "lints/empty_lint",
+  "lints": {"effect": "non_local_effect_before_unhandled_error", "manual": "manual_answer", "parts": "manual_parts"},
+  "fixture": "fixtures",
+  "expected_effect": 5,
+  "expected_manual": 1,
+  "expected_parts": 1,
+  "effect_lines": [33, 38, 42, 98, 104],
+  "manual_line": 175,
+  "parts_line": 179,
+  "limits": [
+    "The pilot covers one pinned toolchain and its diagnostic libraries.",
+    "The manual-answer lint emits one suggestion. The parts lint emits two.",
+    "The Unicode prefix exercises byte-offset suggestions.",
+    "The replay and storage modes cover recorded identities and the work size.",
+    "The effect lint loop, cross-crate, and work-limit gaps stay outside the completeness claim.",
+    "The proposal gate is this lane's behavior check, not the lab repair contract.",
+    "The lane does not run a bulk fix on a user workspace.",
+    "The source is the Dylint v6.4.0 example under Apache-2.0 or MIT."
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "source_repository": "https://github.com/brittonr/terrane",
+  "source_revision": "4848e701cc72788bcf8370e5ee6b0d02517f1500",
+  "source_url": "https://codeload.github.com/brittonr/terrane/tar.gz/4848e701cc72788bcf8370e5ee6b0d02517f1500",
+  "source_sha256": "9521b402a85a5e8466615c0872a76cabfd84e9cacf2f41af68cd950c1e204422",
+  "verus_version": "0.2026.10.18.7d82994",
+  "verus_commit": "7d829946231d6413a398f6e4160cdfe951261dad",
+  "runtime_channel": "nightly-2026-10-14",
+  "runtime_rustc_commit": "822182db4c4a1827256881d8c7aa685f0bcf2b11",
+  "verus_nix_url": "https://raw.githubusercontent.com/brittonr/terrane/4848e701cc72788bcf8370e5ee6b0d02517f1500/nix/verus.nix",
+  "verus_nix_sha256": "13d06fefad883edcc4d29be70d4613256cb68cda074c01f123655658689832e7"
+}

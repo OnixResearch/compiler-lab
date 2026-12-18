@@ -1,0 +1,7 @@
+id: reduce-boolean-and-true-left
+language: Rust
+severity: hint
+message: Remove a leading true conjunction operand.
+rule:
+  pattern: true && $B
+fix: $B

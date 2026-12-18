@@ -1,0 +1,41 @@
+name: Unsafe boundaries
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  native:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install the repository toolchain
+        run: rustup show active-toolchain
+      - name: Check owned Rust sites and lint controls
+        run: python3 nix/check-unsafe-boundaries.py
+      - name: Test JIT and process boundaries
+        run: |
+          cargo test --locked --test unsafe_boundary_invariants --test process
+          cargo test --locked --lib trace_orders_completion_and_cleanup_for_captured_and_redirected_stdout
+          cargo test --locked --lib validation::lifecycle
+      - name: Read real LLVM counters while another thread updates them
+        if: runner.os == 'Linux'
+        env:
+          RUSTFLAGS: '-C instrument-coverage --cfg=coverage'
+          LLVM_PROFILE_FILE: '${{ runner.temp }}/unsafe-boundaries-%p.profraw'
+        run: cargo test --locked --test unsafe_boundary_invariants instrumented_snapshot_reads_live_counters

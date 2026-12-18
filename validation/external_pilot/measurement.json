@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "design": {
+    "seeds": 16,
+    "declared_per_seed_per_arm": 8,
+    "generator_seed": 1,
+    "compiler": "1.99.0",
+    "ast_grep": "0.44.0",
+    "evaluation": "compile only",
+    "partitions": "The split is frozen in partition.json. The development half ran first. The final half ran after the split.",
+    "predeclared_limits": {
+      "candidates": 128,
+      "unique_candidates": 16,
+      "seeds": 3,
+      "compiler_invocations": 4096
+    },
+    "sampling_seeds_run": [
+      1,
+      2,
+      3
+    ]
+  },
+  "arms": {
+    "builtin": {
+      "sampling_seeds": {
+        "1": {
+          "trials": 128,
+          "outcomes": {
+            "pass/accepted": 118,
+            "pass/expected_user_rejection": 10
+          },
+          "receipt": "report-builtin.json"
+        },
+        "2": {
+          "trials": 128,
+          "outcomes": {
+            "pass/accepted": 116,
+            "pass/expected_user_rejection": 12
+          },
+          "receipt": "report-builtin-seed2.json"
+        },
+        "3": {
+          "trials": 128,
+          "outcomes": {
+            "pass/accepted": 115,
+            "pass/expected_user_rejection": 13
+          },
+          "receipt": "report-builtin-seed3.json"
+        }
+      },
+      "eligible_screens": 15,
+      "declared_trials_per_seed": 128,
+      "receipts": [
+        "report-builtin.json",
+        "report-builtin-seed2.json",
+        "report-builtin-seed3.json"
+      ]
+    },
+    "ast_grep": {
+      "candidates": 16,
+      "outcomes": {
+        "pass/admitted": 16
+      },
+      "vocabulary_exhausted": true,
+      "wall_seconds": 5,
+      "receipt": "generated/report-*.json"
+    },
+    "causal": "unavailable",
+    "masked_diffusion": "unavailable",
+    "builtin_final": {
+      "seeds": 8,
+      "declared_trials_per_sampling_seed": 64,
+      "sampling_seeds": {
+        "1": {
+          "trials": 64,
+          "outcomes": {
+            "pass/accepted": 58,
+            "pass/expected_user_rejection": 6
+          },
+          "receipt": "report-final-seed1.json"
+        },
+        "2": {
+          "trials": 64,
+          "outcomes": {
+            "pass/accepted": 57,
+            "pass/expected_user_rejection": 7
+          },
+          "receipt": "report-final-seed2.json"
+        },
+        "3": {
+          "trials": 64,
+          "outcomes": {
+            "pass/accepted": 61,
+            "pass/expected_user_rejection": 3
+          },
+          "receipt": "report-final-seed3.json"
+        }
+      }
+    },
+    "ast_grep_final": {
+      "candidates": 4,
+      "outcomes": {
+        "pass/admitted": 4
+      },
+      "receipts": "generated-final/report-*.json"
+    }
+  },
+  "result": "Both available arms recorded no compiler failure on the development half or the final half, so the pilot publishes a null result."
+}

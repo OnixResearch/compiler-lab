@@ -1,0 +1,34 @@
+{
+  "code_address": 481036337152,
+  "bytes": [
+    253,
+    123,
+    191,
+    169,
+    253,
+    3,
+    0,
+    145,
+    0,
+    188,
+    193,
+    202,
+    253,
+    123,
+    193,
+    168,
+    192,
+    3,
+    95,
+    214
+  ],
+  "target": "aarch64-apple-darwin",
+  "optimization": "external",
+  "compiler": "External assembly encoded by clang version 21.1.8\nTarget: arm64-apple-darwin\nThread model: posix\nInstalledDir: /nix/store/1g31prgnyak0bdszc40z72lmafkhjz64-clang-21.1.8/bin",
+  "flags": "[\"-target\",\"aarch64-apple-darwin\",\"-c\",\"-x\",\"assembler\",\"/private/tmp/ir-proof-env/tmp/heldout-seal-osjyszdd/baseline/candidate.s\",\"-o\",\"/private/tmp/ir-proof-env/tmp/heldout-seal-osjyszdd/baseline/candidate.o\"]",
+  "isa_flags": [
+    "sequential-little-endian-aarch64",
+    "no-relocations"
+  ],
+  "call_convention": "apple_aarch64"
+}

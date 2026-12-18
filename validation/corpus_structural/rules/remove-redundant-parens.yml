@@ -1,0 +1,7 @@
+id: remove-redundant-parens
+language: Rust
+severity: hint
+message: Remove redundant parentheses.
+rule:
+  pattern: ($A)
+fix: $A

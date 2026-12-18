@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-hardware-manifest",
+  "profile": "combinational-bitvector-v1",
+  "evidence_profile": "hardware-evidence-v1",
+  "contract": {
+    "id": "comb-signed-shr-104",
+    "reference": {
+      "id": "integer-model",
+      "identity": "sha256:integer-model-reference",
+      "trust_boundary": "The caller supplies the independent integer model."
+    },
+    "assumptions": [
+      "The module is combinational.",
+      "No unknown value reaches an output."
+    ],
+    "required_behaviors": [
+      "combinational"
+    ],
+    "acceptance": {
+      "required_claims": [
+        "simulation-agreement",
+        "bounded-checking"
+      ],
+      "freshness": "required",
+      "coverage": "required",
+      "min_bounded_depth": 8,
+      "replay_prerequisites": [
+        "iverilog",
+        "vvp",
+        "integer-model"
+      ],
+      "inventory": {
+        "strategy": "by-input-vector",
+        "claims": [
+          {
+            "claim": "simulation-agreement",
+            "partitions": [
+              "vector-1",
+              "vector-2",
+              "vector-3",
+              "vector-4"
+            ]
+          },
+          {
+            "claim": "bounded-checking",
+            "partitions": [
+              "signed-shr"
+            ]
+          }
+        ],
+        "properties": [
+          {
+            "assertion": "signed-shr",
+            "imported_property": "prop_signed_shr"
+          }
+        ]
+      }
+    },
+    "combinational": {
+      "width": 64,
+      "signedness": "signed",
+      "overflow": "wrapping",
+      "input_count": 2,
+      "output_count": 1,
+      "output_order": [
+        "result"
+      ]
+    }
+  },
+  "required_assertions": [
+    {
+      "id": "signed-shr",
+      "location": "spec/shr.v:12",
+      "statement": "signed x >>> rhs"
+    }
+  ],
+  "artifacts": [
+    {
+      "role": "rtl",
+      "identity": "sha256:comb-rtl"
+    },
+    {
+      "role": "testbench",
+      "identity": "sha256:comb-tb"
+    }
+  ],
+  "source_closure": {
+    "top": "tb",
+    "files": [
+      {
+        "path": "case.v",
+        "identity": "sha256:comb-v"
+      }
+    ],
+    "includes": [],
+    "defines": []
+  },
+  "parameters": {
+    "WIDTH": 64
+  },
+  "provenance": {
+    "generator": "hand-authored",
+    "candidate_id": "comb-1"
+  }
+}

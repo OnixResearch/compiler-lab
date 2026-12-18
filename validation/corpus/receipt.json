@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 71,
+  "outcome": "pass",
+  "decision": "adopt",
+  "projects": [
+    "cfg-if",
+    "equivalent",
+    "colorchoice",
+    "form_urlencoded",
+    "stable_deref_trait",
+    "number_prefix",
+    "typeid",
+    "crunchy",
+    "tree-sitter-language",
+    "rustc-hash"
+  ],
+  "stages_per_project": 6,
+  "default_profile": {
+    "optimization": 0,
+    "projects": 10,
+    "stages": 60,
+    "outcome": "pass",
+    "command": "./target/debug/compiler-lab validate corpus --manifest validation/corpus/manifest.json --check-lifecycle --out runs/corpus-ten --timeout-ms 300000"
+  },
+  "optimized_profile": {
+    "optimization": 2,
+    "projects": 10,
+    "stages": 60,
+    "outcome": "pass",
+    "command": "./target/debug/compiler-lab validate corpus --manifest validation/corpus/manifest.json --check-lifecycle --optimization 2 --out runs/corpus-ten-o2 --timeout-ms 300000"
+  },
+  "build_system": {
+    "outcome": "unavailable",
+    "decision": "pending",
+    "direct_controls": "pass",
+    "detail": "The Nix adapter needs a trusted local daemon."
+  },
+  "git_source": {
+    "outcome": "unavailable",
+    "decision": "pending",
+    "detail": "The anstyle workspace test aborts with SIGABRT."
+  },
+  "limits": [
+    "The corpus holds ten independent crates.",
+    "The build-system comparison is not complete.",
+    "The CI job runs both profiles when Actions accepts jobs."
+  ]
+}

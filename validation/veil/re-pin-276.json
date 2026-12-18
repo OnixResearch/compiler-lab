@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "issue": 276,
+  "compiler_lab_revision": "a00652a1c2c7036f19e569c2896f10caaa6c67d7",
+  "pins": {
+    "veil": {
+      "url": "https://github.com/verse-lab/veil",
+      "revision": "578ec0b77a0936cb502e15bdb468047211abd6b9"
+    },
+    "lasso": {
+      "url": "https://github.com/verse-lab/Lasso",
+      "revision": "74515461312c16e466a0fbd1f0debc1acae564ad"
+    },
+    "lean_toolchain": "leanprover/lean4:v4.35.0",
+    "lake_manifest_sha256": "f23358932669be3a388d7bf9700c8f68c268f142cc3a50b60ba0db5a377e24a9",
+    "lake_toolchain_file_sha256": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
+    "cvc5_library_sha256": "fa928ec029fe8394c94f0844b17023295ccbc0de714fc979006acfb47ae47c63"
+  },
+  "dependencies": {
+    "Lasso": "74515461312c16e466a0fbd1f0debc1acae564ad",
+    "Loom": "dc269f28f868233c64c96ccdf3b680558fc54186",
+    "Qq": "dce0ad79c486cb1fb504af04f953c3466b0c6db8",
+    "VerifiedHAMT": "244601f8deb02c0d6d8f855bebc4bbe368ad0c98",
+    "aesop": "4a174c490d8707121c4a9290800489f105d85e07",
+    "auto": "30f46ddb9a68d6878f5a1337eb2565ba4e70126b",
+    "batteries": "66e469188fe07963e5cf666c7d4433f45b8131c5",
+    "cvc5": "d19a134c237ec7f0cb86c2027062eedeb577a9a9",
+    "lentil": "61e533f322b95c58ba27822d365383122efec0c7",
+    "proofwidgets": "df72b022e558978a1c50264cfc4d7fec86fa8e04",
+    "smt": "b8633e75c15b51134b4e6d6d3d15668d959e519f"
+  },
+  "checks": {
+    "RepairAcceptance": {
+      "exit_code": 0,
+      "elapsed_ms": 18725,
+      "peak_rss_kib": 1345872,
+      "temporal_check": true,
+      "panic_after_verdict": false,
+      "trusted_smt_goals": null
+    },
+    "RepairAcceptanceUnsafe": {
+      "exit_code": 1,
+      "elapsed_ms": 12341,
+      "peak_rss_kib": 1334640,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "trusted_smt_goals": null
+    },
+    "RepairAcceptanceUnsafeCount": {
+      "exit_code": 0,
+      "elapsed_ms": 11205,
+      "peak_rss_kib": 1311696,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "trusted_smt_goals": null
+    },
+    "RepairAcceptanceProof": {
+      "exit_code": 0,
+      "elapsed_ms": 10316,
+      "peak_rss_kib": 1477856,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "trusted_smt_goals": 55
+    },
+    "CacheDecisionRun": {
+      "exit_code": 0,
+      "elapsed_ms": 15612,
+      "peak_rss_kib": 1400640,
+      "temporal_check": true,
+      "panic_after_verdict": false,
+      "trusted_smt_goals": null
+    },
+    "CacheDecisionStale": {
+      "exit_code": 1,
+      "elapsed_ms": 13092,
+      "peak_rss_kib": 1390208,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "trusted_smt_goals": null
+    },
+    "CacheDecisionStaleCount": {
+      "exit_code": 0,
+      "elapsed_ms": 12429,
+      "peak_rss_kib": 1369680,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "trusted_smt_goals": null
+    },
+    "ConcurrentBuildCacheRun": {
+      "exit_code": 1,
+      "elapsed_ms": 31399,
+      "peak_rss_kib": 1564112,
+      "temporal_check": true,
+      "panic_after_verdict": true,
+      "trusted_smt_goals": null
+    },
+    "ConcurrentBuildCacheUnsealed": {
+      "exit_code": 1,
+      "elapsed_ms": 19317,
+      "peak_rss_kib": 1521600,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "trusted_smt_goals": null
+    },
+    "ConcurrentBuildCacheUnsealedCount": {
+      "exit_code": 0,
+      "elapsed_ms": 20359,
+      "peak_rss_kib": 1504272,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "trusted_smt_goals": null
+    }
+  },
+  "verdicts": {
+    "RepairAcceptance": "No violation (1280 states). No liveness violation (1 property, 1280 product states).",
+    "CacheDecisionRun": "No violation (583 and 548 states). No liveness violation (1 property, 583 product states).",
+    "ConcurrentBuildCacheRun": "No violation (7628, 35549, and 270354 states). No liveness violation (1 property, 7628 product states). The native compile then panicked.",
+    "RepairAcceptanceProof": "Five safety clauses pass with 55 trusted SMT goals.",
+    "controls": "RepairAcceptanceUnsafe, CacheDecisionStale, and ConcurrentBuildCacheUnsealed keep their expected refusals. The count controls pass."
+  },
+  "gate": {
+    "passed": false,
+    "failures": [
+      "ConcurrentBuildCacheRun: a native panic followed the verdict"
+    ]
+  },
+  "trusted_smt_goals": 55,
+  "updr": {
+    "status": "unsupported",
+    "reason": "IC3 stopped with a pipeline limitation: cannot translate Type."
+  },
+  "comparison_with_issue_52": {
+    "repair_temporal": "The new pin passes with exit 0 and no panic.",
+    "cache_temporal": "The new pin passes with exit 0 and no panic.",
+    "concurrent_temporal": "The new pin keeps the verdict, then panics in the native compile with exit 1.",
+    "trusted_smt_goals": "55 at both pins.",
+    "state_counts": "The recorded counts match the issue 52 table."
+  },
+  "outcomes": {
+    "lane": "gate-failed",
+    "new_pin": "recorded",
+    "panic_after_verdict": "ConcurrentBuildCacheRun only",
+    "repair_and_cache_panic": false,
+    "updr": "unsupported"
+  },
+  "claims": [
+    "The lane runs Veil at the new pin with Lean 4.35.0 and Lasso at the requested revision.",
+    "The repair and cache temporal checks pass without the issue 52 panic.",
+    "The concurrent temporal check keeps its verdict and then panics in the native compile.",
+    "The proof check trusts 55 SMT goals at both pins.",
+    "The control verdicts and state counts match the issue 52 table.",
+    "The `#updr` result stays unsupported because IC3 cannot translate the enum sorts."
+  ],
+  "limitations": [
+    "The models are hand translations of the protocol designs.",
+    "Lasso soundness, completeness, and TLC comparison are the authors' claims.",
+    "A Veil result is not a proof about the native BuildCache implementation.",
+    "The concurrent native panic is a compiler residual, not a counterexample.",
+    "The lane stays default-off and does not change Stateright or the default test suite."
+  ]
+}

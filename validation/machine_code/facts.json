@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "program": "wordcount.elf",
+  "reads": "standard input until EOF",
+  "outputs": "one line with three decimal counts: lines, words, bytes",
+  "line": "one LF byte",
+  "word": "a maximal run of bytes outside space, LF, TAB, CR, VT, and FF",
+  "bytes": "the exact input byte count",
+  "exit": 0,
+  "files": "none",
+  "format": "ELF64 little-endian x86-64 static executable",
+  "entry": "_start"
+}

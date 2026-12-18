@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-cache-recovery-manifest",
+  "service": "ccache",
+  "version": "4.13.6",
+  "source_commit": "c6f36725ddaa247678ff130cf4349055962ac072",
+  "source_tag": "v4.13.6",
+  "source_url": "https://github.com/ccache/ccache",
+  "license": "GPL-3.0-or-later",
+  "nixpkgs_revision": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
+  "nix_source_hash": "sha256-A0n+DO6IznETsAFUNIpBkQI6A3UilgEUbuyP3sqKDTk=",
+  "interface": "https://github.com/ccache/ccache/blob/v4.13.6/doc/manual.adoc",
+  "fault_boundary": "https://github.com/ccache/ccache/blob/v4.13.6/src/ccache/core/atomicfile.cpp",
+  "publication_operation": "rename of a closed temporary result with the ccac format-one, type-zero header",
+  "evidence_categories": ["native_observations", "deliberate_controls", "finite_models", "imported_traces"],
+  "revision_order": ["cold", "no-op", "source", "dependency", "configuration", "compiler-identity", "revert"],
+  "fault_order": ["failed-publication", "interrupted-publication", "interrupted-recovery", "cancellation"],
+  "assumptions": [
+    "The executable uses dynamic rename or the libc++ filesystem rename interface.",
+    "The host permits an interposer in the owned process.",
+    "The host filesystem implements ordinary process-level rename behavior.",
+    "This experiment does not establish arbitrary crash schedules, power-loss durability, or OS correctness."
+  ]
+}

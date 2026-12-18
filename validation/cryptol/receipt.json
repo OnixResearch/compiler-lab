@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": 239,
+  "checks": {
+    "saw": false,
+    "cryptol": false,
+    "mir_json": false,
+    "bitcode": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No SAW binary or Nix package is available on aarch64-darwin.",
+    "No Cryptol binary or Nix package is available on aarch64-darwin.",
+    "No MIR JSON or bitcode contract ran.",
+    "The default lanes stay unchanged."
+  ]
+}

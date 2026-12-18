@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "issue": 196,
+  "toolchain": "nightly-2026-10-26",
+  "compiler": "rustc 1.101.0-nightly (76456a688 2026-10-25)",
+  "extractor_sha256": "1c96ba5dfb73696a273a55a02482fa7515599d4fc4f4125e4d3ce28cb9bf76bc",
+  "target": "aarch64-apple-darwin",
+  "fixture": "fixture.rs",
+  "record": {
+    "schema": 1,
+    "mir_phase": "optimized",
+    "options": "--crate-type --out-dir",
+    "crates": "addr2line,adler2,alloc,cfg_if,compiler_builtins,core,gimli,hashbrown,libc,memchr,miniz_oxide,object,panic_unwind,rustc_demangle,rustc_std_workspace_alloc,rustc_std_workspace_core,std,std_detect,unwind",
+    "crate": "fixture",
+    "items": [
+      {
+        "blocks": "2",
+        "calls": "",
+        "locals": "3",
+        "name": "fixture::inner::helper",
+        "spans": "3:14;4:6",
+        "statements": "2",
+        "terminators": "Assert,Return"
+      },
+      {
+        "blocks": "1",
+        "calls": "",
+        "locals": "2",
+        "name": "<fixture::Pair as std::clone::Clone>::clone",
+        "spans": "7:15",
+        "statements": "1",
+        "terminators": "Return"
+      },
+      {
+        "blocks": "6",
+        "calls": "",
+        "locals": "11",
+        "name": "fixture::combine",
+        "spans": "14:30;15:31;18:6;17:31;18:6;19:2",
+        "statements": "11",
+        "terminators": "SwitchInt,Assert,Goto,Assert,Goto,Return"
+      },
+      {
+        "blocks": "1",
+        "calls": "",
+        "locals": "2",
+        "name": "fixture::wrap",
+        "spans": "23:2",
+        "statements": "1",
+        "terminators": "Return"
+      },
+      {
+        "blocks": "7",
+        "calls": "fixture::inner::helper,fixture::combine,fixture::wrap,fixture::foreign,core::num::<impl u32>::wrapping_add",
+        "locals": "9",
+        "name": "fixture::run",
+        "spans": "30:45;31:28;31:41;31:43;32:43;32:44;33:2",
+        "statements": "4",
+        "terminators": "Call,Call,Call,Assert,Call,Call,Return"
+      }
+    ],
+    "instances": [
+      {
+        "definition": "fixture::inner::helper",
+        "blocks": "2",
+        "locals": "3"
+      },
+      {
+        "definition": "<fixture::Pair as std::clone::Clone>::clone",
+        "blocks": "1",
+        "locals": "2"
+      },
+      {
+        "definition": "fixture::combine",
+        "blocks": "6",
+        "locals": "11"
+      },
+      {
+        "definition": "fixture::wrap",
+        "blocks": "1",
+        "locals": "2"
+      },
+      {
+        "definition": "fixture::run",
+        "blocks": "7",
+        "locals": "9"
+      }
+    ]
+  },
+  "charon": {
+    "exit": 0,
+    "version": "0.1.304",
+    "items": [
+      "clone",
+      "clone::impls::clone",
+      "combine",
+      "foreign",
+      "inner::helper",
+      "intrinsics::add_with_overflow",
+      "intrinsics::sub_with_overflow",
+      "num::wrapping_add",
+      "run",
+      "wrap"
+    ],
+    "overlap": [
+      "combine",
+      "inner::helper",
+      "run",
+      "wrap"
+    ],
+    "only_extractor": [
+      "Pair as std::clone::Clone>::clone"
+    ],
+    "only_charon": [
+      "clone",
+      "clone::impls::clone",
+      "foreign",
+      "intrinsics::add_with_overflow",
+      "intrinsics::sub_with_overflow",
+      "num::wrapping_add"
+    ]
+  },
+  "problems": [],
+  "control": {
+    "mutated": "call target and item name",
+    "refused": true,
+    "truncation": "refused"
+  },
+  "record_limit": 4194304,
+  "outcome": "pass",
+  "limit": "Definition-level records only. Generic instances and optimized bodies are not covered. Numeric compiler ids are not retained."
+}

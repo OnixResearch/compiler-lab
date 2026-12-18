@@ -1,0 +1,20 @@
+{
+  "program": "/nix/store/jgql5fm9al8mbx58lbb3b6n374y10009-llvm-21.1.8/bin/FileCheck",
+  "arguments": [
+    {
+      "Unix": [
+        45,
+        45,
+        118,
+        101,
+        114,
+        115,
+        105,
+        111,
+        110
+      ]
+    }
+  ],
+  "directory": null,
+  "environment_blake3": {}
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 181,
+  "checks": {
+    "net_runtime": false,
+    "reference": false,
+    "call_by_need": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No pinned net runtime is available.",
+    "No capture-avoiding substitution reference ran.",
+    "No closure call-by-value or memoized call-by-need evaluator ran.",
+    "The default lanes stay unchanged."
+  ]
+}

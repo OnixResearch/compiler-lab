@@ -1,0 +1,508 @@
+{
+  "schema": 1,
+  "checked_at": "2026-10-31",
+  "outcome": "unavailable",
+  "paper": {
+    "url": "https://arxiv.org/html/2609.19583v1",
+    "title": "LLVM Translation Validation Automated with Large Language Models and Lean",
+    "framework": "Trivet",
+    "license": "CC0-1.0",
+    "section_3_1_3": [
+      "the completed proof passes kernel checking",
+      "the proof contains neither sorry nor admit",
+      "the proof depends exclusively on the standard axioms",
+      "the source and target definitions and the theorem statement remain unchanged"
+    ],
+    "section_3_3": "Specifically, the source function consists of three blocks: an entry preheader, a single self-looping body block with one back edge, and a dedicated exit block that returns immediately.",
+    "real_loop_example": {
+      "section": "3.3.1, Figure 4",
+      "operation": "Unsigned quotient by repeated subtraction, replaced with unsigned division.",
+      "proof_method": "Induction with invariant q + floor(x/b) = floor(n/(a*b)).",
+      "status": "The paper describes this proof. No executable Lean source link occurs in the paper or its abstract page."
+    },
+    "section_3_4": "To enable translation validation of real-world transformations, we extended it along three dimensions: refining its semantic foundations to support immediate UB and transformation preconditions, adding missing bit-manipulation operators (e.g. ctpop, cttz, ctlz), and generalizing the framework to multiple symbolic-bitwidth parameters and multi-block transformations."
+  },
+  "published_lean_mlir": {
+    "repository": "https://github.com/opencompl/lean-mlir",
+    "revision": "b8c4a771319a044854a4bbb49b8821381ef86ff8",
+    "license": "Apache-2.0",
+    "license_url": "https://raw.githubusercontent.com/opencompl/lean-mlir/b8c4a771319a044854a4bbb49b8821381ef86ff8/LICENSE",
+    "tree_url": "https://api.github.com/repos/opencompl/lean-mlir/git/trees/b8c4a771319a044854a4bbb49b8821381ef86ff8?recursive=1",
+    "operational_definition": {
+      "path": "LeanMLIR/LeanMLIR/Dialects/LLVM/Semantics.lean",
+      "git_blob": "b812b392e7a15b97e93c3d4a3f42faa6ada6bcbf",
+      "excerpt": "def IntW w := PoisonOr <| BitVec w"
+    },
+    "refinement_definition": {
+      "path": "LeanMLIR/LeanMLIR/Framework/Refinement.lean",
+      "git_blob": "213aa728880277981e5b6530bf6a4d903758057d",
+      "excerpt": "class HRefinement (α β : Type) where\n  IsRefinedBy : α → β → Prop"
+    },
+    "missing_loop_operational_definition": {
+      "framework_path": "LeanMLIR/LeanMLIR/Framework/Basic.lean",
+      "framework_git_blob": "6245fd5357a6dd3c6671eaebcf7736a59eaf6991",
+      "framework_excerpt": "inductive Com : Ctxt d.Ty → EffectKind → List d.Ty → Type where\n  | rets {Γ} {tys} {eff : EffectKind} (vs : HVector Γ.Var tys) : Com Γ eff tys\n  | var (e : Expr Γ eff ty) (body : Com (ty ++ Γ) eff β) : Com Γ eff β",
+      "llvm_path": "LeanMLIR/LeanMLIR/Dialects/LLVM/Basic.lean",
+      "llvm_git_blob": "6538831867596097b3f59864a86a5d9f8a508f96",
+      "llvm_operation_constructors": ["unary", "binary", "select", "icmp", "const"],
+      "llvm_signature_lines": "473-476",
+      "llvm_signature_excerpt": "instance : DialectSignature LLVM where\n  signature op := ⟨op.sig, [], [op.outTy], .pure⟩",
+      "parser_path": "LeanMLIR/LeanMLIR/Dialects/LLVM/Syntax/EDSL.lean",
+      "parser_git_blob": "32a11777eb1bf08ef8b2c6422dbfbf0c2e014bd5",
+      "parser_fallback_excerpt": "| opName => throw <| .unsupportedOp opName",
+      "unsupported_required_operations": ["llvm.br", "llvm.cond_br", "phi or equivalent block arguments with a back edge"],
+      "reason": "Com supplies only return and let-binding constructors. Every published LLVM operation has an empty region signature. The LLVM dialect has no branch or loop operation. The parser rejects unknown operations. Thus the pinned LLVM language cannot express a canonical three-block loop.",
+      "theorem_boundary": "A new recursive evaluator around these scalar operators would introduce new loop semantics. It would not prove refinement under an existing published LLVM loop operational definition.",
+      "alternate_source_checked": "Medusa/Medusa/LLVM/Semantics.lean also defines scalar PoisonOr bit-vector operators, not a CFG loop evaluator."
+    },
+    "rejected_loop_named_test": {
+      "path": "SSA/Projects/InstCombine/Tests/LLVM/g2009h03h24hInfLoop.lean",
+      "git_blob": "08ddadd1f909b6eb3ea52d9f29d5eef98c965c29",
+      "url": "https://raw.githubusercontent.com/opencompl/lean-mlir/b8c4a771319a044854a4bbb49b8821381ef86ff8/SSA/Projects/InstCombine/Tests/LLVM/g2009h03h24hInfLoop.lean",
+      "excerpts": [
+        "set_option debug.skipKernelTC true in",
+        "theorem test_proof : test_before ⊑ test_after := by",
+        "all_goals (try extract_goal ; sorry)"
+      ],
+      "reason": "The function has one block and no loop. The proof skips kernel checks and uses sorry. This test cannot satisfy loop proof acceptance."
+    }
+  },
+  "artifact_search": [
+    {"url": "https://api.github.com/search/repositories?q=Trivet+Lean", "total_count": 0, "incomplete_results": false},
+    {"url": "https://api.github.com/search/repositories?q=Trivet+LLVM", "total_count": 0, "incomplete_results": false},
+    {"url": "https://arxiv.org/abs/2609.19583v1", "result": "No code artifact link occurs on the abstract page."}
+  ],
+  "continuation_2026_11_01": {
+    "checked_at": "2026-11-01",
+    "outcome": "unavailable",
+    "scope": "This record adds public source checks. It does not change the earlier evidence or claim an exhaustive search.",
+    "public_artifact_checks": [
+      {
+        "url": "https://cs.uwaterloo.ca/~cnsun/public/preprint/trivet/",
+        "result": "The author page links the PDF and citation. It supplies no executable source link."
+      },
+      {
+        "url": "https://api.github.com/search/repositories?q=Trivet+in:name,description,readme+LLVM&per_page=100",
+        "total_count": 0,
+        "incomplete_results": false
+      },
+      {
+        "url": "https://api.github.com/orgs/uw-pluverse/repos?per_page=100&sort=updated",
+        "result": "The response lists eight public repositories. None is a Trivet artifact."
+      },
+      {
+        "url": "https://zenodo.org/api/records?q=Trivet%20LLVM&size=10",
+        "outcome": "unavailable",
+        "http_status": 403,
+        "result": "The request failed. This response gives no evidence about artifact availability."
+      },
+      {
+        "url": "https://api.github.com/repos/opencompl/lean-mlir/branches/main",
+        "revision": "b8c4a771319a044854a4bbb49b8821381ef86ff8",
+        "result": "The current public main branch equals the earlier pin."
+      },
+      {
+        "url": "https://api.github.com/repos/opencompl/lean-mlir/releases?per_page=10",
+        "tags": ["blase-v0.0.1", "ITP24", "v0.1.1", "v0.1.0"],
+        "result": "The response contains four releases. None identifies a Trivet loop artifact."
+      }
+    ],
+    "source_checks": [
+      {
+        "repository": "https://github.com/xuhongxu96/lean-nano-llvm",
+        "revision": "5b4fe6461dcae73111cf3e0eaa4046e35fb03d2f",
+        "path": "LeanNanoLlvm/AST/AST.lean",
+        "git_blob": "ea5ee511aae8ba194243daf687fdd302b24b07e9",
+        "url": "https://raw.githubusercontent.com/xuhongxu96/lean-nano-llvm/5b4fe6461dcae73111cf3e0eaa4046e35fb03d2f/LeanNanoLlvm/AST/AST.lean",
+        "excerpts": [
+          "inductive Terminator : Type where\n  | retVoid\n  | ret (v : TypedExp φ)",
+          "(body : @Block φ) -- FIXME: Only support a single block"
+        ],
+        "readme_url": "https://raw.githubusercontent.com/xuhongxu96/lean-nano-llvm/5b4fe6461dcae73111cf3e0eaa4046e35fb03d2f/README.md",
+        "readme_excerpts": ["No multi-basic-block control flow", "No phi nodes"],
+        "branch_check": "The branch API lists only main.",
+        "result": "The public model supports scalar LLVM-like programs, not a canonical CFG loop.",
+        "fork_check": {
+          "repository": "https://github.com/Surfndez/lean-nano-llvm",
+          "revision": "b145665189476620aa28a85fd06cabe4e543a71d",
+          "url": "https://raw.githubusercontent.com/Surfndez/lean-nano-llvm/b145665189476620aa28a85fd06cabe4e543a71d/LeanNanoLlvm/AST/AST.lean",
+          "result": "This fork also supplies only return terminators and one Block per Definition."
+        }
+      },
+      {
+        "repository": "https://github.com/opencompl/lean-mlir",
+        "branch": "unstructured-control-flow",
+        "revision": "622eed60a933922c928a34a04e15a72d621a32e9",
+        "path": "SSA/Experimental/UnstructeredControlFlow/CF.lean",
+        "git_blob": "2c61fd69ea42d0c65eaf6ed35d7f1d24835ed01c",
+        "url": "https://raw.githubusercontent.com/opencompl/lean-mlir/622eed60a933922c928a34a04e15a72d621a32e9/SSA/Experimental/UnstructeredControlFlow/CF.lean",
+        "excerpts": [
+          "inductive Op\n  | const (x : Nat)\n  | add\n  | ite",
+          "inductive Ty\n  | nat",
+          "Region.denoteBlock V ℓ l' L blocks",
+          "def Regions.denote  : Regions ρ → (HVector (fun r => r.1.Valuation → Option ⟦r.2⟧) ρ)\n  | .mk regions =>\n      sorry"
+        ],
+        "result": "This experimental CFG uses Nat, not LLVM bit vectors or poison. The ite case ignores its condition and selects the first region.",
+        "missing_interface": "No LLVM branch condition or phi transfer exists. The back edge retains V, with no block argument update."
+      },
+      {
+        "repository": "https://github.com/opencompl/lean-mlir",
+        "pull_request": "https://github.com/opencompl/lean-mlir/pull/476",
+        "revision": "198bf9a2043bee9102ef2e5b37e3ee3408a730bf",
+        "path": "SSA/Projects/IntrinsicRegions/Framework.lean",
+        "git_blob": "8584486f6e669dc3f5b46f51d12e6c3d549d5052",
+        "url": "https://raw.githubusercontent.com/opencompl/lean-mlir/198bf9a2043bee9102ef2e5b37e3ee3408a730bf/SSA/Projects/IntrinsicRegions/Framework.lean",
+        "state": "closed_unmerged",
+        "excerpts": [
+          "namespace Pure",
+          "class InstDenote (φ : Type u) (α : outParam (Type)) [Φ : InstSet φ α] [TyDenote α] where\n  evaluate : φ → (∀i : Fin (Φ.arity f), ⟦Φ.arg f i⟧) → ⟦Φ.trg f⟧",
+          "inductive Region.Evaluated",
+          "| br :  Evaluated Γ VL L (Region.br a hl) (Ctxt.CoValuation.ofVar hl (a.evaluate VΓ))"
+        ],
+        "result": "The source defines a generic pure region relation. It supplies no LLVM instance or LLVM UB and poison control rules.",
+        "missing_interface": "A kernel-visible LLVM instantiation must bind branches and phi arguments to the captured function. The generic relation alone is not that definition."
+      },
+      {
+        "repository": "https://github.com/GaloisInc/lean-llvm",
+        "revision": "36e2ec604ae22d8ec1b1b66eca0f8887880db6c6",
+        "path": "src/LeanLLVM/Simulate.lean",
+        "git_blob": "a459708672da49aaf46b7cefbfcd515653bf4304",
+        "url": "https://raw.githubusercontent.com/GaloisInc/lean-llvm/36e2ec604ae22d8ec1b1b66eca0f8887880db6c6/src/LeanLLVM/Simulate.lean",
+        "excerpts": [
+          "def phi (t:mem_type) (prv:BlockLabel)",
+          "| Instruction.jump l => Sim.jump l",
+          "| Instruction.br c lt lf => do",
+          "partial def execBlock",
+          "partial def execFunc"
+        ],
+        "state_source": {
+          "path": "src/LeanLLVM/SimMonad.lean",
+          "git_blob": "0d835fe86e5b0444111361ed2c889e5a1c1b1a02",
+          "url": "https://raw.githubusercontent.com/GaloisInc/lean-llvm/36e2ec604ae22d8ec1b1b66eca0f8887880db6c6/src/LeanLLVM/SimMonad.lean",
+          "excerpt": "partial def eval : mem_type → LLVM.Value → Sim Sim.Value"
+        },
+        "result": "This source does supply executable LLVM branches, phi selection, and back edges. Its loop and value evaluators use partial def.",
+        "missing_interface": "The source needs a logical execution domain with monotone effects and rules for the captured instructions. An opacity-only explanation is insufficient.",
+        "logic_reference": "https://lean-lang.org/doc/reference/latest/Definitions/Recursive-Definitions/",
+        "logic_excerpt": "Functions marked partial are treated as opaque constants by the kernel and are neither unfolded nor reduced.",
+        "fixed_point_assessment": {
+          "kind": "source_analysis",
+          "sim_type": "runSim : ∀{z:Type}, SimConts z → (a → frame → State → z) → (frame → State → z)",
+          "trace_continuation_type": "ktrace : trace_event -> z -> z",
+          "trace_definition": "Sim.mk (λ conts k frm st => conts.ktrace ev (k () frm st))",
+          "call_continuation_type": "kcall : (Option Sim.Value → State → z) → Symbol → List Sim.Value → State → z",
+          "jump_definition": "Sim.mk (λ conts _k frm st => conts.kjump l frm st)",
+          "recursive_use": "execBlock passes itself as kjump to evalStmts.runSim. execFunc passes itself as kcall.",
+          "partial_fixpoint_requirement": "Lean needs a monotone recursion operator. It supports inhabited tail results, or suitable monadic results with order laws.",
+          "obstacle": "The public CPS interface permits arbitrary result types and arbitrary trace and call continuations. It supplies no monotonicity or strictness laws.",
+          "counterexample": [
+            "Choose z = Bool and ktrace = fun _ b => !b.",
+            "A stable CFG self-loop with one load trace and one back edge gives the result equation b = !b.",
+            "Neither Bool value satisfies that equation. Thus unrestricted unfolding equations cannot hold at the original evaluator type."
+          ],
+          "boundary": "This is a source-level obstruction, not a reported Lean compiler failure. No modifier-only port or equivalence with opaque execBlock was tested or claimed.",
+          "restricted_alternative": "A partial result domain with strict monotone continuations could avoid this obstruction. It changes the CPS interface and needs proved effect laws.",
+          "remaining_semantics": "Such a change alone does not add missing LLVM instructions, poison behavior, or simultaneous phi transfer."
+        },
+        "captured_loop_obstacles": {
+          "source": "runs/issue47-loop-registered/cases/0/c/O0.ll",
+          "target": "runs/issue47-loop-registered/cases/0/c/O2.ll",
+          "source_operation": "O0 line 24 uses urem i64. eval_arith handles only add, sub, and mul. Other cases throw an unimplemented-operation error.",
+          "target_operations": "O2 uses insertelement, shufflevector, vector arithmetic, llvm.vector.reduce.xor.v2i64, and llvm.fshl.i64.",
+          "target_boundary": "The evaluator supplies no implementations for these vector instructions or intrinsics. Its generic fallback throws an unimplemented-instruction error.",
+          "poison_boundary": "LLVM.Value has undef but no poison constructor. Sim.Value contains bit vectors, vectors, arrays, and structures, but no poison or UB value.",
+          "phi_boundary": "evalStmts assigns each phi result immediately. Later phi instructions read the updated locals, not a simultaneous predecessor snapshot.",
+          "prohibited_shortcut": "Equal interpreter errors do not prove the captured loop refinement. A fixed-point patch must not turn missing instruction semantics into proof success."
+        },
+        "fork_check": {
+          "repository": "https://github.com/banr1/forked-lean-llvm",
+          "revision": "36e2ec604ae22d8ec1b1b66eca0f8887880db6c6",
+          "tree_url": "https://api.github.com/repos/banr1/forked-lean-llvm/git/trees/master?recursive=1",
+          "result": "The fork uses the same source revision."
+        }
+      },
+      {
+        "repository": "https://github.com/microsoft/AliveInLean",
+        "revision": "4b739dd6e4266b26a045613849df221374119871",
+        "path": "src/lang.lean",
+        "git_blob": "fd6634e345dd3d84be841ec36908c84d088eb612",
+        "url": "https://raw.githubusercontent.com/microsoft/AliveInLean/4b739dd6e4266b26a045613849df221374119871/src/lang.lean",
+        "instruction_constructors": ["binop", "icmpop", "selectop", "unaryop"],
+        "result": "The program is a list of scalar instructions. No branch or phi constructor exists."
+      },
+      {
+        "repository": "https://github.com/isubasinghe/riscv-formal",
+        "revision": "633141dc3d686f03671aa5a0df05d1c155491ce4",
+        "path": "Riscvc/LLVM.lean",
+        "git_blob": "b57bcfbdd1c71932daaa9c4e51ccaedb5f711684",
+        "url": "https://raw.githubusercontent.com/isubasinghe/riscv-formal/633141dc3d686f03671aa5a0df05d1c155491ce4/Riscvc/LLVM.lean",
+        "excerpt": "This renderer is tested against LLVM and Sail; it is not yet covered by a semantic-preservation theorem relating our IR to LLVM's semantics.",
+        "result": "The source emits LLVM phi and back-edge text. It does not define LLVM execution."
+      },
+      {
+        "repository": "https://github.com/chrissuu/c0vc",
+        "revision": "0f68d28644c27c98be62e91bfac4a8a2cba91efb",
+        "path": "C0VC/LLVM/IR.lean",
+        "git_blob": "4bd113a6fb0433c019a2f58f448b940ad718d48a",
+        "url": "https://raw.githubusercontent.com/chrissuu/c0vc/0f68d28644c27c98be62e91bfac4a8a2cba91efb/C0VC/LLVM/IR.lean",
+        "result": "The source defines branch syntax and printers, but no phi constructor or execution relation. Runtime.lean defines runtime function signatures, not CFG execution."
+      },
+      {
+        "repository": "https://github.com/luis-hr/lean-mlir",
+        "revision": "1a36b4cf4fd723fa356caa60a6d5c4a3a5fda05e",
+        "url": "https://api.github.com/repos/luis-hr/lean-mlir/contents/LeanMLIR/LeanMLIR/Dialects/LLVM?ref=1a36b4cf4fd723fa356caa60a6d5c4a3a5fda05e",
+        "basic_git_blob": "6538831867596097b3f59864a86a5d9f8a508f96",
+        "semantics_git_blob": "b812b392e7a15b97e93c3d4a3f42faa6ada6bcbf",
+        "result": "This later fork retains the exact scalar LLVM Basic and Semantics blobs from the earlier pin."
+      },
+      {
+        "repository": "https://github.com/tsurumi-yizhou/lean-mlir",
+        "revision": "289505001c589ee80a9da9269b3d042440f8bedf",
+        "url": "https://api.github.com/repos/tsurumi-yizhou/lean-mlir/compare/b8c4a771319a044854a4bbb49b8821381ef86ff8...289505001c589ee80a9da9269b3d042440f8bedf",
+        "result": "The sole added commit checks parser result annotations. It adds no control-flow semantics."
+      }
+    ],
+    "discovery_urls": [
+      "https://api.github.com/repos/opencompl/lean-mlir/forks?sort=newest&per_page=100",
+      "https://api.github.com/search/repositories?q=LLVM+semantics+language:Lean&per_page=100",
+      "https://api.github.com/search/repositories?q=LLVM+language:Lean&per_page=100",
+      "https://api.github.com/search/issues?q=repo:opencompl/lean-mlir+is:pr+%28loop+OR+%22control+flow%22+OR+trivet%29&per_page=100"
+    ],
+    "missing_interface": [
+      "A public immutable Lean LLVM control-flow definition with kernel-visible execution rules.",
+      "Rules for conditional branches, predecessor-sensitive simultaneous phi transfer or block arguments, and recursive back edges.",
+      "LLVM bit-vector, poison, and immediate-UB rules for the instructions and terminators in the captured O0/O2 functions.",
+      "The definition must permit an unbounded refinement statement without a private replacement evaluator or new axioms."
+    ],
+    "independent_check_contract": {
+      "api": "lean_recheck::check",
+      "inputs": ["Session", "project path", "Lean search path", "module identity", "fixed declaration identities", "evidence directory"],
+      "required_outcome": "accepted",
+      "allowed_axioms": ["propext", "Classical.choice", "Quot.sound"],
+      "official": "leanchecker --fresh --verbose",
+      "independent": "Nanoda with a strict axiom allowlist and one thread",
+      "invalid_proof_control": "Both kernels must reject ArenaInvalid.",
+      "fixed_source_controls": "Keep source definitions and the theorem statement immutable before external proof admission.",
+      "not_exercised": "No suitable LLVM loop obligation exists. No Lean proof or kernel acceptance is claimed."
+    },
+    "preserved": {
+      "phase_one": "The earlier scalar and injected-fault evidence remains unchanged.",
+      "loop": "The earlier unreproduced Rust counterexample and bounded-only C result remain unchanged.",
+      "reruns": "No decoder, bounded-only, repository build, lint, test, or formatter command ran."
+    }
+  },
+  "source_archive_review_2026_11_02": {
+    "outcome": "paper_source_only",
+    "archive": "https://arxiv.org/src/2609.19583v1",
+    "archive_sha256": "d2c96c8e73f744a97e10c653c26a45db90c24cfdc41cf3e9f2d1ce200a7e832b",
+    "archive_bytes": 454912,
+    "file_count": 21,
+    "lean_source_files": 0,
+    "source_sections": ["implementation.tex:3-20", "loops_preliminary.tex:14-61", "background.tex:36-78"],
+    "access_boundary": "The versioned paper source is accessible. The described Trivet implementation is not attached to this archive.",
+    "kernel_checks": 0,
+    "existing_theorem_required": false,
+    "scope": "This artifact result does not establish absence from every public source."
+  },
+  "galois_continuation_probe_2026_11_02": {
+    "outcome": "refinement_model_unavailable",
+    "revision": "36e2ec604ae22d8ec1b1b66eca0f8887880db6c6",
+    "consumer_revision": "00fe7f7b3581ec7cb611c0b386aaecbcd35e3723",
+    "original_toolchain": "leanprover/lean4:nightly-2021-08-18",
+    "probe_toolchain": "Lean 4.35.0",
+    "source": "https://github.com/GaloisInc/lean-llvm/blob/36e2ec604ae22d8ec1b1b66eca0f8887880db6c6/src/LeanLLVM/Simulate.lean",
+    "monad_source": "https://github.com/GaloisInc/lean-llvm/blob/36e2ec604ae22d8ec1b1b66eca0f8887880db6c6/src/LeanLLVM/SimMonad.lean",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/llvm-kernel-exposure-20261102.json",
+    "scope": "Imported data types become parameters. The original continuation bodies remain unchanged.",
+    "surface_theorems": ["jump_equation", "trace_equation", "phi_eq", "no_unrestricted_trace_fixpoint"],
+    "arithmetic_bounds": ["zero_lt_pow", "of_nat_bound"],
+    "printed_axiom_lists_empty": true,
+    "recursive_block_result": "The partial_fixpoint modifier fails its monotonicity check under runSim.",
+    "failure_classification": "Elaboration failure, not kernel rejection of a refinement theorem.",
+    "arithmetic_repair": "Standard arithmetic proves the reachable of_nat range bound without a new axiom.",
+    "captured_gaps": ["urem", "vector constants and operations", "intrinsics", "samesign", "poison", "immediate UB", "simultaneous phi transfer"],
+    "llvm_execution_model_established": false,
+    "fresh_independent_kernel_acceptance": false,
+    "new_axioms": false,
+    "equal_errors_count_as_refinement": false,
+    "existing_theorem_required": false
+  },
+  "generic_region_review_2026_11_02": {
+    "outcome": "captured_llvm_instance_unavailable",
+    "framework_revision": "198bf9a2043bee9102ef2e5b37e3ee3408a730bf",
+    "framework_source": "https://github.com/opencompl/lean-mlir/blob/198bf9a2043bee9102ef2e5b37e3ee3408a730bf/SSA/Projects/IntrinsicRegions/Framework.lean#L35-L129",
+    "scalar_revision": "b8c4a771319a044854a4bbb49b8821381ef86ff8",
+    "scalar_source": "https://github.com/opencompl/lean-mlir/blob/b8c4a771319a044854a4bbb49b8821381ef86ff8/LeanMLIR/LeanMLIR/Dialects/LLVM/Basic.lean#L35-L116",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/llvm-region-instantiation-20261102B.json",
+    "structural_product_payloads": true,
+    "recursive_cfg_rule_exists": true,
+    "first_source_mismatch": {
+      "path": "runs/issue47-loop-registered/cases/0/c/O0.ll",
+      "line": 9,
+      "instruction": "alloca i64",
+      "missing_definitions": ["Pointer type", "Allocation operation", "LLVM memory state and effects"]
+    },
+    "captured_target_gaps": ["vector values and phi payloads", "icmp samesign", "llvm.fshl.i64", "llvm.vector.reduce.xor.v2i64"],
+    "llvm_branch_poison_rule_exists": false,
+    "compatible_existing_instance_found_in_named_archives": false,
+    "kernel_checks": 0,
+    "new_llvm_semantics": false,
+    "new_axioms": false,
+    "existing_theorem_required": false,
+    "qualification": "The generic relation supplies CFG structure, not the absent LLVM type and operation definitions."
+  },
+  "actual_galois_evaluator_port_2026_11_04": {
+    "outcome": "diagnostics_accepted_loop_refinement_unproved",
+    "revision": "36e2ec604ae22d8ec1b1b66eca0f8887880db6c6",
+    "consumer_revision": "00fe7f7b3581ec7cb611c0b386aaecbcd35e3723",
+    "historical_lean_commit": "1d3e2aa7b1b800edde82265202631e238f8193a5",
+    "toolchain": "leanprover/lean4:v4.35.0",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/llvm-actual-evaluator-port-20261104/source-admission.json",
+    "source_files_in_checked_import_closure": 18,
+    "scope": "The port uses the actual AST, values, memory, monad, and evaluator. No data parameters replace the model.",
+    "historical_arithmetic": "The port preserves truncation division and remainder. Both equivalence theorems pass independent admission.",
+    "kernel_visible_definitions": ["LLVM.Sim.eval", "LLVM.Mem.decomposeIntLE", "LLVM.Mem.decomposeIntBE", "LLVM.Mem.store", "LLVM.mem_type.szAndAlign", "LLVM.lift_sym_type"],
+    "independent_admission": {
+      "outcome": "accepted",
+      "declarations": 11,
+      "official_kernel": "accepted",
+      "independent_kernel": "accepted",
+      "invalid_controls": ["rejected", "rejected"],
+      "axiom_policy_passed": true,
+      "axioms": ["Classical.choice", "Quot.sound", "propext"]
+    },
+    "proved_interface_obstacles": [
+      "The actual pointer-type helper is not monotone under the standard Option flat order.",
+      "The original continuation interface permits a non-monotone Boolean trace callback.",
+      "A traced jump has no universal Boolean back-edge equation with that callback."
+    ],
+    "captured_semantic_gaps": [
+      "The original unsigned remainder operation returns an unimplemented-arithmetic error.",
+      "The original add operation ignores overflow flags.",
+      "The preserved value types have no poison constructor."
+    ],
+    "actual_recursive_execution_equations": false,
+    "loop_refinement_accepted": false,
+    "private_llvm_operations": false,
+    "new_axioms": false,
+    "existing_theorem_required": false,
+    "qualification": "These accepted diagnostics do not prove loop refinement or universal impossibility of a source-preserving port."
+  },
+  "actual_phi_transfer_2026_11_04": {
+    "outcome": "conditional_phi_counterexample_accepted_loop_refinement_unproved",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/llvm-actual-phi-transfer-20261104/report.json",
+    "source_files_unchanged": 18,
+    "accepted_conditional_facts": 5,
+    "official_kernel": "accepted",
+    "independent_kernel": "accepted",
+    "invalid_controls": ["rejected", "rejected"],
+    "axiom_policy_passed": true,
+    "common_hypothesis": "The original lift_mem_type function returns the eight-bit integer type.",
+    "integer_lift_kernel_visible": false,
+    "source_entry_registers": [1, 2],
+    "source_self_loop_registers": [2, 2],
+    "llvm_self_loop_registers": [2, 1],
+    "actual_source_runtime_result": 22,
+    "verified_llvm_runtime_result": 21,
+    "llvm_ir_verifier_passed": true,
+    "private_llvm_operations": false,
+    "new_axioms": false,
+    "loop_refinement_accepted": false,
+    "qualification": "This is a source-model discrepancy, not a compiler failure. The source assigns phi values in sequence."
+  },
+  "public_vellvm_loop_2026_11_05": {
+    "outcome": "captured_c_execution_and_conditional_rocq_block_steps_checked",
+    "revision": "9c27ecb78aaa31cbee12d421704878001786f38d",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-loop-20261105/result.json",
+    "public_source_blob_matches": 117,
+    "frozen_c_inputs_executed": 3,
+    "frozen_result_assertions_passed": 3,
+    "wrong_result_control_rejected": true,
+    "rocq_independent_recheck": "accepted",
+    "checked_semantic_theorems": 3,
+    "wrong_block_and_predecessor_controls": ["rejected", "rejected"],
+    "public_semantic_assumptions": [
+      "ClassicalDedekindReals.sig_not_dec",
+      "ClassicalDedekindReals.sig_forall_dec",
+      "FunctionalExtensionality.functional_extensionality_dep",
+      "Classical_Prop.classic"
+    ],
+    "experiment_adds_axioms_or_admits": false,
+    "captured_o0_has_phi_nodes": false,
+    "nonempty_phi_theorem_scope": "Separate synthetic input.",
+    "parser_and_function_extraction_kernel_checked": false,
+    "whole_loop_refinement_accepted": false,
+    "existing_lean_gate_satisfied": false,
+    "remaining_prerequisite": "The existing Lean gate needs a checked public-semantics bridge and an end-to-end theorem for the captured programs."
+  },
+  "public_vellvm_evaluator_refinement_2026_11_05": {
+    "outcome": "captured_infinite_to_finite_evaluator_refinement_checked_numeric_result_unproved",
+    "revision": "9c27ecb78aaa31cbee12d421704878001786f38d",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-public-evaluator-20261105/result.json",
+    "frozen_input_refinement_theorems": 3,
+    "frozen_argument_relation_premises_discharged": true,
+    "rocq_independent_recheck": "accepted",
+    "changed_target_input_control": "rejected",
+    "exact_public_module_conversion": "accepted",
+    "public_burn_monotonicity": "accepted",
+    "public_semantic_assumptions": [
+      "ClassicalDedekindReals.sig_not_dec",
+      "ClassicalDedekindReals.sig_forall_dec",
+      "ProofIrrelevance.proof_irrelevance",
+      "FunctionalExtensionality.functional_extensionality_dep",
+      "Eqdep.Eq_rect_eq.eq_rect_eq",
+      "Classical_Prop.classic"
+    ],
+    "source_ub_cut_permitted": true,
+    "finite_target_oom_cut_permitted": true,
+    "numeric_result_proved": false,
+    "numeric_result_statement": "captured_result0 = Some (integer64 131120)",
+    "fixed_observation_fuel": 20000,
+    "attempted_prefix_fuel": 2048,
+    "numeric_vm_4096_mib": "memory_limit",
+    "numeric_vm_8192_mib": "memory_limit",
+    "experiment_adds_axioms_or_admits": false,
+    "parser_and_function_extraction_kernel_checked": false,
+    "optimizer_refinement_accepted": false,
+    "existing_lean_gate_satisfied": false,
+    "qualification": "These proofs relate two public evaluator models of the same captured function. They do not prove numeric output, termination, or optimizer refinement."
+  },
+  "public_vellvm_numeric_reduction_2026_11_05": {
+    "outcome": "certified_stage20_next_single_tau_exceeds_bound",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-public-evaluator-20261105-stages-b622/result.json",
+    "native_computation": "disabled_by_pinned_rocq_build",
+    "checked_prefix_fuel": 20,
+    "checked_prefix_shape": "TauF",
+    "prefix_independent_recheck": "accepted",
+    "checked_remaining_fuel": 19980,
+    "certified_observation": "observe (burn 20000 captured_run0) = observe (burn 19980 captured_checkpoint20)",
+    "next_minimal_stage_burn_chunk": 0,
+    "next_minimal_stage_outcome": "sampled_memory_stop",
+    "next_minimal_stage_peak_rss_bytes": 1917648896,
+    "earlier_numeric_evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-public-evaluator-20261105-native-stage-b3d1/result.json",
+    "numeric_result_statement": "captured_result0 = Some (integer64 131120)",
+    "fixed_observation_fuel": 20000,
+    "staged_lazy_outcome": "memory_limit",
+    "boolean_vm_outcome": "memory_limit",
+    "boolean_lazy_outcome": "memory_limit",
+    "sampled_rss_stop_mib": 1792,
+    "resource_limit_mib": 2048,
+    "stage_deadline_seconds": 110,
+    "pinned_restoration_source_hashes_match": true,
+    "rebuilt_object_full_file_hash_difference_count": 1,
+    "numeric_result_proved": false,
+    "wrong_value_exclusion_requires_unproved_numeric_claim": true,
+    "experiment_adds_axioms_or_admits": false,
+    "optimizer_refinement_accepted": false,
+    "existing_lean_gate_satisfied": false
+  },
+  "missing_prerequisite": "The Lean gate still needs kernel-visible LLVM execution definitions. Public Vellvm supplies recursive equations in Rocq. A checked bridge must preserve captured instructions, simultaneous phi transfer, poison, and immediate UB. End-to-end refinement and independent Lean acceptance remain unproved.",
+  "policy": {
+    "custom_loop_semantics": false,
+    "bounded_result_is_universal": false,
+    "accept_external_proof_without_fixed_statement": false,
+    "independent_kernel_api": "lean_recheck::check",
+    "required_independent_outcome": "accepted",
+    "required_controls": ["No sorry or admit", "Only standard axioms", "Unchanged definitions", "Unchanged theorem", "Fresh official kernel", "Fresh independent kernel"]
+  }
+}

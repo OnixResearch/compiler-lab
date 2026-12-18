@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "issue": 269,
+  "repository": "https://github.com/TensorLean/TensorLean",
+  "pinned_revision": "fbab339b7d5ad1563aee82f9ed2d82f0adc76df3",
+  "observed_head": "3e83208f3b11fa96ca9e2097e2f1bd524b0c60c2",
+  "contents": ["README.md", "assets"],
+  "releases": 0,
+  "license": null,
+  "paper": false,
+  "ptx_semantics": false,
+  "specifications": false,
+  "lean_proofs": false,
+  "outcome": "blocked",
+  "replay_ran": false,
+  "limitations": [
+    "The pinned tree has only a README and assets.",
+    "No replayable TensorLean release is public.",
+    "No Lean proof or GPU kernel ran.",
+    "The default lanes stay unchanged."
+  ]
+}

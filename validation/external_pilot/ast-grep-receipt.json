@@ -1,0 +1,1195 @@
+{
+  "schema": 1,
+  "issue": 108,
+  "tool": {
+    "path": "/nix/store/jy67jrdlhx1qr7svsvwxvdlz5zn9aw3d-ast-grep-0.44.0/bin/ast-grep",
+    "version": "ast-grep 0.44.0",
+    "sha256": "2199d2e9b309473749e2f4ff01f956058591430e9f1af8dce7574daf5777fc7f",
+    "language": "Rust"
+  },
+  "rules": {
+    "root": "/workspace/git/compiler-lab/validation/ast_grep/rules",
+    "ids": [
+      "eq-to-ne",
+      "gt-to-ge",
+      "lt-to-le",
+      "ne-to-eq",
+      "shift-left-to-right",
+      "shift-right-to-left"
+    ],
+    "digest": "ce2752b1fedce08b481dacfeb6431c46cf1a28456abb92990bb4318d0232d2fb"
+  },
+  "corpus": {
+    "root": "validation/external_pilot/seeds",
+    "files": [
+      {
+        "path": "arithmetic.rs",
+        "sha256": "1168ab73f9e854863e09777c5afc1de003cd1b6a1f0294a1dddc514942def1c0",
+        "bytes": 199
+      },
+      {
+        "path": "borrows.rs",
+        "sha256": "a76d24f62cb134aef99cfbdae5bbcccbce3bcd4481141d77b5d6701bcb747fad",
+        "bytes": 235
+      },
+      {
+        "path": "closures.rs",
+        "sha256": "b4092775451e66241721f5118ad811737464c4f09f53e869a5d89f78c4cbed00",
+        "bytes": 186
+      },
+      {
+        "path": "comparison.rs",
+        "sha256": "a8acd70120269b6e5e738d1ea87b9c07f594552f7b252d279652fcab06af6253",
+        "bytes": 142
+      },
+      {
+        "path": "consts.rs",
+        "sha256": "b0a56d13684f0838172321077d16e36e45b6fb70fcbbbe776eef84aeec4c3c6a",
+        "bytes": 118
+      },
+      {
+        "path": "enums.rs",
+        "sha256": "59acd8ee5b0711b7fe8aa05aa82ca73e78b85f52b6dedebe6ff208f4cc96ccad",
+        "bytes": 286
+      },
+      {
+        "path": "generics.rs",
+        "sha256": "ded6ed5aa919e5c17c09e17de01cfefd4e55056847d95d7cb4f4007844c82787",
+        "bytes": 302
+      },
+      {
+        "path": "iterators.rs",
+        "sha256": "fd921a700af7a131267132eaa37c2b968435a5bfd6c7fa5fe05d1f8227e101ab",
+        "bytes": 187
+      },
+      {
+        "path": "loops.rs",
+        "sha256": "7d6176ce3f888f27f9e977b64bdc382511c79a3eb959ea0c848d9540d9da137a",
+        "bytes": 207
+      },
+      {
+        "path": "modules.rs",
+        "sha256": "9cf91ad3e804416b3381b53161a6b8bf7dd29b488358d60d002ed1eabe979943",
+        "bytes": 161
+      },
+      {
+        "path": "patterns.rs",
+        "sha256": "aba37003a844967f63b30a8a0cc4d887d44aa6079ac54c68e812a2fa1bacdf73",
+        "bytes": 219
+      },
+      {
+        "path": "results.rs",
+        "sha256": "48b61e2d153e20829dc5a90bfea615ddf88a07d948f3c07f09f472b5b20d06d0",
+        "bytes": 219
+      },
+      {
+        "path": "shifts.rs",
+        "sha256": "26df6cfe3266d72b2161005928094c6c6819e4b0d12f544ff6bfa035bcda25f3",
+        "bytes": 103
+      },
+      {
+        "path": "strings.rs",
+        "sha256": "b6cc15ed0805072d99a64b8dc4fc85f5262ef2a22590c8b7a7d876413f8f4511",
+        "bytes": 252
+      },
+      {
+        "path": "structs.rs",
+        "sha256": "6dfbe4393c64fee0fe7d67c3e4bdce650afa5da0f375bdf4a91b47a07facdd4b",
+        "bytes": 245
+      },
+      {
+        "path": "traits.rs",
+        "sha256": "e3fdd0225f93b814f3dd4af948af8e53e86d4815499b0ff42c7a7dcbf44950b8",
+        "bytes": 271
+      }
+    ]
+  },
+  "expected_identity": null,
+  "settings": {
+    "timeout_ms": 30000,
+    "max_candidates": 128,
+    "max_source_bytes": 65536
+  },
+  "fixtures": {
+    "status": "pass",
+    "rules": {
+      "eq-to-ne": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "gt-to-ge": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "lt-to-le": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "ne-to-eq": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "shift-left-to-right": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "shift-right-to-left": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      }
+    },
+    "problems": []
+  },
+  "scans": [
+    {
+      "file": "arithmetic.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "arithmetic.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "arithmetic.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "arithmetic.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "arithmetic.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "arithmetic.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "comparison.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "comparison.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "comparison.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "comparison.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "comparison.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "comparison.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "consts.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "consts.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "consts.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "consts.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "consts.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "consts.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "loops.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "loops.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "loops.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "loops.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "loops.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "loops.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "modules.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "modules.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "modules.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "modules.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "modules.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "modules.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "patterns.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "patterns.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "patterns.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "patterns.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "patterns.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "patterns.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "results.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "results.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "results.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "results.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "results.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "results.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "strings.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "strings.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "strings.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "strings.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "strings.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "strings.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "traits.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    }
+  ],
+  "candidates": [
+    {
+      "kind": "candidate",
+      "id": "comparison.rs:60:66:eq-to-ne",
+      "rule": "eq-to-ne",
+      "file": "comparison.rs",
+      "start": 60,
+      "end": 66,
+      "matched_start": 60,
+      "matched_end": 66,
+      "original_sha256": "9208254b5f8a8481376dd121a6de35a219435d80c1e200f6ab40d6b8356d67bf",
+      "replacement": "a != b",
+      "replacement_sha256": "7e88047a36603238b73ca1782d50305f89ab6a6d9421806e2e440e80aaa18d6d",
+      "source_sha256": "a8acd70120269b6e5e738d1ea87b9c07f594552f7b252d279652fcab06af6253",
+      "candidate_sha256": "64af6ae850f94085c8285181070cbe64586b18c62d9fa44ac93547d50d16399e",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "comparison.rs:68:74:ne-to-eq",
+      "rule": "ne-to-eq",
+      "file": "comparison.rs",
+      "start": 68,
+      "end": 74,
+      "matched_start": 68,
+      "matched_end": 74,
+      "original_sha256": "7e88047a36603238b73ca1782d50305f89ab6a6d9421806e2e440e80aaa18d6d",
+      "replacement": "a == b",
+      "replacement_sha256": "9208254b5f8a8481376dd121a6de35a219435d80c1e200f6ab40d6b8356d67bf",
+      "source_sha256": "a8acd70120269b6e5e738d1ea87b9c07f594552f7b252d279652fcab06af6253",
+      "candidate_sha256": "a11fb9a3d16544cacaf24eafbd6ffcf9c81d638e694ab4b9dfbe75154007826f",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "comparison.rs:76:81:lt-to-le",
+      "rule": "lt-to-le",
+      "file": "comparison.rs",
+      "start": 76,
+      "end": 81,
+      "matched_start": 76,
+      "matched_end": 81,
+      "original_sha256": "efe1e5c7656bf0ba9071ab2814faa7d809934e0a0c3d880be822277781b94a22",
+      "replacement": "a <= b",
+      "replacement_sha256": "92dd079c741d2a95238a86c512a0e83f3c978225c0d9477e704dfd85c87a5fe0",
+      "source_sha256": "a8acd70120269b6e5e738d1ea87b9c07f594552f7b252d279652fcab06af6253",
+      "candidate_sha256": "1655ebe295da5dbf30f4b23b840fc70d68276f2d3c3b24c34db91d786e93fab6",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "consts.rs:36:46:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "consts.rs",
+      "start": 36,
+      "end": 46,
+      "matched_start": 36,
+      "matched_end": 46,
+      "original_sha256": "f6eea7c643e7e1f5a20af9f03fd3c4317c9ab1e8c55765a5c59999b7346d3ab1",
+      "replacement": "value >> 1",
+      "replacement_sha256": "9bb3750a7e327dffacb1a4f786dbb7aaa3181f3d8771a99b8365a9594209f7b2",
+      "source_sha256": "b0a56d13684f0838172321077d16e36e45b6fb70fcbbbe776eef84aeec4c3c6a",
+      "candidate_sha256": "8e2e64282fb3639795397ce1e529753af231748a661612eb055191f9b4a30789",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "iterators.rs:81:95:eq-to-ne",
+      "rule": "eq-to-ne",
+      "file": "iterators.rs",
+      "start": 81,
+      "end": 95,
+      "matched_start": 81,
+      "matched_end": 95,
+      "original_sha256": "41869c53f890b745b399b8bd09172f09dd2b4d5dc932e5a961a47f78c8542aa8",
+      "replacement": "value % 2 != 0",
+      "replacement_sha256": "104c0e576b5a612ab8c0c13c11227ab9b9bd19a696f399d53ecc63c619ca0301",
+      "source_sha256": "fd921a700af7a131267132eaa37c2b968435a5bfd6c7fa5fe05d1f8227e101ab",
+      "candidate_sha256": "98fcb93ae981a823bddc1d4391d5e4c95f500e3929c4d68617c39772a4909ee7",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "iterators.rs:109:119:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "iterators.rs",
+      "start": 109,
+      "end": 119,
+      "matched_start": 109,
+      "matched_end": 119,
+      "original_sha256": "f6eea7c643e7e1f5a20af9f03fd3c4317c9ab1e8c55765a5c59999b7346d3ab1",
+      "replacement": "value >> 1",
+      "replacement_sha256": "9bb3750a7e327dffacb1a4f786dbb7aaa3181f3d8771a99b8365a9594209f7b2",
+      "source_sha256": "fd921a700af7a131267132eaa37c2b968435a5bfd6c7fa5fe05d1f8227e101ab",
+      "candidate_sha256": "d2526bad297312f557449d8c70d83f2efef75bee0ef733a2dee21873e6a7e11d",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "loops.rs:84:97:lt-to-le",
+      "rule": "lt-to-le",
+      "file": "loops.rs",
+      "start": 84,
+      "end": 97,
+      "matched_start": 84,
+      "matched_end": 97,
+      "original_sha256": "814613acb720c8993c3ddb93f7fc37ad5d6bf9e7f6bca5a51ea0413c0502aff5",
+      "replacement": "index <= limit",
+      "replacement_sha256": "ffda2e51b047868874de89850971049e6657c111faa5f48eed3929d92bb0c716",
+      "source_sha256": "7d6176ce3f888f27f9e977b64bdc382511c79a3eb959ea0c848d9540d9da137a",
+      "candidate_sha256": "5fd52a2f3c18d33c6c9802dcda9327cd419f83ff7833cab2c4f2aea05abcbdd3",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "loops.rs:115:125:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "loops.rs",
+      "start": 115,
+      "end": 125,
+      "matched_start": 115,
+      "matched_end": 125,
+      "original_sha256": "88577bd98814daaebec67e9b5c7829ec7655c7a48962ef30976ed7b7acc262d0",
+      "replacement": "index >> 1",
+      "replacement_sha256": "d5c95e149be8cd8930b63e26bc63ebb48912c1083586e056cc2e7def871b36e2",
+      "source_sha256": "7d6176ce3f888f27f9e977b64bdc382511c79a3eb959ea0c848d9540d9da137a",
+      "candidate_sha256": "2197232c188968dc16a2b82b04087a775de7111c03a5bc18fba5c914527c2a3c",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "modules.rs:62:71:gt-to-ge",
+      "rule": "gt-to-ge",
+      "file": "modules.rs",
+      "start": 62,
+      "end": 71,
+      "matched_start": 62,
+      "matched_end": 71,
+      "original_sha256": "52d9efdcc1c02f2fcfb24c1d37af3b47a864bc4374f414aaa96b07d9951422d9",
+      "replacement": "value >= 4",
+      "replacement_sha256": "c87357f5227a7a33eb3dff186c8310757fd4316cdd8c9a2f3370f6fd6c1a9343",
+      "source_sha256": "9cf91ad3e804416b3381b53161a6b8bf7dd29b488358d60d002ed1eabe979943",
+      "candidate_sha256": "c770c79aff27d7edd42a6cd086a4524d5c9c5060d7c7aa3e1841946c675a5089",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "patterns.rs:124:135:eq-to-ne",
+      "rule": "eq-to-ne",
+      "file": "patterns.rs",
+      "start": 124,
+      "end": 135,
+      "matched_start": 124,
+      "matched_end": 135,
+      "original_sha256": "02049d2bec9f5b336c7dac5b0207a61238854f356cc98987bda70d54e57bc930",
+      "replacement": "other != 10",
+      "replacement_sha256": "8c15faab1ef44086701530a1ea6a813b085c5aba28e4119d432c77b47a4d0c04",
+      "source_sha256": "aba37003a844967f63b30a8a0cc4d887d44aa6079ac54c68e812a2fa1bacdf73",
+      "candidate_sha256": "8e850c597f4cb1aae39b56d67e3e08359ee0f85b9512aa3bb6a61ecc291c9cf5",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "results.rs:55:65:eq-to-ne",
+      "rule": "eq-to-ne",
+      "file": "results.rs",
+      "start": 55,
+      "end": 65,
+      "matched_start": 55,
+      "matched_end": 65,
+      "original_sha256": "ca342a1c4b93a6dcd14b43acc1bd51a31462bbecc8347baa44de18b2f1741cea",
+      "replacement": "value != 0",
+      "replacement_sha256": "4114b10a27d6a973828cbefd08f67a0f34107b7fd8798df9d0604a5037062dd3",
+      "source_sha256": "48b61e2d153e20829dc5a90bfea615ddf88a07d948f3c07f09f472b5b20d06d0",
+      "candidate_sha256": "c5592c77915ea17529c187d57a4d5f46cce244b2206337a06df23eb98b7d7958",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "results.rs:99:109:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "results.rs",
+      "start": 99,
+      "end": 109,
+      "matched_start": 99,
+      "matched_end": 109,
+      "original_sha256": "2f0173c99790803df63ce6e04fbc8cfae2edef0d79531d4d20821a0db1d4d980",
+      "replacement": "value >> 2",
+      "replacement_sha256": "05931f4f1910aede42a83a523e0edfad30435d9a1649cd93b449f17699d3a49c",
+      "source_sha256": "48b61e2d153e20829dc5a90bfea615ddf88a07d948f3c07f09f472b5b20d06d0",
+      "candidate_sha256": "cb09b1a8328f059ee5794cafac8edcae78985b6d5e55ee0efef8d88ffa09a175",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "shifts.rs:37:43:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "shifts.rs",
+      "start": 37,
+      "end": 43,
+      "matched_start": 37,
+      "matched_end": 43,
+      "original_sha256": "79ea421b940c347409cf3b94e873c3a5f4b7ca60ec5083e5e791ae3c00bd43fc",
+      "replacement": "a >> b",
+      "replacement_sha256": "7ae57d0c2d30db3a0448a8176772170aebe1c71c43a7845d7d5f6a7a51640696",
+      "source_sha256": "26df6cfe3266d72b2161005928094c6c6819e4b0d12f544ff6bfa035bcda25f3",
+      "candidate_sha256": "f881a4bcf40e3ade2e0597209c7fbfa4e054526a23737d211a308485f31ef751",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "shifts.rs:48:54:shift-right-to-left",
+      "rule": "shift-right-to-left",
+      "file": "shifts.rs",
+      "start": 48,
+      "end": 54,
+      "matched_start": 48,
+      "matched_end": 54,
+      "original_sha256": "7ae57d0c2d30db3a0448a8176772170aebe1c71c43a7845d7d5f6a7a51640696",
+      "replacement": "a << b",
+      "replacement_sha256": "79ea421b940c347409cf3b94e873c3a5f4b7ca60ec5083e5e791ae3c00bd43fc",
+      "source_sha256": "26df6cfe3266d72b2161005928094c6c6819e4b0d12f544ff6bfa035bcda25f3",
+      "candidate_sha256": "385dddb406fd486b2f64117ceee63dc68b5e55414335f8dec844d82e64806e12",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "strings.rs:93:103:eq-to-ne",
+      "rule": "eq-to-ne",
+      "file": "strings.rs",
+      "start": 93,
+      "end": 103,
+      "matched_start": 93,
+      "matched_end": 103,
+      "original_sha256": "11a81c2bcc25eaca87cd40187c26bc06ec1c098f7eb7f8f8ca7a29460117a53c",
+      "replacement": "count != 0",
+      "replacement_sha256": "7a16e936497e6c5b0379a03af92b67b6f9c7302d5ab746255aa575f869061717",
+      "source_sha256": "b6cc15ed0805072d99a64b8dc4fc85f5262ef2a22590c8b7a7d876413f8f4511",
+      "candidate_sha256": "c86bad85b2a0975f3ac5d7603459d2e89368eb27cd78efb1920d899767568273",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "traits.rs:63:79:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "traits.rs",
+      "start": 63,
+      "end": 79,
+      "matched_start": 63,
+      "matched_end": 79,
+      "original_sha256": "5a7372293f5495d895439fa02f98b265a863c654f7e1bfc227b9c0cc25a72a1b",
+      "replacement": "self.area() >> 1",
+      "replacement_sha256": "d26b99295f8d0f760879276f02b1471fd468b1b3db12ac1c19a04d5eb22f713a",
+      "source_sha256": "e3fdd0225f93b814f3dd4af948af8e53e86d4815499b0ff42c7a7dcbf44950b8",
+      "candidate_sha256": "372ec9f7bf99b0b6ac62fe8c473233217057978118ecef51e340aee3506e6bf5",
+      "overlaps": []
+    }
+  ],
+  "selected": [
+    "comparison.rs:60:66:eq-to-ne",
+    "comparison.rs:68:74:ne-to-eq",
+    "comparison.rs:76:81:lt-to-le",
+    "consts.rs:36:46:shift-left-to-right",
+    "iterators.rs:81:95:eq-to-ne",
+    "iterators.rs:109:119:shift-left-to-right",
+    "loops.rs:84:97:lt-to-le",
+    "loops.rs:115:125:shift-left-to-right",
+    "modules.rs:62:71:gt-to-ge",
+    "patterns.rs:124:135:eq-to-ne",
+    "results.rs:55:65:eq-to-ne",
+    "results.rs:99:109:shift-left-to-right",
+    "shifts.rs:37:43:shift-left-to-right",
+    "shifts.rs:48:54:shift-right-to-left",
+    "strings.rs:93:103:eq-to-ne",
+    "traits.rs:63:79:shift-left-to-right"
+  ],
+  "duplicates": 0,
+  "budget_exhausted": false,
+  "enumeration": "complete",
+  "problems": [],
+  "controls": {
+    "malformed": {
+      "expected": "incomplete",
+      "observed": "incomplete",
+      "match": true
+    },
+    "tool-failure": {
+      "expected": "tool-failure",
+      "observed": "tool-failure",
+      "match": true
+    },
+    "timeout": {
+      "expected": "timeout",
+      "observed": "timeout",
+      "match": true
+    },
+    "overlap": {
+      "expected": "present",
+      "observed": "present",
+      "match": true
+    },
+    "budget": {
+      "expected": "exhausted",
+      "observed": "exhausted",
+      "match": true
+    },
+    "replay": {
+      "expected": "accepted",
+      "observed": "accepted",
+      "match": true
+    },
+    "stale-source": {
+      "expected": "stale-source",
+      "observed": "stale-source",
+      "match": true
+    },
+    "expanded-range": {
+      "expected": "accepted",
+      "observed": "accepted",
+      "match": true
+    },
+    "missing-tool": {
+      "expected": "refused",
+      "observed": "refused",
+      "match": true
+    },
+    "diagnostic-exit": {
+      "expected": "complete",
+      "observed": "complete",
+      "exit": 1,
+      "match": true
+    },
+    "status": "pass"
+  },
+  "generated_at": "2026-11-24T19:59:33+00:00",
+  "limitations": [
+    "The adapter proposes edits and makes no semantic-equivalence claim.",
+    "A matched expression does not establish its type or overloaded meaning.",
+    "The caller owns syntax admission, compilation, and oracle decisions.",
+    "Tool identity covers the CLI binary, not a separate grammar package.",
+    "The corpus is small and is not a compiler-coverage measurement."
+  ]
+}

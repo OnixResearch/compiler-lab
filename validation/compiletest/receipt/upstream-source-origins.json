@@ -1,0 +1,26 @@
+[
+  {
+    "checkout": "/workspace/git/compiler-lab/.tools/rust-src",
+    "revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "snapshot": "/private/tmp/ct-pilot3.json/upstream-inputs/tests/codegen-llvm",
+    "source": "/workspace/git/compiler-lab/.tools/rust-src/tests/codegen-llvm"
+  },
+  {
+    "checkout": "/workspace/git/compiler-lab/.tools/rust-src",
+    "revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "snapshot": "/private/tmp/ct-pilot3.json/upstream-inputs/tests/codegen-units/partitioning",
+    "source": "/workspace/git/compiler-lab/.tools/rust-src/tests/codegen-units/partitioning"
+  },
+  {
+    "checkout": "/workspace/git/compiler-lab/.tools/rust-src",
+    "revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "snapshot": "/private/tmp/ct-pilot3.json/upstream-inputs/tests/coverage",
+    "source": "/workspace/git/compiler-lab/.tools/rust-src/tests/coverage"
+  },
+  {
+    "checkout": "/workspace/git/compiler-lab/.tools/rust-src",
+    "revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "snapshot": "/private/tmp/ct-pilot3.json/upstream-inputs/tests/mir-opt",
+    "source": "/workspace/git/compiler-lab/.tools/rust-src/tests/mir-opt"
+  }
+]

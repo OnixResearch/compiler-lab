@@ -1,0 +1,562 @@
+{
+  "schema": 1,
+  "issue": 182,
+  "sources": {
+    "fabric.v": "10d13dfc2429fd13bae3527c4987ef7c70478b5311ca7324f0c09f0c446f52d6",
+    "tb2.v": "1d7652311060521682d7499ff925270f32a3642234a7f20cbfaee874a238c2a5",
+    "reference.py": "3ed8964ac7153632d185d25b84b98fd22763cf954ea68a54d701894be9611a6a"
+  },
+  "tool": "Icarus Verilog version 13.0 (stable) (v13_0)",
+  "rules": "arbiter priority: load-a, load-b, nand, dup, join, publish, one commit per cycle",
+  "parameters": {
+    "clock": "10 ns",
+    "reset_pulse": "12 ns",
+    "bound_cycles": 12
+  },
+  "scenarios": [
+    {
+      "cycles": "41",
+      "state_problems": [],
+      "commits": [
+        "load-a",
+        "load-b",
+        "nand",
+        "dup",
+        "join",
+        "publish",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle"
+      ],
+      "published_count": 1,
+      "outputs": [
+        1
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "cover_ok": true,
+      "name": "both-one",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "43",
+      "state_problems": [],
+      "commits": [
+        "load-a",
+        "idle",
+        "load-b",
+        "nand",
+        "dup",
+        "join",
+        "publish",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle"
+      ],
+      "published_count": 1,
+      "outputs": [
+        0
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "cover_ok": true,
+      "name": "x-only",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "41",
+      "state_problems": [],
+      "commits": [
+        "load-a",
+        "load-b",
+        "nand",
+        "dup",
+        "join",
+        "publish",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle"
+      ],
+      "published_count": 1,
+      "outputs": [
+        0
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "cover_ok": true,
+      "name": "y-only",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "43",
+      "state_problems": [],
+      "commits": [
+        "load-b",
+        "idle",
+        "load-a",
+        "nand",
+        "dup",
+        "join",
+        "publish",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle"
+      ],
+      "published_count": 1,
+      "outputs": [
+        1
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "cover_ok": true,
+      "name": "y-first",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "41",
+      "state_problems": [],
+      "commits": [
+        "load-a",
+        "load-b",
+        "nand",
+        "dup",
+        "join",
+        "publish",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle"
+      ],
+      "published_count": 1,
+      "outputs": [
+        0
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "cover_ok": true,
+      "name": "both-zero",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "46",
+      "state_problems": [],
+      "commits": [
+        "load-a",
+        "idle",
+        "load-b",
+        "nand",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle"
+      ],
+      "published_count": 0,
+      "outputs": [],
+      "result_ok": true,
+      "bound_ok": true,
+      "cover_ok": true,
+      "name": "reset-mid-job",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "45",
+      "state_problems": [],
+      "commits": [
+        "load-a",
+        "load-b",
+        "nand",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle"
+      ],
+      "published_count": 0,
+      "outputs": [],
+      "result_ok": true,
+      "bound_ok": true,
+      "cover_ok": true,
+      "name": "reset-after-nand",
+      "outcome": "pass"
+    }
+  ],
+  "controls": [
+    {
+      "name": "wrong-nand",
+      "detected": true,
+      "reason": {
+        "cycle": 5,
+        "field": "t",
+        "expected": [
+          1,
+          0
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "omitted-duplication",
+      "detected": true,
+      "reason": {
+        "cycle": 6,
+        "field": "c",
+        "expected": [
+          1,
+          0
+        ],
+        "recorded": [
+          0,
+          0
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "changed-adjacency",
+      "detected": true,
+      "reason": {
+        "cycle": 6,
+        "field": "d",
+        "expected": [
+          1,
+          0
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "premature-output",
+      "detected": true,
+      "reason": {
+        "cycle": 5,
+        "field": "out",
+        "expected": [
+          0,
+          0
+        ],
+        "recorded": [
+          1,
+          0
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "duplicate-output",
+      "detected": true,
+      "reason": {
+        "cycle": 8,
+        "field": "s",
+        "expected": [
+          0,
+          1
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "dropped-input",
+      "detected": true,
+      "reason": {
+        "cycle": 8,
+        "field": "a",
+        "expected": [
+          0,
+          1
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "stale-after-reset",
+      "detected": true,
+      "reason": {
+        "cycle": 6,
+        "field": "t",
+        "expected": [
+          0,
+          "x"
+        ],
+        "recorded": [
+          "x",
+          "x"
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "dishonest-display",
+      "detected": true,
+      "reason": {
+        "cycle": 1,
+        "field": "a",
+        "expected": [
+          0,
+          0
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "swapped-priority",
+      "detected": true,
+      "reason": {
+        "cycle": 3,
+        "field": "b",
+        "expected": [
+          0,
+          0
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
+      "outcome": "pass"
+    }
+  ],
+  "outcome": "pass",
+  "limit": "Bounded single-clock simulation only. No synthesis, timing, energy, or physical claim."
+}

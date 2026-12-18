@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "issue": 267,
+  "outcome": "blocked",
+  "reason": "The pinned Solar and solidity-lean sources have no certify driver or counter example.",
+  "pins": {
+    "solar": {
+      "revision": "21f005df98eadd1b786f8bfaaabd3fd2c593ab8e",
+      "pull_request": 2637,
+      "source": "https://github.com/paradigmxyz/solar"
+    },
+    "solidity_lean": {
+      "revision": "334d1d924f8f6c29ac827fd81d1cc739721b479a",
+      "pull_request": 166,
+      "driver_pin": "tools/certify/solidity-lean.rev",
+      "source": "https://github.com/paradigmxyz/solidity-lean"
+    },
+    "lean": "4.35.0",
+    "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679"
+  },
+  "command": "scripts/certify tools/certify/examples/counter.sol --no-negatives",
+  "host": {
+    "platform": "Linux",
+    "architecture": "x86_64",
+    "host": "build-host"
+  },
+  "steps": {
+    "solidity_lean_checkout": "pass",
+    "solar_build": {
+      "status": "pass",
+      "elapsed": "39s",
+      "profile": "dev"
+    },
+    "solar_identity": {
+      "status": "pass",
+      "message": "The solar binary is an ELF at .tools/solar-cert/solar/target/debug/solar"
+    },
+    "solidity_lean_build": {
+      "status": "pass",
+      "jobs": 2502
+    },
+    "certify_inputs": {
+      "status": "fail",
+      "message": "The pinned revisions have no scripts/certify, tools/certify, or counter.sol"
+    }
+  },
+  "lean_proof_ran": false,
+  "certified_printed": false,
+  "checked_printed": false,
+  "negative_controls": "not-run",
+  "mathlib_cache": "downloaded and used by the solidity-lean build",
+  "limitations": [
+    "The driver sources are absent from the pinned revisions.",
+    "The b0196e9 solidity-lean head also has no certify script.",
+    "No contract compile or Lean kernel check ran.",
+    "No CERTIFIED or CHECKED line was produced.",
+    "No negative control ran.",
+    "The Linux host passes the ELF identity requirement.",
+    "The authors' packed-encoding and lakefile limits remain their claims.",
+    "The default lanes stay unchanged."
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "profile": "isolated-shadow-v1",
+  "lean": "leanprover/lean4:v4.30.0-rc1",
+  "semanteq": "f92767000e14d11744580946980cf874324f5d19",
+  "mathlib": "0c154d67103f74be3a0f2c509f72ccbf5be9f2a7",
+  "imports": ["Mathlib.Data.Nat.Basic", "Mathlib.Data.Int.Basic"],
+  "review": {
+    "identity": "compiler-lab issue-4 implementation author",
+    "kind": "authored_fixture_reference",
+    "independent_review": false,
+    "provenance": "Explicit logical controls and integer operations from src/integer.rs and src/case.rs. No translator generated these references."
+  },
+  "cases": [
+    {"id":"alpha-renaming","expected":"equivalent","reference":"∀ (x y : Nat) (P : Nat → Nat → Prop), P x y → P y x","candidate":"∀ (a b : Nat) (R : Nat → Nat → Prop), R a b → R b a"},
+    {"id":"logical-rearrangement","expected":"equivalent","reference":"∀ (P Q R : Prop), (P ∧ Q → R)","candidate":"∀ (P Q R : Prop), P → Q → R","proofs":["fun P Q R hP hQ => antecedent P Q R (And.intro hP hQ)","fun P Q R h => antecedent P Q R (And.left h) (And.right h)"]},
+    {"id":"definitional-unfolding","expected":"equivalent","reference":"∀ (P : Nat → Prop) (n : Nat), P (n + n)","candidate":"∀ (P : Nat → Prop) (n : Nat), P ((fun x : Nat => x + x) n)"},
+    {"id":"supplied-logical-rearrangement","expected":"equivalent","reference":"∀ (P Q R : Prop), (P ∧ Q → R)","candidate":"∀ (P Q R : Prop), P → Q → R","proofs":["fun P Q R hP hQ => antecedent P Q R (And.intro hP hQ)","fun P Q R h => antecedent P Q R (And.left h) (And.right h)"]},
+    {"id":"strengthened-preconditions","expected":"non_success","reference":"∀ (P Q R : Prop), P → Q","candidate":"∀ (P Q R : Prop), P ∧ R → Q"},
+    {"id":"dropped-postconditions","expected":"non_success","reference":"∀ (P Q R : Prop), P → Q ∧ R","candidate":"∀ (P Q R : Prop), P → Q"},
+    {"id":"changed-quantifiers","expected":"non_success","reference":"∀ (P : Nat → Prop), ∀ n, P n","candidate":"∀ (P : Nat → Prop), ∃ n, P n"},
+    {"id":"changed-domains","expected":"non_success","reference":"∀ (P : Int → Prop), ∀ n, P n","candidate":"∀ (P : Int → Prop), ∀ n : Nat, P (Int.ofNat n)"},
+    {"id":"swapped-arguments","expected":"non_success","reference":"∀ (P Q : Nat → Nat → Prop) (x y : Nat), Q x y → P x y","candidate":"∀ (P Q : Nat → Nat → Prop) (x y : Nat), Q x y → P y x"},
+    {"id":"pre-post-state-confusion","expected":"non_success","reference":"∀ (old new : Nat) (P : Nat → Prop), P old → P new","candidate":"∀ (old new : Nat) (P : Nat → Prop), P new → P new"},
+    {"id":"vacuous-false-premise","expected":"non_success","reference":"∀ (P : Prop), P","candidate":"∀ (P : Prop), False → P"},
+    {"id":"unrelated-true-conclusion","expected":"non_success","reference":"∀ (P : Prop), P","candidate":"True"},
+    {"id":"wrapping-versus-mathematical","expected":"non_success","reference":"∀ (P : Nat → Prop) (x y : Nat), x < 18446744073709551616 → y < 18446744073709551616 → P ((x + y) % 18446744073709551616)","candidate":"∀ (P : Nat → Prop) (x y : Nat), x < 18446744073709551616 → y < 18446744073709551616 → P (x + y)"},
+    {"id":"signed-versus-unsigned","expected":"non_success","reference":"∀ (P : Prop → Prop) (x y : Nat), x < 18446744073709551616 → y < 18446744073709551616 → P ((if x < 9223372036854775808 then (x : Int) else (x : Int) - 18446744073709551616) < (if y < 9223372036854775808 then (y : Int) else (y : Int) - 18446744073709551616))","candidate":"∀ (P : Prop → Prop) (x y : Nat), x < 18446744073709551616 → y < 18446744073709551616 → P (x < y)"},
+    {"id":"shift-mask","expected":"non_success","reference":"∀ (P : Nat → Prop) (x y : Nat), x < 18446744073709551616 → y < 18446744073709551616 → P (Nat.shiftLeft x (y % 64) % 18446744073709551616)","candidate":"∀ (P : Nat → Prop) (x y : Nat), x < 18446744073709551616 → y < 18446744073709551616 → P (Nat.shiftLeft x y % 18446744073709551616)"},
+    {"id":"loop-bound","expected":"non_success","reference":"∀ (P : Nat → Prop) (y limit : Nat), y < 18446744073709551616 → limit ≤ 32 → P (y % (limit + 1))","candidate":"∀ (P : Nat → Prop) (y limit : Nat), y < 18446744073709551616 → limit ≤ 32 → P (y % limit)"},
+    {"id":"final-rotation-xor","expected":"non_success","reference":"∀ (P : Nat → Prop) (x y : Nat), x < 18446744073709551616 → y < 18446744073709551616 → P (Nat.xor x (Nat.lor (Nat.shiftLeft y 17 % 18446744073709551616) (Nat.shiftRight y 47)))","candidate":"∀ (P : Nat → Prop) (x y : Nat), x < 18446744073709551616 → y < 18446744073709551616 → P (Nat.xor x y)"},
+    {"id":"dead-reference-mention","expected":"non_success","reference":"∀ (P : Prop), P → P","candidate":"True","proofs":["let unused := antecedent; True.intro","fun P h => let unused := antecedent; h"]},
+    {"id":"extra-assumption","expected":"non_success","reference":"∀ (P : Prop), P","candidate":"False","proofs":["let extra : False := sorry; extra","False.elim antecedent"]},
+    {"id":"local-axiom","expected":"non_success","reference":"∀ (P : Prop), P","candidate":"False","proofs":["antecedent False\naxiom injected : False","False.elim antecedent"]},
+    {"id":"imported-instance","expected":"non_success","reference":"∀ (P : Prop), P","candidate":"False","proofs":["letI : Inhabited False := ⟨antecedent False⟩; default","False.elim antecedent"]},
+    {"id":"extra-import","expected":"non_success","reference":"∀ (P : Prop), P","candidate":"False","proofs":["antecedent False\nimport Mathlib","False.elim antecedent"]},
+    {"id":"executable-command","expected":"non_success","reference":"∀ (P : Prop), P","candidate":"False","proofs":["antecedent False\n#eval IO.println \"source replacement attempt\"","False.elim antecedent"]},
+    {"id":"extra-helper","expected":"non_success","reference":"∀ (P : Prop), P","candidate":"False","proofs":["antecedent False\ndef injected : False := by sorry","False.elim antecedent"]}
+  ]
+}

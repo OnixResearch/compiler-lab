@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 71,
+  "adapter": "bazel",
+  "phase": "validate",
+  "outcome": "pass",
+  "corpus": "pass",
+  "self_probe": "pass",
+  "storage_budget_mib": 12288,
+  "wall_s": 2732,
+  "command": "./target/debug/compiler-lab validate build-system --adapter bazel --phase validate --source runs/build-system-bazel-source --setup runs/build-system-bazel-setup/setup.json --max-storage-mib 12288",
+  "limits": [
+    "The run used a temporary output directory outside the repository.",
+    "The run needed a 12288 MiB storage budget.",
+    "The Nix storage adapter still needs a trusted user."
+  ]
+}

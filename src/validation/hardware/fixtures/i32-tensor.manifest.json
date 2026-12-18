@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-hardware-manifest",
+  "profile": "i32-tensor-device-v1",
+  "evidence_profile": "hardware-evidence-v1",
+  "contract": {
+    "id": "i32-broadcast-affine-7",
+    "reference": {
+      "id": "independent-cpu-reference",
+      "identity": "sha256:i32-cpu-reference",
+      "trust_boundary": "The caller supplies the independent CPU reference and its input corpus."
+    },
+    "assumptions": [
+      "Element ordering is row-major.",
+      "Arithmetic wraps modulo 2^32.",
+      "The device performs no arithmetic-time download."
+    ],
+    "required_behaviors": [
+      "i32-tensor",
+      "device-execution"
+    ],
+    "acceptance": {
+      "required_claims": [
+        "simulation-agreement",
+        "physical-device-conformance"
+      ],
+      "freshness": "required",
+      "coverage": "required",
+      "replay_prerequisites": [
+        "tt-device",
+        "independent-cpu-reference"
+      ],
+      "inventory": {
+        "strategy": "by-tensor-row",
+        "claims": [
+          {
+            "claim": "simulation-agreement",
+            "partitions": [
+              "row-0",
+              "row-1"
+            ]
+          },
+          {
+            "claim": "physical-device-conformance",
+            "partitions": [
+              "device-row-0",
+              "device-row-1"
+            ]
+          }
+        ],
+        "properties": [
+          {
+            "assertion": "affine-broadcast",
+            "imported_property": "prop_affine_broadcast"
+          }
+        ]
+      }
+    },
+    "tensor": {
+      "element": "i32",
+      "shape": [
+        2,
+        3
+      ],
+      "layout": "row-major",
+      "broadcasting": "scale[3] and bias[3] broadcast over rows",
+      "overflow": "wrapping-mod-2^32",
+      "output_order": "row-major, complete tensor",
+      "initialization": "zeroed-output"
+    }
+  },
+  "required_assertions": [
+    {
+      "id": "affine-broadcast",
+      "location": "spec/affine.md:8",
+      "statement": "out[i,j] = x[i,j] * scale[j] + bias[j] (mod 2^32)"
+    }
+  ],
+  "artifacts": [
+    {
+      "role": "tensix-program",
+      "identity": "sha256:tensix-program"
+    },
+    {
+      "role": "device-inputs",
+      "identity": "sha256:i32-inputs"
+    }
+  ],
+  "source_closure": {
+    "top": "affine",
+    "files": [
+      {
+        "path": "affine.cpp",
+        "identity": "sha256:affine-source"
+      }
+    ],
+    "includes": [],
+    "defines": [
+      "SCALE_ROWS=2"
+    ]
+  },
+  "parameters": {
+    "ROWS": 2,
+    "COLUMNS": 3
+  },
+  "provenance": {
+    "generator": "script",
+    "candidate_id": "i32-affine-7"
+  }
+}

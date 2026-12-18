@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "generation": {"consumer": "manual external consumer", "attempt": 1, "budget": 1},
+  "lemmas": [],
+  "stages": {
+    "machine-final": [
+      {"tactic": "rewrite", "rules": ["WORD_ROR_COMPOSE"]},
+      {"tactic": "reduce"}
+    ]
+  }
+}

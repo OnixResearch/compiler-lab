@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 168,
+  "checks": {
+    "vine": false,
+    "ivy": false,
+    "net_artifacts": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Vine or Ivy toolchain is available.",
+    "No retained net artifact exists.",
+    "No U64 differential ran.",
+    "The default lanes stay unchanged."
+  ]
+}

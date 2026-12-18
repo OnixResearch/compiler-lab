@@ -1,0 +1,55 @@
+{
+  "program": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustup",
+  "arguments": [
+    {
+      "Unix": [
+        119,
+        104,
+        105,
+        99,
+        104
+      ]
+    },
+    {
+      "Unix": [
+        45,
+        45,
+        116,
+        111,
+        111,
+        108,
+        99,
+        104,
+        97,
+        105,
+        110
+      ]
+    },
+    {
+      "Unix": [
+        49,
+        46,
+        57,
+        57,
+        46,
+        48
+      ]
+    },
+    {
+      "Unix": [
+        114,
+        117,
+        115,
+        116,
+        99
+      ]
+    }
+  ],
+  "directory": null,
+  "environment_blake3": {
+    "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER": null,
+    "CARGO_BUILD_RUSTC_WRAPPER": null,
+    "PATH": "976f0858bac39dc5e96339cdd552addf0c81d5a415f8a832c0204c5ec610278d",
+    "RUSTUP_AUTO_INSTALL": "4d067153ac729a4a7e8220c97935ffba67487860d58298ceeb23864369867d9f"
+  }
+}

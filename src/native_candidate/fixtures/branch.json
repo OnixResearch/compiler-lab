@@ -1,0 +1,1 @@
+{"schema":1,"seed":29,"inputs":[[0,0],[1,2],[18446744073709551615,1],[9223372036854775808,18446744073709551615],[17,17]],"steps":[{"kind":"branch","condition":"equal","pivot":0,"then_op":"xor","else_op":"add","immediate":0}]}

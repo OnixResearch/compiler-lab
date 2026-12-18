@@ -1,0 +1,42 @@
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 349978742
+INFO: Loaded 1 modules   (23917 inline 8-bit counters): 23917 [0x555555a61a40, 0x555555a677ad), 
+INFO: Loaded 1 PC tables (23917 PCs): 23917 [0x555555a677b0,0x555555ac4e80), 
+target/x86_64-unknown-linux-gnu/release/case_semantics: Running 1 inputs 1 time(s) each.
+Running: /work/artifacts/crash-71063cbfff0eabcc7b962b6bdda5b3a51865d306
+
+thread '<unnamed>' (9080) panicked at fuzz_targets/case_semantics.rs:8:9:
+wrong-result-control: target=case_semantics schema=1 seed=1 row=0 column=0 actual=Some(131073) reference=Some(131072)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+==9080== ERROR: libFuzzer: deadly signal
+    #0 0x55555576d4c1  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x2194c1) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #1 0x5555558bba0d  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x367a0d) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #2 0x5555557ae925  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x25a925) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #3 0x7fffff25e32f  (/lib/x86_64-linux-gnu/libc.so.6+0x4532f) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)
+    #4 0x7fffff2b7beb  (/lib/x86_64-linux-gnu/libc.so.6+0x9ebeb) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)
+    #5 0x7fffff25e27d  (/lib/x86_64-linux-gnu/libc.so.6+0x4527d) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)
+    #6 0x7fffff2418fe  (/lib/x86_64-linux-gnu/libc.so.6+0x288fe) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)
+    #7 0x555555a10669  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x4bc669) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #8 0x555555a0f298  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x4bb298) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #9 0x555555797224  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x243224) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #10 0x555555a0f521  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x4bb521) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #11 0x5555559fd5c1  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x4a95c1) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #12 0x5555559f6058  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x4a2058) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #13 0x5555559fddbc  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x4a9dbc) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #14 0x555555a2482b  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x4d082b) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #15 0x5555557960af  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x2420af) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #16 0x555555796306  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x242306) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #17 0x5555557970b8  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x2430b8) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #18 0x55555579757b  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x24357b) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #19 0x555555796cfc  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x242cfc) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #20 0x5555557af7df  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x25b7df) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #21 0x5555557fbe6c  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x2a7e6c) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #22 0x555555811948  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x2bd948) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #23 0x55555585b7b6  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x3077b6) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+    #24 0x7fffff2431c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)
+    #25 0x7fffff24328a  (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)
+    #26 0x5555556ce434  (/work/compiler-lab/fuzz/target/x86_64-unknown-linux-gnu/release/case_semantics+0x17a434) (BuildId: ea4b448e38decd23a6c25c31d37a4665635ef18d)
+
+NOTE: libFuzzer has rudimentary signal handlers.
+      Combine libFuzzer with AddressSanitizer or similar for better crash reports.
+SUMMARY: libFuzzer: deadly signal

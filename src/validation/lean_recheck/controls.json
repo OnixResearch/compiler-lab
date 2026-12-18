@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "archive_url": "https://github.com/leanprover/lean-kernel-arena/releases/download/round-2026-09/lean-arena-round-2026-09-tests.tar.gz",
+  "archive_sha256": "98a69742b538296c5f413d0527dfeef8c4d1815fe64b12c8623cd33de63bee0d",
+  "controls": [
+    {
+      "id": "arena-nat-lit-add-bad",
+      "archive_member": "bad/other/nat-lit-add-bad.ndjson",
+      "export_sha256": "0577e646a71f69a3f1829184c41fb8c7090da1f14d4c1c950508206b02d9df37",
+      "source_url": "https://raw.githubusercontent.com/leanprover/lean-kernel-arena/5d7ca987618f1136aaa296057b50a2c10c4ce77a/tests/other/nat-lit-add-bad.lean",
+      "source_sha256": "437bc04ce78f39c05ad102304a6f972361ec69f59ba65db29eb04069fd11d2d0",
+      "fixes": [],
+      "source_change": "None. The frozen Arena export remains unchanged."
+    },
+    {
+      "id": "lean-pr14576",
+      "archive_member": "bad/bugs/nested-unused-param.ndjson",
+      "export_sha256": "0510cceb7cc66b39792a4d1589cbcee499b1ba56837203030a3324fb6355a618",
+      "source_url": "https://raw.githubusercontent.com/leanprover/lean-kernel-arena/5d7ca987618f1136aaa296057b50a2c10c4ce77a/tests/bugs/nested-unused-param.lean",
+      "source_sha256": "0d155c36d761b81a73f61d9ff260d2312626ff7a6396f310fb97a94d09bd53d7",
+      "fixes": [
+        14576,
+        14577
+      ],
+      "source_change": "None. The frozen Arena export remains unchanged."
+    },
+    {
+      "id": "lean-pr14613",
+      "archive_member": "bad/bugs/proj-of-imax-prop.ndjson",
+      "export_sha256": "964f1ed8642fbb87eea5f9ce1b17c2fbf9489be344d33ca479a9bc4ec4a770c9",
+      "source_url": "https://raw.githubusercontent.com/leanprover/lean-kernel-arena/5d7ca987618f1136aaa296057b50a2c10c4ce77a/tests/bugs/proj-of-imax-prop.lean",
+      "source_sha256": "c743994f6585d67e32c1c4b46898ef0b2998f1c72c45278f944c6fa25804c972",
+      "fixes": [
+        14613
+      ],
+      "source_change": "None. The frozen Arena export remains unchanged."
+    },
+    {
+      "id": "lean-pr14806-rec",
+      "archive_member": "bad/bugs/rec-missing-ih.ndjson",
+      "export_sha256": "8a240552317ba17d44d175c10531e5f988f55569db5eff734701735ce598fa73",
+      "source_url": "https://raw.githubusercontent.com/leanprover/lean-kernel-arena/5d7ca987618f1136aaa296057b50a2c10c4ce77a/tests/bugs/rec-missing-ih.lean",
+      "source_sha256": "48daaa3abdd1e1cae32948ca155efdf9958999e3581baea89a897211e84284d0",
+      "fixes": [
+        14806
+      ],
+      "source_change": "None. The frozen Arena export remains unchanged."
+    },
+    {
+      "id": "lean-pr14806-proj",
+      "archive_member": "bad/bugs/proj-of-stuck-prop.ndjson",
+      "export_sha256": "a2fc30b56ba4b26e7e5fccc53c6b63a73e083761b3b7f4caa4d462fde84ee711",
+      "source_url": "https://raw.githubusercontent.com/leanprover/lean-kernel-arena/5d7ca987618f1136aaa296057b50a2c10c4ce77a/tests/bugs/proj-of-stuck-prop.lean",
+      "source_sha256": "076cef81d9db0af9abaa88f4326c68f7e9441151303912ebc34908423ec10090",
+      "fixes": [
+        14806,
+        14807
+      ],
+      "source_change": "None. The frozen Arena export remains unchanged."
+    },
+    {
+      "id": "lean-pr14807-proj",
+      "archive_member": "bad/bugs/proj-of-subst-prop.ndjson",
+      "export_sha256": "1c9d8a266c198b7d4a1cfbe3fffd2de2d2b75e603fb3cedfa5d5309f7b295b9d",
+      "source_url": "https://raw.githubusercontent.com/leanprover/lean-kernel-arena/5d7ca987618f1136aaa296057b50a2c10c4ce77a/tests/bugs/proj-of-subst-prop.lean",
+      "source_sha256": "00f6fdccd0c7222c0b4112e7e1d6cd9382108f636cad49db13ecde541b62c21a",
+      "fixes": [
+        14807
+      ],
+      "source_change": "None. The frozen Arena export remains unchanged."
+    },
+    {
+      "id": "lean-pr14807-rec",
+      "archive_member": "bad/bugs/rec-of-subst-prop.ndjson",
+      "export_sha256": "fa498cf880a5390e65c3990e8361829a5012de4fae133dbfcd6a81af26f74ca8",
+      "source_url": "https://raw.githubusercontent.com/leanprover/lean-kernel-arena/5d7ca987618f1136aaa296057b50a2c10c4ce77a/tests/bugs/rec-of-subst-prop.lean",
+      "source_sha256": "bdf9f839bf2d5e69c81132ced58c05eb15e1a5cf76ea8c1e4f4a9fcef38d3416",
+      "fixes": [
+        14807,
+        14843,
+        14847
+      ],
+      "source_change": "None. The frozen Arena export remains unchanged."
+    },
+    {
+      "id": "lean-pr14616-const",
+      "archive_member": "good/init-prelude.ndjson",
+      "append_ndjson": "{\"in\":7298,\"str\":{\"pre\":0,\"str\":\"KNAux\"}}\n{\"in\":7299,\"str\":{\"pre\":7298,\"str\":\"mk\"}}\n{\"in\":7300,\"str\":{\"pre\":0,\"str\":\"_nested\"}}\n{\"in\":7301,\"str\":{\"pre\":7300,\"str\":\"KNHost_1\"}}\n{\"ie\":54535,\"sort\":0}\n{\"ie\":54536,\"const\":{\"name\":7298,\"us\":[]}}\n{\"ie\":54537,\"const\":{\"name\":7301,\"us\":[0]}}\n{\"ie\":54538,\"const\":{\"name\":312,\"us\":[]}}\n{\"ie\":54539,\"app\":{\"fn\":54537,\"arg\":54538}}\n{\"ie\":54540,\"forallE\":{\"name\":57,\"type\":54539,\"body\":54536,\"binderInfo\":\"default\"}}\n{\"inductive\":{\"types\":[{\"name\":7298,\"levelParams\":[],\"type\":54535,\"numParams\":0,\"numIndices\":0,\"all\":[7298],\"ctors\":[7299],\"numNested\":0,\"isRec\":false,\"isUnsafe\":false,\"isReflexive\":false}],\"ctors\":[{\"name\":7299,\"levelParams\":[],\"type\":54540,\"induct\":7298,\"cidx\":0,\"numParams\":0,\"numFields\":1,\"isUnsafe\":false}],\"recs\":[]}}\n",
+      "export_sha256": "ee29ff2f9469fc83228807480c62f1b2ba021d81966977cbc3c40db5c4270a9c",
+      "source_url": "https://raw.githubusercontent.com/leanprover/lean4/0f2385cbcb539af1c8f126ef627521b1cbf6710d/tests/elab/kernelNestedAuxName.lean",
+      "source_sha256": "14efa9e4000ef22e4ef122c4d7ce24c37851a3e99c242c986023735eef1ccb07",
+      "fixes": [
+        14616
+      ],
+      "source_change": "Encode the exact published invalid declaration in export format 3.1.0. Add the unchanged valid Arena prelude closure. This is the published reserved-name regression, not a complete proof of False."
+    },
+    {
+      "id": "lean-pr14616-proj",
+      "archive_member": "good/init-prelude.ndjson",
+      "append_ndjson": "{\"in\":7298,\"str\":{\"pre\":0,\"str\":\"KNProj\"}}\n{\"in\":7299,\"str\":{\"pre\":7298,\"str\":\"mk\"}}\n{\"in\":7300,\"str\":{\"pre\":0,\"str\":\"_nested\"}}\n{\"in\":7301,\"str\":{\"pre\":7300,\"str\":\"KNHost_1\"}}\n{\"ie\":54535,\"sort\":0}\n{\"ie\":54536,\"const\":{\"name\":7298,\"us\":[]}}\n{\"ie\":54537,\"const\":{\"name\":1,\"us\":[]}}\n{\"ie\":54538,\"bvar\":0}\n{\"ie\":54539,\"proj\":{\"typeName\":7301,\"idx\":0,\"struct\":54538}}\n{\"ie\":54540,\"forallE\":{\"name\":1130,\"type\":54539,\"body\":54536,\"binderInfo\":\"default\"}}\n{\"ie\":54541,\"forallE\":{\"name\":57,\"type\":54537,\"body\":54540,\"binderInfo\":\"default\"}}\n{\"inductive\":{\"types\":[{\"name\":7298,\"levelParams\":[],\"type\":54535,\"numParams\":0,\"numIndices\":0,\"all\":[7298],\"ctors\":[7299],\"numNested\":0,\"isRec\":false,\"isUnsafe\":false,\"isReflexive\":false}],\"ctors\":[{\"name\":7299,\"levelParams\":[],\"type\":54541,\"induct\":7298,\"cidx\":0,\"numParams\":0,\"numFields\":2,\"isUnsafe\":false}],\"recs\":[]}}\n",
+      "export_sha256": "c9801df0bc51a3e07321a41dbf80181b855b2c3f1b13918f8ac38238551a2b08",
+      "source_url": "https://raw.githubusercontent.com/leanprover/lean4/0f2385cbcb539af1c8f126ef627521b1cbf6710d/tests/elab/kernelNestedAuxName.lean",
+      "source_sha256": "14efa9e4000ef22e4ef122c4d7ce24c37851a3e99c242c986023735eef1ccb07",
+      "fixes": [
+        14616
+      ],
+      "source_change": "Encode the exact published invalid declaration in export format 3.1.0. Add the unchanged valid Arena prelude closure. This is the published reserved-name regression, not a complete proof of False."
+    }
+  ],
+  "source_limits": [
+    {
+      "fix": 14838,
+      "source": "https://github.com/leanprover/lean4/pull/14838",
+      "detail": "The PR contains runtime fixes and regression tests. It does not publish the bogus proof of False."
+    },
+    {
+      "fix": 14833,
+      "source": "https://github.com/leanprover/lean4/pull/14833",
+      "detail": "The PR contains build fixes. It does not publish the GMP bogus proof of False."
+    }
+  ]
+}

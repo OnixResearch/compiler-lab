@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "status": "The real isolated pilot passed on 2026-10-27. The Lean 4.33 corpus lane remains unsupported.",
+  "setup": [
+    "nix develop .#statement-audit --command cargo build --locked",
+    "nix develop .#statement-audit --command cargo test --locked validation::statement_audit",
+    "nix develop .#statement-audit --command python3 nix/setup-semanteq.py --root .tools/semanteq --min-free-mib 256"
+  ],
+  "resume_failed_cache": "nix develop .#statement-audit --command python3 nix/setup-semanteq.py --root .tools/semanteq --min-free-mib 256 --resume-cache",
+  "resume_policy": "Cache continuation checks the pinned source, installed isolated Lean, dependency revisions and exact patch state. It does not repeat source or toolchain acquisition.",
+  "refresh_canonical_receipt": "nix develop .#statement-audit --command python3 nix/setup-semanteq.py --root .tools/semanteq --min-free-mib 256 --refresh-receipt",
+  "receipt_refresh_policy": "Refresh performs no acquisition, cache download or build. It preserves the old receipt in setup.before-refresh.json. It accepts only the same canonical artifact set, hashes and tool metadata.",
+  "real_pilot": "nix develop .#statement-audit --command python3 nix/statement-audit-smoke.py --lab ./target/debug/compiler-lab --semanteq-root .tools/semanteq --out runs/statement-audit-pilot",
+  "single_positive": "./target/debug/compiler-lab validate statement-audit --semanteq-root .tools/semanteq --case alpha-renaming --case logical-rearrangement --case definitional-unfolding --out runs/statement-audit-positive --timeout-ms 120000 --max-storage-mib 512 --min-free-mib 128 --check-lifecycle",
+  "cross_version_control": "./target/debug/compiler-lab validate statement-audit --fragment repair-corpus --out runs/statement-audit-lean-4.33",
+  "generated_snapshot_control": "./target/debug/compiler-lab validate statement-audit --generated-case runs/repair-corpus-cell-2-sum-proved/lean-cases/0002-reference-arg-free --original-source runs/repair-corpus-cell-2-sum-proved/corpus/reference-arg-free/original.rs --out runs/statement-audit-frozen-generated",
+  "supplied_proof_input": {
+    "command": "./target/debug/compiler-lab validate statement-audit --case logical-rearrangement --proofs runs/statement-audit-pilot/external-proofs.json --semanteq-root .tools/semanteq --out runs/statement-audit-external",
+    "schema": "source.schema.json",
+    "directions": ["reference to candidate", "candidate to reference"],
+    "identity": "Use the exact fixture_blake3 from a fresh selected-case report. The pilot script creates a complete supplied proof input."
+  },
+  "expected_controls": {
+    "positive": ["alpha-renaming", "logical-rearrangement", "definitional-unfolding", "supplied-logical-rearrangement"],
+    "logical_negative": ["strengthened-preconditions", "dropped-postconditions", "changed-quantifiers", "changed-domains", "swapped-arguments", "pre-post-state-confusion", "vacuous-false-premise", "dead-reference-mention", "unrelated-true-conclusion"],
+    "policy_negative": ["extra-assumption", "local-axiom", "imported-instance", "extra-import", "extra-helper", "executable-command"],
+    "integer_negative": ["wrapping-versus-mathematical", "signed-versus-unsigned", "shift-mask", "loop-bound", "final-rotation-xor"],
+    "protocol": ["zero-exit failed audits", "missing second direction", "malformed output", "unsupported schema", "stale identities", "disabled audits", "unexpected axioms", "outer timeout", "owned descendant cancellation", "source replacement", "changed loaded artifacts"],
+    "integer_grounding": "The controls encode 64-bit values below 2^64. Signed order uses the two's-complement threshold 2^63. Shifts mask by 63. Loops use y modulo limit + 1. The final operation XORs x with y after a left rotation by 17.",
+    "non_success": "A negative fixture needs refusal or inconclusive. A timeout or harness error does not satisfy that control.",
+    "exit_status": "Any selected non-equivalence outcome returns failure. A complete control campaign can have controls_passed true and passed false.",
+    "logical_rearrangement_method": "The fixed SemantEq search returns inconclusive at its essential-use gate for this fixture. The pilot uses explicit proof terms for both directions. It does not disable that gate or count inconclusive search as equivalence."
+  },
+  "supported_fragment": [
+    "Only the frozen isolated fixtures use Lean 4.30.0-rc1 and the pinned Mathlib modules.",
+    "The source format fixes reference and candidate roles. The driver creates exactly one assumed theorem and one goal per direction.",
+    "The elaborated theorem names, types and local declaration set must match those roles.",
+    "Supplied input contains pure proof terms only. The parser must consume the complete term. Tactic blocks and executable commands are forbidden.",
+    "A syntax allowlist rejects unapproved elaboration forms before proof elaboration. Extra declarations, instances, imports and helper definitions are forbidden.",
+    "The frozen choose_odd corpus map covers all fifteen generated obligations. The map preserves source contracts and the final source assertion.",
+    "The Lean 4.33 corpus lane reports unsupported. No cross-version re-elaboration counts as identity preservation."
+  ],
+  "reference_review": [
+    "Freeze original source, contract, harness, candidate module and every obligation mapping before review.",
+    "Use named mappings, not declaration order. Check every precondition, postcondition, termination measure and state relation.",
+    "Record reviewer identity, method, source hashes, scope and limits in reviews.json.",
+    "The recorded automated static review covers conditional obligation statements. It is not a human review or a fresh proof.",
+    "A translator-generated reference is a regression baseline. It is not independent translation validation."
+  ],
+  "evidence": [
+    "report.json separates proof_status from statement_audit. This shadow command never changes repair acceptance.",
+    "Per-case evidence binds the request, command, process result, native report, module identities, source identities and driver identity.",
+    "The native report retains both proof texts, elaborated terms, role types, transitive axioms and strict upstream verdicts.",
+    "The auditor reads the validated source string, not a second mutable file. The source-replacement control must return refusal.",
+    "Module evidence binds every available olean, private, server, IR and IR signature artifact. Tool identity also binds native runtime libraries.",
+    "The driver stores complete raw JSON in native-output.json. Process stdout must remain empty. This avoids the process log size limit without reducing the imported-module evidence.",
+    "Only the controlled antecedent may reach sorryAx. A separate dependency traversal rejects every other route to that axiom.",
+    "Session bounds compilation and search together. Session owns process groups, storage checks and cancellation evidence.",
+    "The fixed configuration overrides ambient audit ablations. Unsupported output schemas and extra structured records cannot establish acceptance.",
+    "result.schema.json defines the campaign output. Rust deserialization defines the strict native verdict schema.",
+    "A missing proof remains inconclusive. It does not establish inequivalence."
+  ],
+  "trust": [
+    "The Lean kernel, pinned SemantEq implementation, pinned Mathlib, the isolated build and the reviewed formal reference form the trust base.",
+    "Equivalence evidence does not establish natural-language intent, source execution, finalized AArch64 bytes, ISA semantics or universal execution.",
+    "This pilot does not establish termination, trap freedom, ABI preservation or memory behavior. Those machine-code obligations belong to the assembly-proof lane.",
+    "Benchmarks and build-system validation remain separate."
+  ],
+  "licenses": {
+    "SemantEq": "Apache-2.0. The isolated source checkout retains upstream notices.",
+    "Lean_and_Mathlib": "Apache-2.0. The isolated tool and package directories retain upstream notices.",
+    "exverus": "Caller-supplied corpus source. This repository stores source paths and hashes rather than upstream source files."
+  },
+  "resources": "The 256-MiB setup reserve is a configurable safety margin, not a measured installation requirement. Actual narrow-cache storage remains unmeasured.",
+  "measured_pilot_results": {
+    "receipt": "runs/issues-statement-pilot-verified-complete/pilot.json",
+    "receipt_sha256": "5b971891d17f93a45ff3fdd46b794ee1006aee9d836452bbc332a0f7f1a39f8f",
+    "command": "nix develop .#statement-audit --command python3 nix/statement-audit-smoke.py --lab target/debug/compiler-lab --semanteq-root .tools/semanteq --out runs/issues-statement-pilot-verified-complete",
+    "passed": true,
+    "command_wall_seconds": 1736.80,
+    "positive_controls": 4,
+    "total_controls": 24,
+    "negative_outcomes": {"inconclusive": 12, "refusal": 8},
+    "external_proof_directions": 2,
+    "source_replacement": "refusal",
+    "deadline": "timeout with termination_requested and cleanup_finished events",
+    "stale_identity": "harness_error with Stale supplied proof identity",
+    "ambient_ablation": "The strict profile stayed active with no disabled audits.",
+    "zero_exit_failed_audit": "Both dead-reference directions returned FAIL. The Lean process returned zero.",
+    "cross_version": "Lean 4.33 remains unsupported. No cross-version proof identity counts as preserved.",
+    "logical_rearrangement": "Explicit proof terms passed both strict audits. This result is not automatic proof discovery.",
+    "shadow_policy": "proof_status stayed not_evaluated. Repair acceptance did not change.",
+    "retained_failure_reports": [
+      "runs/issues-statement-pilot-verified/positive/report.json",
+      "runs/issues-statement-pilot-verified-path/positive/report.json",
+      "runs/issues-statement-pilot-verified-native/controls/report.json"
+    ]
+  },
+  "measurement_rule": "Use only real pilot.json and native command receipts for measured results. Do not replace absent receipts with expected controls."
+}

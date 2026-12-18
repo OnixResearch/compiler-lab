@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "issue": 215,
+  "suite": {
+    "cases": 8,
+    "seed": 2,
+    "size": 8,
+    "retention": "semantic",
+    "budget": 1,
+    "cache": "warm",
+    "command": "compiler-lab guided --cases 8 --seed 2 --size 8 --retention semantic --budget 1"
+  },
+  "policies": {
+    "round-robin": {
+      "report": "round-robin-8/guided.json",
+      "decisions": "round-robin-8/decisions.json",
+      "outcome": "pass",
+      "retained": 4,
+      "regions": 12352,
+      "targets": 16,
+      "seconds": 28.1,
+      "parents": [
+        null,
+        0,
+        0,
+        0,
+        null,
+        3,
+        4,
+        0
+      ],
+      "new_targets": [
+        6,
+        0,
+        0,
+        5,
+        4,
+        0,
+        0,
+        1
+      ]
+    },
+    "seeded-random": {
+      "report": "seeded-random-8/guided.json",
+      "decisions": "seeded-random-8/decisions.json",
+      "outcome": "pass",
+      "retained": 3,
+      "regions": 11987,
+      "targets": 15,
+      "seconds": 26.2,
+      "parents": [
+        null,
+        0,
+        0,
+        0,
+        null,
+        3,
+        4,
+        4
+      ],
+      "new_targets": [
+        6,
+        0,
+        0,
+        5,
+        4,
+        0,
+        0,
+        0
+      ]
+    },
+    "novelty-per-cost": {
+      "report": "novelty-per-cost-8/guided.json",
+      "decisions": "novelty-per-cost-8/decisions.json",
+      "outcome": "pass",
+      "retained": 4,
+      "regions": 12352,
+      "targets": 16,
+      "seconds": 26.3,
+      "parents": [
+        null,
+        0,
+        0,
+        0,
+        null,
+        0,
+        0,
+        0
+      ],
+      "new_targets": [
+        6,
+        0,
+        0,
+        5,
+        4,
+        0,
+        0,
+        1
+      ]
+    },
+    "frozen-linear": {
+      "report": "frozen-linear-8/guided.json",
+      "decisions": "frozen-linear-8/decisions.json",
+      "outcome": "pass",
+      "retained": 4,
+      "regions": 12352,
+      "targets": 16,
+      "seconds": 28.0,
+      "parents": [
+        null,
+        0,
+        0,
+        0,
+        null,
+        0,
+        0,
+        0
+      ],
+      "new_targets": [
+        6,
+        0,
+        0,
+        5,
+        4,
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  "decision": "stop",
+  "reason": "The learned scorer matches the novelty control and round-robin on coverage and cost. Seeded-random retains fewer regions and targets. No trial produced a compiler failure or semantic mismatch."
+}

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "alive2": {
+    "repository": "https://github.com/AliveToolkit/alive2",
+    "revision": "913e1556032ee70a9ebf147b5a0c7e10086b7490",
+    "tag": "v21.0",
+    "source_nar_hash": "sha256-LL6/Epn6iHQJGKb8PX+U6zvXK/WTlvOIJPr6JuGRsSU=",
+    "license": "MIT",
+    "llvm_major": 21
+  },
+  "nixpkgs": {
+    "revision": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
+    "nar_hash": "sha256-/NAkDSsve+GNM0Bt6tleJdCGfsTlK89nPjkVOzZMo0s=",
+    "llvm_package": "llvmPackages_21",
+    "llvm_version": "21.1.8"
+  },
+  "rust": {
+    "toolchain": "1.92.0",
+    "llvm_major": 21,
+    "llvm_version": "21.1.3",
+    "llvm_source_revision": "4f74b76fb69688474e073fb26b316d9ea571388f",
+    "llvm_source": "https://raw.githubusercontent.com/rust-lang/llvm-project/4f74b76fb69688474e073fb26b316d9ea571388f/cmake/Modules/LLVMVersion.cmake"
+  },
+  "compatibility": "Rust 1.99 uses LLVM 23. Supply separate compatible tools for that lane. Do not rewrite IR to hide a version mismatch.",
+  "setup": "nix/llvm-translation.nix"
+}

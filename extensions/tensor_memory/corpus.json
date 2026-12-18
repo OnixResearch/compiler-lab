@@ -1,0 +1,3854 @@
+{
+  "schema": 1,
+  "profile": "compiler-lab-tensor-memory-u8-v1",
+  "source_revision": "417a024b4fb6bc3116d41af7c067166a039bdf12",
+  "cases": [
+    {
+      "id": "sequential",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          },
+          {
+            "id": "pool3",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "host",
+            "owner": "result",
+            "slot": "pool3"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "safe",
+      "expected_kinds": []
+    },
+    {
+      "id": "async-left-first",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "join_stream",
+            "owner": "result",
+            "slot": "pool0"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "safe",
+      "expected_kinds": []
+    },
+    {
+      "id": "async-right-first",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "join_stream",
+            "owner": "result",
+            "slot": "pool0"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "safe",
+      "expected_kinds": []
+    },
+    {
+      "id": "safe-view-alias",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1_alias",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1_alias"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "6879236c9a2f539a689e83f35042a05d470a567388bad6becccf86034f012165",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "join_stream",
+            "owner": "result",
+            "slot": "pool0"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "safe",
+      "expected_kinds": []
+    },
+    {
+      "id": "outstanding-reader-reuse",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "join_stream",
+            "owner": "result",
+            "slot": "pool0"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "early_reuse",
+        "view_use_after_free",
+        "allocation_dependency"
+      ]
+    },
+    {
+      "id": "view-alias-after-invalidation",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1_alias",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1_alias"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "6879236c9a2f539a689e83f35042a05d470a567388bad6becccf86034f012165",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          },
+          {
+            "id": "pool3",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "host",
+            "owner": "result",
+            "slot": "pool3"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "invalidate_input",
+            "op": "invalidate",
+            "stream": "host",
+            "owner": "input"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "view_use_after_free"
+      ]
+    },
+    {
+      "id": "reset-with-readers",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "reset_scheduler",
+            "op": "reset",
+            "stream": "host"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "join_stream",
+            "owner": "result",
+            "slot": "pool0"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "reset_pending",
+        "view_use_after_free"
+      ]
+    },
+    {
+      "id": "scheduler-reset-stale-view",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1_alias",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1_alias"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "6879236c9a2f539a689e83f35042a05d470a567388bad6becccf86034f012165",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          },
+          {
+            "id": "pool3",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "host",
+            "owner": "result",
+            "slot": "pool3"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "reset_scheduler",
+            "op": "reset",
+            "stream": "host"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "view_use_after_free"
+      ]
+    },
+    {
+      "id": "cross-stream-completion",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "join_stream",
+            "owner": "result",
+            "slot": "pool0"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "cross_stream_completion"
+      ]
+    },
+    {
+      "id": "premature-event-signal",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "join_stream",
+            "owner": "result",
+            "slot": "pool0"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "event_order"
+      ]
+    },
+    {
+      "id": "unsignaled-cross-stream-wait",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "join_stream",
+            "owner": "result",
+            "slot": "pool0"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "event_order"
+      ]
+    },
+    {
+      "id": "missing-data-completion",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          },
+          {
+            "id": "pool3",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "host",
+            "owner": "result",
+            "slot": "pool3"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "data_dependency",
+        "output_mismatch"
+      ]
+    },
+    {
+      "id": "extended-lifetime-safe",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          },
+          {
+            "owner": "input",
+            "until": "join_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "5446916ac7d7455687f74f3e79274a3a8e21120885f250b864d426c25f208ae8",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          },
+          {
+            "id": "pool3",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "host",
+            "owner": "result",
+            "slot": "pool3"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "invalidate_input",
+            "op": "invalidate",
+            "stream": "host",
+            "owner": "input"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "safe",
+      "expected_kinds": []
+    },
+    {
+      "id": "allocation-extension-violation",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          },
+          {
+            "owner": "input",
+            "until": "join_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "5446916ac7d7455687f74f3e79274a3a8e21120885f250b864d426c25f208ae8",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          },
+          {
+            "id": "pool3",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "host",
+            "owner": "result",
+            "slot": "pool3"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "invalidate_input",
+            "op": "invalidate",
+            "stream": "host",
+            "owner": "input"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "allocation_dependency"
+      ]
+    },
+    {
+      "id": "unobserved-output-invalidation",
+      "graph": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "owners": [
+          {
+            "id": "input",
+            "cells": 2,
+            "input": true
+          },
+          {
+            "id": "left",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "right",
+            "cells": 1,
+            "input": false
+          },
+          {
+            "id": "result",
+            "cells": 1,
+            "input": false
+          }
+        ],
+        "views": [
+          {
+            "id": "x0",
+            "owner": "input",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "x1",
+            "owner": "input",
+            "offset": 1,
+            "cells": 1
+          },
+          {
+            "id": "left_value",
+            "owner": "left",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "right_value",
+            "owner": "right",
+            "offset": 0,
+            "cells": 1
+          },
+          {
+            "id": "result_value",
+            "owner": "result",
+            "offset": 0,
+            "cells": 1
+          }
+        ],
+        "nodes": [
+          {
+            "id": "left_task",
+            "op": "scale",
+            "inputs": [
+              "x0"
+            ],
+            "output": "left_value",
+            "argument": 2
+          },
+          {
+            "id": "right_task",
+            "op": "add_const",
+            "inputs": [
+              "x1"
+            ],
+            "output": "right_value",
+            "argument": 3
+          },
+          {
+            "id": "join_task",
+            "op": "add",
+            "inputs": [
+              "left_value",
+              "right_value"
+            ],
+            "output": "result_value",
+            "argument": 0
+          }
+        ],
+        "input_domain": [
+          0,
+          1,
+          127,
+          255
+        ],
+        "outputs": [
+          "result_value"
+        ],
+        "allocation_dependencies": [
+          {
+            "owner": "input",
+            "until": "right_task"
+          }
+        ]
+      },
+      "plan": {
+        "schema": 1,
+        "profile": "compiler-lab-tensor-memory-u8-v1",
+        "graph_sha256": "07c7465bf84fcadc95b95a89f29348331ba8826529b4b51b4520d6aaf2899ecf",
+        "slots": [
+          {
+            "id": "pool0",
+            "cells": 2
+          },
+          {
+            "id": "pool1",
+            "cells": 1
+          },
+          {
+            "id": "pool2",
+            "cells": 1
+          },
+          {
+            "id": "pool3",
+            "cells": 1
+          }
+        ],
+        "streams": [
+          "host",
+          "left_stream",
+          "right_stream",
+          "join_stream"
+        ],
+        "happens_before": [
+          [
+            "bind_input",
+            "start_left"
+          ],
+          [
+            "bind_input",
+            "start_right"
+          ],
+          [
+            "bind_left",
+            "start_left"
+          ],
+          [
+            "bind_right",
+            "start_right"
+          ]
+        ],
+        "events": [
+          {
+            "id": "bind_input",
+            "op": "bind",
+            "stream": "host",
+            "owner": "input",
+            "slot": "pool0"
+          },
+          {
+            "id": "bind_left",
+            "op": "bind",
+            "stream": "host",
+            "owner": "left",
+            "slot": "pool1"
+          },
+          {
+            "id": "bind_right",
+            "op": "bind",
+            "stream": "host",
+            "owner": "right",
+            "slot": "pool2"
+          },
+          {
+            "id": "bind_result",
+            "op": "bind",
+            "stream": "host",
+            "owner": "result",
+            "slot": "pool3"
+          },
+          {
+            "id": "start_left",
+            "op": "start",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "finish_left",
+            "op": "finish",
+            "stream": "left_stream",
+            "node": "left_task"
+          },
+          {
+            "id": "signal_left",
+            "op": "signal",
+            "stream": "left_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "start_right",
+            "op": "start",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "finish_right",
+            "op": "finish",
+            "stream": "right_stream",
+            "node": "right_task"
+          },
+          {
+            "id": "signal_right",
+            "op": "signal",
+            "stream": "right_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "wait_left",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "left_done"
+          },
+          {
+            "id": "wait_right",
+            "op": "wait",
+            "stream": "join_stream",
+            "event": "right_done"
+          },
+          {
+            "id": "start_join",
+            "op": "start",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "finish_join",
+            "op": "finish",
+            "stream": "join_stream",
+            "node": "join_task"
+          },
+          {
+            "id": "invalidate_output",
+            "op": "invalidate",
+            "stream": "host",
+            "owner": "result"
+          },
+          {
+            "id": "observe",
+            "op": "observe",
+            "stream": "join_stream",
+            "views": [
+              "result_value"
+            ]
+          }
+        ]
+      },
+      "expected": "counterexample",
+      "expected_kinds": [
+        "view_use_after_free"
+      ]
+    }
+  ]
+}

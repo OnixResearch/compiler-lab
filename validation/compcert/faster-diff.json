@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 259,
+  "kind": "compcert-trusted-base",
+  "checkout": {
+    "root": "/workspace/git/compiler-lab/.tools/compcert",
+    "revision": "2685140bf72c959446981fb99b5e44a8975021bc",
+    "files": {
+      "cfrontend/Csem.v": {
+        "sha256": "900ff86e8dd857f41adb29d386fd270bc59c64a658854316bc79403ce84f0cb8",
+        "bytes": 35770
+      },
+      "common/Memory.v": {
+        "sha256": "759aae974cd85f7a35e8ed43780bc7826720f0064a35b972e864eb4aea496541",
+        "bytes": 149657
+      },
+      "aarch64/Asm.v": {
+        "sha256": "779b33307d789ba050bdf4376e6e54d23c0a0866c4260ddb28f8a9f7c2bd8c91",
+        "bytes": 57324
+      },
+      "aarch64/TargetPrinter.ml": {
+        "sha256": "543d34e0712782767d82ff225f1421564df7fe0c46f85a7abe5c3d855c6221d6",
+        "bytes": 28712
+      },
+      "x86/Asm.v": {
+        "sha256": "2b1ba1ae4e2661ec568cdc736f1feeb2560105c47b0606b4513b584db574a4de",
+        "bytes": 42995
+      },
+      "x86/TargetPrinter.ml": {
+        "sha256": "8775b5b690a9db5d1987ca3cf5c2e932a64289b4289bd5f08c0fbc4b2b15b204",
+        "bytes": 36710
+      }
+    },
+    "aggregate_sha256": "3b00c3ee33ab61d9ab2f45b3d2432353488c0747131f320852d54f5e4ccd691f"
+  },
+  "faster_compcert": "47733d5f5ac5bede09242683c4da7e057a723466",
+  "limitations": [
+    "The stock trusted base is recorded, not a proof of its definitions.",
+    "The compared trusted base differs in common/Memory.v, x86/Asm.v, x86/TargetPrinter.ml.",
+    "A matching digest does not establish compiler correctness.",
+    "The default lanes stay unchanged."
+  ],
+  "compare": {
+    "checkout": {
+      "root": "/workspace/git/compiler-lab/.tools/compcert-faster",
+      "revision": "47733d5f5ac5bede09242683c4da7e057a723466",
+      "files": {
+        "cfrontend/Csem.v": {
+          "sha256": "900ff86e8dd857f41adb29d386fd270bc59c64a658854316bc79403ce84f0cb8",
+          "bytes": 35770
+        },
+        "common/Memory.v": {
+          "sha256": "2983ffd77af1c1d0583dcef147580324b973e6fd059357e2c73ed4469cd0168f",
+          "bytes": 151337
+        },
+        "aarch64/Asm.v": {
+          "sha256": "779b33307d789ba050bdf4376e6e54d23c0a0866c4260ddb28f8a9f7c2bd8c91",
+          "bytes": 57324
+        },
+        "aarch64/TargetPrinter.ml": {
+          "sha256": "543d34e0712782767d82ff225f1421564df7fe0c46f85a7abe5c3d855c6221d6",
+          "bytes": 28712
+        },
+        "x86/Asm.v": {
+          "sha256": "e978f60d3edc0dd223de89902e21af41aa864d987cdb4e7993e9ba1ccbd12ba0",
+          "bytes": 46312
+        },
+        "x86/TargetPrinter.ml": {
+          "sha256": "b639f3b6745b275b6ae1aad1342014578bd706609a976e570782d12dfa197b92",
+          "bytes": 38714
+        }
+      },
+      "aggregate_sha256": "9f789ffd8bad2527a063a1c0edf59f7e4c9adcf938c715e5c6c4a7b7095b605f"
+    },
+    "changed": [
+      "common/Memory.v",
+      "x86/Asm.v",
+      "x86/TargetPrinter.ml"
+    ],
+    "equal": false
+  }
+}

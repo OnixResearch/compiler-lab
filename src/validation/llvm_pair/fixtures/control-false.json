@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-llvm-pair-request",
+  "source_module": {
+    "path": "source.ll",
+    "entry": "scale_add",
+    "triple": "aarch64-unknown-linux-gnu",
+    "data_layout": "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128"
+  },
+  "target_module": {
+    "path": "target.ll",
+    "entry": "scale_add",
+    "triple": "aarch64-unknown-linux-gnu",
+    "data_layout": "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128"
+  },
+  "relation": "equivalence",
+  "direction": "both",
+  "triples": {
+    "source": "aarch64-unknown-linux-gnu",
+    "target": "aarch64-unknown-linux-gnu"
+  },
+  "data_layouts": {
+    "source": "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128",
+    "target": "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128"
+  },
+  "arguments": [
+    "i64",
+    "i64"
+  ],
+  "result": "i64",
+  "calling_convention": "ccc",
+  "attributes": [],
+  "input_domain": "all-u64-pairs",
+  "poison_policy": "exclude",
+  "permitted_externals": [],
+  "control": "unchanged-pair"
+}

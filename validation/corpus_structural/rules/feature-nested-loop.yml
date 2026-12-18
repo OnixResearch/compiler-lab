@@ -1,0 +1,6 @@
+id: feature-nested-loop
+language: Rust
+severity: hint
+message: Find a loop directly inside a loop.
+rule:
+  pattern: for $A in $B { for $C in $D { $$$BODY } }

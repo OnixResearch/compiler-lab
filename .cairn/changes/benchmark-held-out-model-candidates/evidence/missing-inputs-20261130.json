@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "kind": "heldout-leaderboard-missing-inputs",
+  "recorded_at": "2026-11-30T21:05:41Z",
+  "code_head": "77cad165ff61194a56812667ae92ff7aab3489c2",
+  "board_commit": "fd8d9e85a6378a3b94782bb8ff10decb3e93959d",
+  "board_entry": "validation/heldout_leaderboard/run.py",
+  "board_files": [
+    "validation/heldout_leaderboard/baseline.py",
+    "validation/heldout_leaderboard/native.py",
+    "validation/heldout_leaderboard/protocol.py",
+    "validation/heldout_leaderboard/run.py",
+    "validation/heldout_leaderboard/test_baseline.py",
+    "validation/heldout_leaderboard/test_run.py",
+    "validation/heldout_leaderboard/test_timing.py",
+    "validation/heldout_leaderboard/timing.py"
+  ],
+  "local_controls": {
+    "command": "cd validation/heldout_leaderboard && /workspace/git/learned-compiler-research/.venv/bin/python3 -m unittest discover -p 'test_*.py'",
+    "result": "Ran 27 tests. OK. Two tests skipped."
+  },
+  "prerequisites": {
+    "command": "python3 validation/heldout_leaderboard/run.py prerequisites",
+    "result": {
+      "host": {
+        "os": "macos",
+        "arch": "aarch64",
+        "cpu": "Apple M4",
+        "physical_host_sha256": "1e993fe94ff0babc563af172466bfe00f418c6a3f96289c70eb1f11b2726046d"
+      },
+      "compiler_lab_on_path": false,
+      "compiler_lab_local_release": true,
+      "clang_on_path": true,
+      "llvm_objdump_on_path": false,
+      "isolation_tool_present": true,
+      "qualified_supervisor": "operator qualification and owner evidence required"
+    }
+  },
+  "commands": [
+    "python3 validation/heldout_leaderboard/run.py prerequisites",
+    "cd validation/heldout_leaderboard && /workspace/git/learned-compiler-research/.venv/bin/python3 -m unittest discover -p 'test_*.py'",
+    "rg -l --no-ignore --hidden --glob '!.git/**' --glob '!**/.venv*/**' -e 'heldout-leaderboard-lock' -e 'heldout-leaderboard-owner-timing' -e 'heldout-leaderboard-receipts' /workspace/git/compiler-patch-evaluator /workspace/git/learned-compiler-research /workspace/git/compiler-defect-dataset /workspace/git/compiler-lab",
+    "git grep -l 'heldout-leaderboard-owner-timing' refs/heads/main --",
+    "gh search code 'heldout-leaderboard-lock' --owner OnixResearch --json repository,path",
+    "gh search code 'heldout-leaderboard-owner-timing' --owner OnixResearch --json repository,path",
+    "gh api 'repos/OnixResearch/compiler-lab/actions/artifacts?per_page=100'",
+    "gh release view compiler-lab-private-build-inputs-20261027 -R OnixResearch/compiler-lab --json assets",
+    "gh run list -R OnixResearch/compiler-lab --limit 100 --json name"
+  ],
+  "inspected": [
+    {
+      "path": "/workspace/git/compiler-patch-evaluator",
+      "method": "Directory listing, source read, and recursive text search for heldout-leaderboard-lock, heldout-leaderboard-seal, heldout-leaderboard-receipts, and heldout-leaderboard-owner-timing.",
+      "finding": "The repository holds no commits and no remote. The files evaluator.py, ranking.py, rounds.py, stages.py, batch.py, controls.py, tests/, controls/, and evidence-issue22* describe the patch evaluator. No board lock, seal, receipt index, objects store, or owner timing record exists."
+    },
+    {
+      "path": "/workspace/git/compiler-patch-evaluator/evidence-issue22-acceptance-20261106/acceptance.json",
+      "method": "Read.",
+      "finding": "The acceptance record holds patch evaluator results. Its limits list states that the held-out training and split provenance is unavailable. It holds no board lock or supervisor receipt."
+    },
+    {
+      "path": "/workspace/git/compiler-patch-evaluator/evidence-issue22-acceptance-20261106/batch-arrival/schedule.json",
+      "method": "Read.",
+      "finding": "The schedule file holds a candidate arrival order and a seed for the patch evaluator. It holds no corpus partition, target, tool, baseline, or timing policy. It cannot serve as the board lock."
+    },
+    {
+      "path": "/workspace/git/compiler-patch-evaluator/controls",
+      "method": "Directory listing.",
+      "finding": "The directory holds three patch fixtures: correct.patch, optimized-wrong-result.patch, and wrong-result.patch. These fixtures do not form a sealed schedule."
+    },
+    {
+      "path": "/workspace/git/learned-compiler-research",
+      "method": "Recursive text search for the four board kinds and for lock_sha256, seal_sha256, receipts_sha256, supervisor_sha256, and bootstrap_resamples.",
+      "finding": "The search returns no match. The repository holds research runs and dataset records. It holds no sealed evaluator bundle and no owner timing index."
+    },
+    {
+      "path": "/workspace/git/learned-compiler-research/prepared/freeze.json",
+      "method": "Read and digest.",
+      "finding": "The file is a dataset freeze with 16 records. Fourteen records use the train split and two records use the eval split. Its SHA-256 is 9db42ad12dd624a7958d36c27b25454f6f9fc24c1168fadc41d25984c9463f47. It holds semantic and structural identities, record digests, and a prompt policy. It holds no target, tools, host, baseline, budgets, partitions, entrants, or timing policy. It cannot serve as the board lock."
+    },
+    {
+      "path": "/workspace/git/learned-compiler-research/prepared/eval.jsonl",
+      "method": "Digest and first record read.",
+      "finding": "The file holds held-out prompts. Its SHA-256 is dfb60734d1af9a23aa07fb15bcb4bab5a5f6144c18912c714a8d45787f2e1b92. It is a model input, not a sealed evaluator bundle."
+    },
+    {
+      "path": "/workspace/git/learned-compiler-research/prepared/train.jsonl",
+      "method": "Digest.",
+      "finding": "The file holds training prompts. Its SHA-256 is c3bbe020f3b72cf15bef59e6e20c4832919b974a0cbc9abfb4310d381758dc50. It is a model input, not a sealed evaluator bundle."
+    },
+    {
+      "path": "/workspace/git/learned-compiler-research/dataset/report.json",
+      "method": "Read and digest.",
+      "finding": "The file holds dataset groups and splits. Its SHA-256 is 98d9c9f43604c3ec7196012d858f0f4a6e2175fae1079f22c2f84801358bc579. It matches the freeze dataset digest. It holds no board lock or timing receipt."
+    },
+    {
+      "path": "/workspace/git/learned-compiler-research/conditions.json",
+      "method": "Read and digest.",
+      "finding": "The file holds model condition records. Its SHA-256 is c0b796ebf031af7234641cb4783e0b432d8ed76688219ebb766ef22827e062fe. The timings are generation and process telemetry. The board design rejects this telemetry as an independent clock."
+    },
+    {
+      "path": "/workspace/git/learned-compiler-research/comparison.json",
+      "method": "Read and digest.",
+      "finding": "The file holds a quality-only comparison. Its SHA-256 is 29459763fac1d474329ba24cdd0a8468f8283cec22a5cde8e323bd78bffbe96d. It states that no cross-window or cross-runtime speedup claim applies."
+    },
+    {
+      "path": "/workspace/git/learned-compiler-research/artifact-provenance.json",
+      "method": "Read and digest.",
+      "finding": "The file holds artifact provenance for research conditions. Its SHA-256 is 690d7d14c39ab6787073a79ce7659eb654e33e8d06b9345e77a483385f2b5232. It holds no supervised batch samples."
+    },
+    {
+      "path": "/workspace/git/learned-compiler-research/runs and /workspace/git/learned-compiler-research/evidence",
+      "method": "Recursive text search and directory listing.",
+      "finding": "The directories hold model streams, receipts, and research evidence. The supervisor matches refer to HOL4 SupervisorCall and to process guards. No timing supervisor with a protected call counter exists."
+    },
+    {
+      "path": "/workspace/git/compiler-defect-dataset",
+      "method": "Directory listing, release read, and recursive text search.",
+      "finding": "The repository holds the Wasmtime defect release. The files release.json, releases/local-1/, evidence/, cases/, and tools.lock.json describe that release. No board lock, seal, receipt index, objects store, or owner timing record exists."
+    },
+    {
+      "path": "/workspace/git/compiler-lab/validation/heldout_leaderboard",
+      "method": "Directory listing and recursive text search.",
+      "finding": "The directory holds eight source and test files. It holds no lock, seal, receipt index, objects store, or owner timing file."
+    },
+    {
+      "path": "/workspace/git/compiler-lab/.tools and /workspace/git/compiler-lab/runs",
+      "method": "Name search for supervisor, owner timing, lock, and seal.",
+      "finding": "The directories hold many tools and run records. The supervisor names refer to the campaign publication guard and to HOL4 and Fursoy specifications. No qualified timing supervisor exists. No owner timing index exists."
+    },
+    {
+      "path": "/workspace/git/compiler-lab git refs",
+      "method": "git grep on refs/heads, refs/remotes, refs/tags, and refs/pull for the four board kinds.",
+      "finding": "Only validation/heldout_leaderboard/run.py and validation/heldout_leaderboard/test_run.py match. These files are the scorer and its control. No evidence file matches on any ref."
+    }
+  ],
+  "github": {
+    "repository": "OnixResearch/compiler-lab",
+    "visibility": "private",
+    "redirect_from": "brittonr/compiler-lab",
+    "refs": {
+      "main": "62bd17ff972ca47bfa2db48c3147ac834859625d",
+      "delivery/cairn-closeout": "77cad165ff61194a56812667ae92ff7aab3489c2",
+      "issues/resolve-open-validation": "6a84af5a02979a468e8be9aa43a53b2c46c27ebf",
+      "research/learned-compiler": "6f4e316d20893ac41eb1737e59d6f1359de9a418",
+      "verify/build-system/resolve-open-validation": "55eaed2b4892d60794e890d0f71e87f71670a2d8",
+      "tags": {"v0.1.0": "5845330a71fd1486f51be732c1d200c7c439ee63", "v0.1.1": "23bd290368f9f1b0103bcc4a01f0c9eebd3d483e"},
+      "pull_286_head": "77cad165ff61194a56812667ae92ff7aab3489c2"
+    },
+    "code_search": {
+      "queries": ["heldout-leaderboard-lock", "heldout-leaderboard-owner-timing"],
+      "scope": "OnixResearch",
+      "results": []
+    },
+    "workflow_runs": {
+      "command": "gh run list -R OnixResearch/compiler-lab --limit 100 --json name",
+      "names": ["Dependencies", "Documentation checks", "Native artifact kernel proofs", "Native protocol checks", "Nightly differential campaign", "Reproducible benchmarks", "Unsafe boundaries", "Verified CLI deliveries"],
+      "recent": [
+        {"id": 46511295016, "name": "Verified CLI deliveries", "branch": "delivery/cairn-closeout", "conclusion": "failure"},
+        {"id": 46511027343, "name": "Native protocol checks", "branch": "delivery/cairn-closeout", "conclusion": "failure"},
+        {"id": 46450169177, "name": "Native protocol checks", "branch": "main", "conclusion": "failure"},
+        {"id": 46273506489, "name": "Reproducible benchmarks", "branch": "main", "conclusion": "failure"}
+      ],
+      "finding": "No workflow runs the held-out leaderboard. Pull 286 states that the organization cannot start Actions jobs for this private repository."
+    },
+    "actions_artifacts": {
+      "count": 8,
+      "ids": [13083616711, 13085130200, 15295119688, 15295441679, 15298620352, 15312439850, 15318342352, 15324701275],
+      "names": ["benchmarks-macos-15-1", "benchmarks-ubuntu-24.04-1", "protocols-macos-15-1"],
+      "finding": "The workflows store runs/benchmarks, runs/native, and protocol outputs. The workflows do not run validation/heldout_leaderboard/run.py."
+    },
+    "release_assets": {
+      "release": "compiler-lab-private-build-inputs-20261027",
+      "asset_count": 70,
+      "finding": "The draft release holds build-system input archives and JSON records. It holds no evaluator bundle."
+    },
+    "sibling_repo_search": {
+      "queries": ["compiler-patch-evaluator", "learned-compiler-research", "compiler-defect-dataset"],
+      "finding": "No repository under brittonr or OnixResearch uses these names. The three sibling repositories are local only."
+    },
+    "urls": {
+      "pull_request": "https://github.com/OnixResearch/compiler-lab/pull/286",
+      "board_commit": "https://github.com/OnixResearch/compiler-lab/commit/fd8d9e85a6378a3b94782bb8ff10decb3e93959d",
+      "benchmark_run": "https://github.com/OnixResearch/compiler-lab/actions/runs/46273506489",
+      "protocol_run": "https://github.com/OnixResearch/compiler-lab/actions/runs/46450169177"
+    }
+  },
+  "first_missing_item": "The sealed evaluator lock. The board needs a file with kind heldout-leaderboard-lock and an owner SHA-256 from outside the bundle.",
+  "missing_items": [
+    "The lock JSON with kind heldout-leaderboard-lock and its owner SHA-256.",
+    "The content-addressed objects store with owner-custody files.",
+    "The seal JSON with kind heldout-leaderboard-seal and its owner SHA-256.",
+    "The receipt index with kind heldout-leaderboard-receipts and its owner SHA-256.",
+    "A qualified supervisor and an owner timing index with kind heldout-leaderboard-owner-timing.",
+    "The private entrant sources and the private inputs for first and final positions."
+  ],
+  "decision": "No replay runs. No live rank exists. No synthetic entrant enters the board. The size and timing tables stay empty. The timing and replay tasks stay open.",
+  "private_artifact_policy": "This record holds paths, digests, counts, and public metadata. It copies no model weight, private input, bundle file, or candidate source into the repository."
+}

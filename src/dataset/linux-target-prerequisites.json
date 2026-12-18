@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "scope": "Trusted teacher export only. This manifest is not a runtime qualification receipt.",
+  "mnemonic_tools": {
+    "assembler": "/usr/bin/clang-19",
+    "disassembler": "/usr/bin/llvm-objdump-19",
+    "required_release_major": 19,
+    "identity": "Record each resolved executable SHA-256, version, and complete argument vector. Reject identity changes during the export.",
+    "linker_or_sysroot": "None. The teacher roundtrip produces relocatable objects only."
+  },
+  "targets": {
+    "aarch64-unknown-linux-gnu": {
+      "abi": "linux-gnu-aapcs64-v1",
+      "elf_machine": 183,
+      "entry": "candidate",
+      "runtime": {
+        "status": "not_run",
+        "requires": [
+          "An eligible non-root AArch64 Debian 13 host with unprivileged user namespaces",
+          "The separate isolate-linux-native-candidates profile, including its Bubblewrap, LLVM 19, GNU bootstrap compiler, and musl SDK closure",
+          "Actual matching-host isolation probe and end-to-end admission, execution, and replay evidence for this ABI"
+        ]
+      }
+    },
+    "x86_64-unknown-linux-gnu": {
+      "abi": "linux-gnu-sysv-amd64-v1",
+      "elf_machine": 62,
+      "entry": "candidate",
+      "runtime": {
+        "status": "isolation_unavailable",
+        "requires": [
+          "A separate qualified native x86-64 Linux isolation profile",
+          "A SysV AMD64 runner with target-specific preserved-state checks and negative controls",
+          "Actual matching-host end-to-end admission, execution, and replay evidence for this ABI"
+        ]
+      }
+    }
+  },
+  "excluded_evidence": ["Apple-container guest receipts", "cross-assembled fixtures", "teacher runs", "mnemonic roundtrip results"]
+}

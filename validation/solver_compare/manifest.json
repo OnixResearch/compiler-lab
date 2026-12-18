@@ -1,0 +1,154 @@
+{
+  "schema": 4,
+  "nightly": "1.100.0-nightly (f7d782a3b 2026-08-19)",
+  "checkout": "f7d782a3be46d6bb4b9792fe69a61db389ba1769",
+  "modes": {
+    "nll": {
+      "flags": [
+        "-Zpolonius=off"
+      ]
+    },
+    "polonius": {
+      "flags": [
+        "-Zpolonius=next"
+      ]
+    },
+    "legacy": {
+      "flags": [
+        "-Zpolonius=legacy"
+      ]
+    },
+    "polonius_next": {
+      "flags": [
+        "-Zpolonius=next"
+      ]
+    },
+    "default": {
+      "flags": []
+    }
+  },
+  "fixtures": [
+    {
+      "filter": "tests/ui/nll/polonius/filtering-lending-iterator-issue-92985.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "accepted",
+        "legacy": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/iterating-updating-mutref.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "accepted",
+        "legacy": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/location-insensitive-constraints-issue-70044.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "accepted",
+        "legacy": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/nll-legacy-unnecessary-error.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "accepted",
+        "legacy": "rejected"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/nll-problem-case-2-issue-92038.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "accepted",
+        "legacy": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/nll-problem-case-3-issue-112087.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "accepted",
+        "legacy": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/nll-problem-case-3-issue-123839.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "accepted",
+        "legacy": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/nll-problem-case-3-issue-124070.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "accepted",
+        "legacy": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/nll-problem-case-3-issue-51526.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "accepted",
+        "legacy": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/polonius-smoke-test.rs",
+      "relation": "same",
+      "classification": {
+        "polonius": "rejected",
+        "legacy": "rejected"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/subset-relations.rs",
+      "relation": "same",
+      "classification": {
+        "polonius": "rejected",
+        "legacy": "rejected"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/flow-sensitive-invariance.rs",
+      "relation": "expansion",
+      "classification": {
+        "nll": "rejected",
+        "polonius": "rejected",
+        "legacy": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/assignment-kills-loans.rs",
+      "relation": "same",
+      "classification": {
+        "polonius_next": "accepted",
+        "polonius": "accepted"
+      }
+    },
+    {
+      "filter": "tests/ui/nll/polonius/call-kills-loans.rs",
+      "relation": "same",
+      "classification": {
+        "polonius_next": "accepted",
+        "polonius": "accepted"
+      }
+    }
+  ]
+}

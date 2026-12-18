@@ -1,0 +1,292 @@
+diff --git a/docs/vcgen.md b/docs/vcgen.md
+index d3739a0..dbc2531 100644
+--- a/docs/vcgen.md
++++ b/docs/vcgen.md
+@@ -94,9 +94,12 @@ invariant_break`), the Rust `span`, the `assertId`, and an `origin` string.
+     (x : τ) …                       -- one per binder in Γ_σ
+     (h : P) …                       -- one per hypothesis in H_σ
+     : φ := by
+-  <one interleaved bounded-rw loop for all recursive unfolds,
+-   normalizing ground arithmetic after each rewrite>
+-  vrml [U_nonrecursive, σ.B]        -- unfolds and broadcast hints share the simp set
++  first
++  | vrml []
++  |
++    <one interleaved bounded-rw loop for all recursive unfolds,
++     normalizing ground arithmetic after each rewrite>
++    vrml [U_nonrecursive, σ.B]
+ ```
+ 
+ i.e. logically the closed proposition
+@@ -547,6 +550,31 @@ before the logical VCs that consume them. Any unrepresentable target or
+ dependency cycle must fail closed rather than falling back to an ambient
+ instance.
+ 
++The first attempt normalizes range predicates and conditionals with `vrml []`.
++It keeps spec-function applications and machine clips folded for congruence.
++The ladder retains its context caps and per-rung budgets.
++
++A bounded `seq_updates` rung precedes generic `grind` and uses existing sequence-update equations.
++This attempt excludes quantified element-range hypotheses to prevent recursive index instantiation.
++It reduces modulo only after interval proofs establish that reduction.
++A failed attempt restores the original context, and proof budgets stay unchanged.
++
++Signed updates use the existing conditional clip identity.
++A bounded `seq_reflection` rung applies a three-region reflection theorem.
++Its arithmetic proof removes a quotient remainder only after interval bounds establish that reduction.
++The theorem statements, hashes, and budgets remain unchanged.
++
++Before the hypothesis-count check, the ladder can remove exact duplicate propositions.
++The node cap still measures the complete original context.
++The hypothesis cap applies to the remaining live context.
++
++A bounded `seq_push` rung separates a sequence predicate into its old prefix and final element.
++It proves the prefix from an existing hypothesis before it removes index quantifiers from the final-element context.
++The integer division lemma needs a nonnegative numerator below the modulus and a positive divisor.
++The rung retains the original predicate, bounds, and proof budget.
++
++
++
+ The rendered machine attempt does not alter a sequent. It interleaves bounded
+ recursive rewrites and normalizes ground arithmetic between them; the
+ ladder's collection-aware simp discharger unfolds cardinality definitions
+@@ -614,6 +642,11 @@ reading of Verus's unconstrained off-range semantics. What varies per
+ obligation is which defining equations the machine attempt may use — the
+ `unfolds` set `U = { f | V_σ(f) > 0 }` frozen at emission time:
+ 
++The first attempt separates range normalization from definition rewrites and machine-clip expansion.
++If it fails, the following visibility-controlled strategies apply.
++The theorem statements and statement hashes remain unchanged.
++
++
+ - **non-recursive** `f ∈ U`: its `@[simp]`-style ground equation is handed to
+   `vrml` as `vrml [f, …]`;
+ - **recursive** `f ∈ U` with `V_σ(f) = n`: bounded rewriting — never
+diff --git a/lean/Vermilion/Ir/Render.lean b/lean/Vermilion/Ir/Render.lean
+index 58bcf39..083f926 100644
+--- a/lean/Vermilion/Ir/Render.lean
++++ b/lean/Vermilion/Ir/Render.lean
+@@ -217,6 +217,11 @@ def renderObligation (recursiveNames : Array String)
+     out := out ++
+       s!"\n    ({leanSegment hypothesis.name} : {hypothesis.proposition.renderTop})"
+   out := out ++ s!" :\n    {obligation.goal.renderTop} := by\n"
++  -- Keep folded invariant applications available for congruence.
++  -- The existing ladder retains its context caps and rung budgets.
++  out := out ++ "  first\n"
++  out := out ++ "  | vrml []\n"
++  out := out ++ "  | \n"
+   -- One interleaved loop over ALL recursive unfolds: a mutual chain
+   -- alternates definitions (`is_even 4 → is_odd 3 → …`), which separate
+   -- per-function loops cannot follow. `rw` with a list rewrites with the
+@@ -229,15 +234,15 @@ def renderObligation (recursiveNames : Array String)
+     let rounds := bounded.foldl (fun acc (_, n) => acc + n) 0
+     let alts := String.intercalate " | " ((bounded.map (·.1)).toList.map
+       fun name => s!"(rw [{name}]; try norm_num)")
+-    out := out ++ s!"  iterate {rounds} (try first | {alts})\n"
++    out := out ++ s!"    iterate {rounds} (try first | {alts})\n"
+   -- The `vrml [...]` simp set carries both the revealed spec-fn
+   -- definitions (`unfolds`) and the broadcast-use hint lemmas
+   -- (`obligation.hints`, resolved from the vstd mirror registry).
+   let simpNames := unfolds.toList ++ obligation.hints.toList
+   if simpNames.isEmpty then
+-    out := out ++ "  vrml\n"
++    out := out ++ "    vrml\n"
+   else
+-    out := out ++ s!"  vrml [{String.intercalate ", " simpNames}]\n"
++    out := out ++ s!"    vrml [{String.intercalate ", " simpNames}]\n"
+   out := out ++ s!"-- vrml:end {name}\n"
+   return out
+ 
+diff --git a/lean/Vermilion/Obligations.lean b/lean/Vermilion/Obligations.lean
+index 29db668..7b72546 100644
+--- a/lean/Vermilion/Obligations.lean
++++ b/lean/Vermilion/Obligations.lean
+@@ -285,6 +285,119 @@ elab "vrml_scalar_saturate" : tactic => do
+     | _, _, _, _ => pure ()
+   evalTactic (← `(tactic| omega))
+ 
++open Lean Meta in
++private def withoutElementFacts (goal : MVarId) (rangesOnly := true) : MetaM MVarId := do
++  let ranges ← goal.withContext do
++    let mut ranges : Array FVarId := #[]
++
++    for decl in ← getLCtx do
++      if decl.isImplementationDetail then continue
++      unless decl.type.isForall do continue
++
++      let isRange ← forallTelescopeReducing decl.type fun xs body => do
++        unless ← xs.anyM (fun x => return !(← isProp (← inferType x))) do
++          return false
++
++        unless rangesOnly do return true
++
++        let body ← whnf body
++        match body.getAppFnArgs with
++        | (``And, #[lower, upper]) =>
++          match lower.getAppFnArgs, upper.getAppFnArgs with
++          | (``LE.le, #[_, _, _, value]), (``LT.lt, #[_, _, value', _]) =>
++            return value == value' &&
++              value.getAppFn.isConstOf ``Vermilion.Seq.index
++          | _, _ => return false
++        | _ => return false
++
++      if isRange then ranges := ranges.push decl.fvarId
++
++    return ranges
++
++  goal.tryClearMany ranges
++
++open Lean Meta Elab Tactic in
++/-- Prove sequence-update goals with existing sequence equations.
++This attempt excludes quantified element-range facts from proof search.
++The ladder restores the original context if this attempt fails. -/
++elab "vrml_sequence_updates" : tactic => do
++  let goal ← getMainGoal
++  let containsUpdate := fun (e : Expr) =>
++    (e.find? fun node => node.isConstOf ``Vermilion.Seq.update).isSome
++
++  let hasUpdate ← goal.withContext do
++    if containsUpdate (← getMainTarget) then return true
++    for decl in ← getLCtx do
++      unless decl.isImplementationDetail do
++        if containsUpdate decl.type then return true
++    return false
++
++  unless hasUpdate do throwError "no sequence update in the context"
++  replaceMainGoal [← withoutElementFacts goal]
++
++  evalTactic (← `(tactic|
++    try simp (disch := omega) only [Int.emod_eq_of_lt] at *))
++
++  evalTactic (← `(tactic|
++    grind only [Vermilion.inSignedRange, Vermilion.sclip_of_inSignedRange,
++      Vermilion.Seq.len_update, Vermilion.Seq.index_update_same,
++      Vermilion.Seq.index_update_other]))
++
++open Lean Meta Elab Tactic in
++/-- Separate a pushed sequence predicate into its prefix and final element.
++The application preserves the complete predicate and its index bounds. -/
++elab "vrml_sequence_push" : tactic => do
++  let goal ← getMainGoal
++
++  unless (← goal.getType).isForall do throwError "no sequence predicate"
++  replaceMainGoal [← withoutElementFacts goal]
++
++  evalTactic (← `(tactic|
++    try simp (disch := omega) only [Int.emod_eq_of_lt] at *))
++
++  evalTactic (← `(tactic| subst_vars))
++  let goal ← getMainGoal
++
++  let proof ← goal.withContext do
++    forallTelescope (← goal.getType) fun xs body => do
++      unless xs.size == 2 do throwError "no bounded sequence predicate"
++
++      let some indexed := body.find? fun node =>
++          node.isAppOfArity ``Vermilion.Seq.index 4 &&
++          node.getAppArgs[3]! == xs[0]! &&
++          node.getAppArgs[2]!.isAppOfArity ``Vermilion.Seq.push 3
++        | throwError "no pushed sequence index"
++
++      let args := indexed.getAppArgs
++      let pushed := args[2]!.getAppArgs
++
++      withLocalDeclD `value args[0]! fun value => do
++        let predicate ← mkLambdaFVars #[xs[0]!, value]
++          (body.replace fun node => if node == indexed then some value else none)
++
++        mkAppM ``Vermilion.Seq.forall_index_push #[pushed[1]!, pushed[2]!, predicate]
++
++  replaceMainGoal (← goal.apply proof)
++
++  evalTactic (← `(tactic| assumption))
++
++  -- The old prefix now has a proof. The final element needs no index quantifiers.
++  replaceMainGoal [← withoutElementFacts (← getMainGoal) false]
++
++  evalTactic (← `(tactic|
++    grind only [Vermilion.emod_ediv_emod_of_bounds]))
++
++macro "vrml_sequence_reflection" : tactic =>
++  `(tactic|
++    (apply Vermilion.Seq.reflection_of_three_regions
++     · assumption
++     · assumption
++     · assumption
++
++     · simp (disch := omega) only
++         [Vermilion.inUnsignedRange, Int.reducePow, Int.emod_eq_of_lt] at *
++       omega))
++
+ open Lean Meta Elab Tactic in
+ /-- Guard splitting (dalek-lite DL5): Dafny-method-style call contracts
+ arrive as implication pairs `G → …` / `¬G → …` over *opaque*
+@@ -368,13 +481,13 @@ hypothesis telescopes of goals the ladder closes today (`sub` 66,
+ `reduce` 39, `add` 23). -/
+ def vrmlHypCap : Nat := 80
+ 
+-open Lean Elab Tactic in
++open Lean Meta Elab Tactic in
+ /-- The discharger ladder. Rungs are tried in order; the first one that
+ closes the goal wins and its name is reported via `trace.vrml.ladder`
+ (machine-consumable data for the manager/caching work: run with
+ `set_option trace.vrml.ladder true` or `lake env lean -Dtrace.vrml.ladder=true`).
+ Generated statements do not depend on the ladder's shape. -/
+-elab "vrml_ladder" : tactic => do
++elab "vrml_ladder" : tactic => withMainContext do
+   -- Fail closed on a context too large to traverse safely: rungs like
+   -- `nlinarith` recurse on the native stack (its O(n²) product generation
+   -- over the hypotheses) and would SIGABRT the build (#51) — worse than a
+@@ -393,6 +506,33 @@ elab "vrml_ladder" : tactic => do
+   if ctxSize ≥ vrmlGoalNodeCap then
+     throwError "vrml: goal context exceeds the automation node cap \
+       ({vrmlGoalNodeCap}); left for an interactive twin proof (issue #39/#51)"
++  -- Remove exact duplicate propositions before the hypothesis-count check.
++  -- The node cap still applies to the complete original context.
++  if hypCount ≥ vrmlHypCap then
++    let goal ← getMainGoal
++
++    let redundant ← goal.withContext do
++      let mut seen : Std.HashSet Expr := {}
++      let mut redundant : Array FVarId := #[]
++
++      for decl in ← getLCtx do
++        if decl.isImplementationDetail then continue
++        unless ← isProp decl.type do continue
++
++        if seen.contains decl.type then
++          redundant := redundant.push decl.fvarId
++        else
++          seen := seen.insert decl.type
++
++      return redundant
++
++    let goal ← goal.tryClearMany redundant
++    replaceMainGoal [goal]
++
++    hypCount ← goal.withContext do
++      pure ((← getLCtx).foldl (init := (0 : Nat)) fun count decl =>
++        if decl.isImplementationDetail then count else count + 1)
++
+   -- `nlinarith` generates pairwise products of hypotheses (O(n²)) and
+   -- recurses on the native stack over them; past ~100 hypotheses that
+   -- SIGABRTs (dalek-lite DL8 `mul`: 208 hyps → ~40k products → crash,
+@@ -425,6 +565,9 @@ elab "vrml_ladder" : tactic => do
+       let seconds := Syntax.mkNumLit (toString smtTimeout)
+       `(tactic| smt (trust := false) (timeout := .some $seconds) [*])
+   let rungs : List (String × Nat × Syntax.Tactic) := [
++    ("seq_updates", rungBudget, ← `(tactic| vrml_sequence_updates)),
++    ("seq_reflection", rungBudget, ← `(tactic| vrml_sequence_reflection)),
++    ("seq_push", rungBudget, ← `(tactic| vrml_sequence_push)),
+     ("grind", rungBudget, ← `(tactic| grind)),
+     ("omega", rungBudget, ← `(tactic| omega)),
+     ("simp_all", rungBudget, ← `(tactic| simp_all)),
+@@ -505,7 +648,7 @@ elab "vrml_ladder" : tactic => do
+     -- A rung only counts when it CLOSES the goal: tactics like simp_all
+     -- can succeed by mere progress, which would end the climb early with
+     -- goals still open.
+-    let attempt := do
++    let attempt := withMainContext do
+       if cap > 0 then
+         -- Fresh heartbeat baseline + per-rung cap: the budget fields live in
+         -- `Core.Context` (snapshotted from options at declaration start), so

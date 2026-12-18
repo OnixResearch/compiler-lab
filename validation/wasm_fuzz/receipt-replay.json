@@ -1,0 +1,147 @@
+{
+  "schema": "compiler-lab.wasm-fuzz-replay/v2",
+  "tools": {
+    "wasmtime": {
+      "version": "wasmtime 51.0.0 (32656dc48 2026-11-20)",
+      "sha256": "e14e404d8238ae24edad2955ea3cf978537fa34427ec764762414975a9872917"
+    },
+    "wasmi": {
+      "version": "wasmi 2.0.2",
+      "sha256": "f0b38aee5889234a4258171cee3d9daa454d379e3a86c14e9b5cda40da4d6190"
+    }
+  },
+  "checks": {
+    "schema": true,
+    "predicate": true,
+    "tools": true,
+    "original": true,
+    "shrunken": true,
+    "smaller": true
+  },
+  "observed": {
+    "original": {
+      "sha256": "da6f718b64ae2cdafe590b24fcd193f548042d4ace8d3550f70ddf26c767f8bd",
+      "wasm_hex": "0061736d01000000010c0260027f7f017f60017e017e030302000104050170008f1a0639087d0143f05655ac0b7c0044603e079bbed29fbe0b7d0143564fa4790b7d00433092ffa00b7f0141000b7e0142000b7f0141000b7e0142000b070902016600000167000109110300410c0b000041180b000041940f0b000af30502be0304017c017c017d017c4177450c0044b41e9624b6881741fc02b79c4180012200ac440000000004000000027c230041807e41ff3fc0b89903400c0044f49a4cd88a571a7f22029a2203200362200344000000000000f07f61200344000000000000f0ff617272044044000000000000000021030b200344000000000000000063044044000000000000000021030b2003440000c0ffffffdf41640440440000c0ffffffdf4121030b2003ab200299419f8a9eb979be220420045c2004430000807f5b200443000080ff5b72720440430000000021040b200443000000005d0440430000000021040b200443ffffff4e5e044043ffffff4e21040b2004a9220120004455fc609cfa1a22ef2205200562200544000000000000f07f61200544000000000000f0ff617272044044000000000000000021050b200544ffffffffffffdfc363044044ffffffffffffdfc321050b200544ffffffffffffdf4364044044ffffffffffffdf4321050b2005b01a23047324042304732404bd230585240523047324040bbd23058524052304732404bc230673240644ffffffffff7f00000bbd2305852405bd23058524052307852407bd230585240541f1e98be4070bb00203017f017c017c2301b62400037d4181bca46d2201b3fc01210142dc9688ef86c2eaa5f200210041c2dae3cb01be23020340024043cb10704fbc20007a017b0201b4027d024020016744cf25c643efeb1dbf220221020e0400030405030240430000e0ff200042ffffffff5f89bf2203200362200344000000000000f07f61200344000000000000f0ff617272044044000000000000000021030b200344000000000000000063044044000000000000000021030b2003440000c0ffffffdf41640440440000c0ffffffdf4121030b2003ab0d028cbb21020c04024002400b0b42b0a3e2f9faa591ae8e7fa70d05428080808080808040c40c0542d18df2a2f3b4a49cc1000c067b59b8fc060c030b4400000000000000f0011a0b43000000000b1a1a42000b1a1a0b0b1a0b1a42000b",
+      "size": 881,
+      "probe": {
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "words": {
+          "cranelift": 0,
+          "winch": 0,
+          "altered_winch": 1
+        }
+      },
+      "row": {
+        "export": "f",
+        "args": [
+          3,
+          5
+        ],
+        "bits": 32,
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "wasmi": {
+            "exit": 0,
+            "stdout": "fuel consumed: 3277, fuel remaining: 6723\n0\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "verdict": "matched-word"
+      },
+      "reproduced": true
+    },
+    "shrunken": {
+      "sha256": "d03c24915600f1b74227ae7a1d646574f0273e02eef27771bc3863110fbbb6df",
+      "wasm_hex": "0061736d0100000001070160027f7f017f03020100061f047c0044603e079bbed29fbe0b7d0143564fa4790b7f0141000b7f0141000b070501016600000a0601040041000b",
+      "size": 69,
+      "probe": {
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "words": {
+          "cranelift": 0,
+          "winch": 0,
+          "altered_winch": 1
+        }
+      },
+      "row": {
+        "export": "f",
+        "args": [
+          3,
+          5
+        ],
+        "bits": 32,
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "wasmi": {
+            "exit": 0,
+            "stdout": "fuel consumed: 30, fuel remaining: 9970\n0\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "verdict": "matched-word"
+      },
+      "reproduced": true
+    }
+  },
+  "status": "pass",
+  "receipt_sha256": "f7d8101c61d135c2ff4813c5676ae1939cdb35f4b3afbe8ea4e6d75013c14c84"
+}

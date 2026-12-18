@@ -1,0 +1,548 @@
+name: Optional Rust build systems
+
+on:
+  push:
+    branches:
+      - verify/build-system/**
+  workflow_dispatch:
+    inputs:
+      adapter:
+        description: Select one adapter or all adapters
+        required: true
+        default: all
+        type: choice
+        options: [all, mantle, crane, crate2nix, naersk, nixpkgs, buck2, bazel]
+      mantle_source_release_tag:
+        description: Private repository release tag with the mantle-sources.tar.gz asset
+        required: false
+        default: ""
+        type: string
+      include_darwin:
+        description: Also run supported adapters on macOS
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+jobs:
+  matrix:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ (inputs.include_darwin || (github.event_name == 'push' && vars.COMPILER_LAB_BUILD_SYSTEM_DARWIN == 'true')) && fromJSON('["ubuntu-22.04","macos-15"]') || fromJSON('["ubuntu-22.04"]') }}
+        adapter: ${{ (!inputs.adapter || inputs.adapter == 'all') && fromJSON('["mantle","crane","crate2nix","naersk","nixpkgs","buck2","bazel"]') || fromJSON(format('["{0}"]', inputs.adapter)) }}
+        exclude:
+          - os: macos-15
+            adapter: mantle
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Release approved unused Linux SDK space
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup
+          {
+            df -h "$GITHUB_WORKSPACE"
+            sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet
+            df -h "$GITHUB_WORKSPACE"
+          } 2>&1 | tee runs/build-system-setup/approved-sdk-cleanup.log
+      - name: Check required Linux namespaces
+        if: runner.os == 'Linux' && (matrix.adapter == 'mantle' || matrix.adapter == 'buck2' || matrix.adapter == 'bazel')
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup
+          {
+            uname -a
+            /usr/bin/unshare --version
+            COMPILER_LAB_HOST_NETNS="$(readlink /proc/self/ns/net)"
+            export COMPILER_LAB_HOST_NETNS
+            /usr/bin/unshare --user --map-root-user --net sh -s <<'NAMESPACE'
+          id
+          child="$(readlink /proc/self/ns/net)"
+          printf "Host network namespace: %s\nChild network namespace: %s\n" "$COMPILER_LAB_HOST_NETNS" "$child"
+          test "$child" != "$COMPILER_LAB_HOST_NETNS"
+          NAMESPACE
+          } 2>&1 | tee runs/build-system-setup/namespaces.log
+      - uses: ./.github/actions/verified-nix
+        with:
+          profile: build-system
+      - name: Download the private Mantle source bundle
+        if: matrix.adapter == 'mantle'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANTLE_SOURCE_RELEASE_TAG: ${{ inputs.mantle_source_release_tag || vars.COMPILER_LAB_MANTLE_SOURCE_RELEASE }}
+          SOURCE_REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup "$RUNNER_TEMP/mantle-source-bundle"
+          if [[ "$SOURCE_REPOSITORY_PRIVATE" != true ]]; then
+            echo "Mantle source transport needs this private repository" | tee runs/build-system-setup/prerequisite.log >&2
+            exit 1
+          fi
+          if [[ -z "$MANTLE_SOURCE_RELEASE_TAG" ]]; then
+            echo "Mantle needs the private source release tag" | tee runs/build-system-setup/prerequisite.log >&2
+            exit 1
+          fi
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern mantle-sources.tar.gz \
+            --dir "$RUNNER_TEMP/mantle-source-bundle" -- "$MANTLE_SOURCE_RELEASE_TAG" \
+            2>&1 | tee runs/build-system-setup/mantle-source-download.log
+      - name: Unpack the fixed Mantle source directories
+        if: matrix.adapter == 'mantle'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' 2>&1 | tee runs/build-system-setup/mantle-source-unpack.log
+          import hashlib
+          import json
+          import os
+          from pathlib import Path, PurePosixPath
+          import posixpath
+          import tarfile
+
+          archive = Path(os.environ["RUNNER_TEMP"]) / "mantle-source-bundle/mantle-sources.tar.gz"
+          destination = Path(os.environ["RUNNER_TEMP"]) / "mantle-sources"
+          destination.mkdir()
+          allowed = {"mantle", "onix-artifact", "tigerstyle-rs", "octet", "cairn", "valence", "basalt"}
+          with tarfile.open(archive, "r:gz") as source:
+              members = source.getmembers()
+              roots = set()
+              for member in members:
+                  path = PurePosixPath(member.name)
+                  if path.is_absolute() or "\\" in member.name or ".." in path.parts:
+                      raise RuntimeError("The source archive contains an unsafe path")
+                  if not path.parts or path.parts[0] not in allowed:
+                      raise RuntimeError("The source archive contains an unexpected root")
+                  roots.add(path.parts[0])
+                  if not (member.isdir() or member.isreg() or member.issym() or member.islnk()):
+                      raise RuntimeError("The source archive contains an unsupported entry")
+                  if member.issym() or member.islnk():
+                      target = PurePosixPath(member.linkname)
+                      if target.is_absolute() or "\\" in member.linkname:
+                          raise RuntimeError("The source archive contains an unsafe link")
+                      parent = posixpath.dirname(member.name) if member.issym() else ""
+                      target = PurePosixPath(posixpath.normpath(posixpath.join(parent, member.linkname)))
+                      if not target.parts or target.parts[0] != path.parts[0] or ".." in target.parts:
+                          raise RuntimeError("A source archive link leaves its fixed directory")
+              if roots != allowed:
+                  raise RuntimeError("The source archive lacks a fixed source directory")
+              source.extractall(destination, members=members, filter="data")
+          for name in sorted(allowed):
+              root = destination / name
+              if root.is_symlink() or not root.is_dir() or not (root / ".git").is_dir():
+                  raise RuntimeError("Each source directory needs its complete Git repository")
+          digest = hashlib.sha256()
+          with archive.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+          archive_sha256 = digest.hexdigest()
+          record = {
+              "archive_sha256": archive_sha256,
+              "directories": sorted(allowed),
+              "source_root": str(destination),
+              "scope": "Source transport only. Setup checks exact revisions and NAR identities.",
+          }
+          Path("runs/build-system-setup/mantle-source-bundle.json").write_text(json.dumps(record, indent=2) + "\n")
+          print(json.dumps(record, indent=2))
+          PY
+      - name: Get the optional pinned builder
+        shell: bash
+        env:
+          MANTLE_SOURCE_ROOT: ${{ runner.temp }}/mantle-sources
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup
+          setup_args=(--adapter '${{ matrix.adapter }}')
+          if [[ '${{ matrix.adapter }}' == mantle ]]; then
+            if [[ "$MANTLE_SOURCE_ROOT" != /* ]]; then
+              echo "Mantle needs an absolute pinned source root" | tee runs/build-system-setup/prerequisite.log >&2
+              exit 1
+            fi
+            for source in mantle onix-artifact tigerstyle-rs octet cairn valence basalt; do
+              if [[ ! -d "$MANTLE_SOURCE_ROOT/$source" ]]; then
+                echo "Mantle authenticated-source prerequisite is absent: $source" | tee runs/build-system-setup/prerequisite.log >&2
+                exit 1
+              fi
+            done
+            setup_args+=(--mantle-source "$MANTLE_SOURCE_ROOT/mantle"
+              --artifact-source "$MANTLE_SOURCE_ROOT/onix-artifact"
+              --tigerstyle-source "$MANTLE_SOURCE_ROOT/tigerstyle-rs"
+              --octet-source "$MANTLE_SOURCE_ROOT/octet"
+              --cairn-source "$MANTLE_SOURCE_ROOT/cairn"
+              --valence-source "$MANTLE_SOURCE_ROOT/valence"
+              --basalt-source "$MANTLE_SOURCE_ROOT/basalt")
+          fi
+          nix develop .#build-system --command python3 nix/setup-build-system.py \
+            "${setup_args[@]}" \
+            2>&1 | tee runs/build-system-setup/setup.log
+      - name: Build the validation command
+        shell: bash
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup
+          nix develop --command cargo build --locked \
+            2>&1 | tee runs/build-system-setup/cli-build.log
+      - name: Check optional build-system regressions
+        shell: bash
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          nix develop .#build-system --command cargo test --locked --lib \
+            validation::build_system::reports::tests::native_stderr_stream_exceeds_capture_limit_without_data_loss \
+            -- --ignored --exact --nocapture \
+            2>&1 | tee runs/build-system-setup/native-stderr-regression.log
+          nix develop .#build-system --command cargo test --locked --lib \
+            validation::build_system::buck_bazel::tests::buck2_identity_checks_native_hashes_build_ids_and_release_binding \
+            -- --ignored --exact --nocapture \
+            2>&1 | tee runs/build-system-setup/buck2-identity-regression.log
+      - name: Check the declared Buck2 C++ driver
+        if: matrix.adapter == 'buck2'
+        shell: bash
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          nix develop .#build-system --command cargo test --locked --lib \
+            validation::build_system::buck_bazel::tests::declared_cpp_driver_links_and_executes_standard_library_program \
+            -- --ignored --exact --nocapture \
+            2>&1 | tee runs/build-system-setup/native-cpp-regression.log
+      - name: Check the declared native test runtime
+        if: matrix.adapter == 'buck2' || matrix.adapter == 'bazel'
+        shell: bash
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          nix develop .#build-system --command cargo test --locked --lib \
+            validation::build_system::buck_bazel::tests::declared_test_runtime_executes_bash_and_test_runner_utilities \
+            -- --ignored --exact --nocapture \
+            2>&1 | tee runs/build-system-setup/native-test-runtime-regression.log
+      - name: Check the declared C compiler and linker
+        if: matrix.adapter == 'bazel'
+        shell: bash
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          nix develop .#build-system --command cargo test --locked --lib \
+            validation::build_system::buck_bazel::tests::declared_c_driver_links_with_its_fixed_runtime_path \
+            -- --ignored --exact --nocapture \
+            2>&1 | tee runs/build-system-setup/native-c-linker-regression.log
+      - name: Reclaim owned bootstrap intermediates
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./target/debug/compiler-lab validate build-system --help \
+            > runs/build-system-setup/cli-smoke.log
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import shutil
+          import tempfile
+
+          image = Path("target/debug/compiler-lab")
+          digest = hashlib.sha256()
+          with image.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+          expected = digest.hexdigest()
+          with tempfile.TemporaryDirectory(prefix="compiler-lab-bootstrap-", dir=os.environ["RUNNER_TEMP"]) as temporary:
+              saved = Path(temporary) / "compiler-lab"
+              image.replace(saved)
+              try:
+                  shutil.rmtree("target")
+              finally:
+                  image.parent.mkdir(parents=True, exist_ok=True)
+                  saved.replace(image)
+          digest = hashlib.sha256()
+          with image.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+          if digest.hexdigest() != expected:
+              raise RuntimeError("The bootstrap executable changed during cache cleanup")
+          record = {"executable": str(image), "sha256": expected, "removed": "Owned Cargo bootstrap intermediates only"}
+          Path("runs/build-system-setup/cli-image.json").write_text(json.dumps(record, indent=2) + "\n")
+          print(json.dumps(record, indent=2))
+          PY
+      - name: Prefetch pinned dependency inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix develop --command ./target/debug/compiler-lab validate build-system \
+            --adapter '${{ matrix.adapter }}' --phase prefetch \
+            --timeout-ms 1800000 --max-storage-mib 32768 --min-free-mib 1024 \
+            --out runs/build-system-prefetch \
+            2>&1 | tee runs/build-system-setup/prefetch.log
+      - name: Check offline builders and products
+        shell: bash
+        run: |
+          set -euo pipefail
+          launcher=()
+          max_storage_mib=32768
+          if [[ '${{ matrix.adapter }}' == mantle ]]; then
+            launcher=(/usr/bin/unshare --user --map-root-user --)
+            max_storage_mib=131072
+          fi
+          nix develop --command "${launcher[@]}" ./target/debug/compiler-lab validate build-system \
+            --adapter '${{ matrix.adapter }}' --phase validate --check-lifecycle \
+            --timeout-ms 1800000 --max-storage-mib "$max_storage_mib" --min-free-mib 1024 \
+            --out runs/build-system-validation \
+            2>&1 | tee runs/build-system-setup/validation.log
+      - name: Show failed command and report diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          for path in sorted(Path("runs").glob("build-system-*/report.json")):
+              report = json.loads(path.read_text())
+              print(f"Report diagnostics: {path}", flush=True)
+              print(json.dumps({
+                  "outcome": report.get("outcome"),
+                  "error": report.get("error"),
+                  "adapters": [{
+                      "adapter": adapter.get("adapter"),
+                      "outcome": adapter.get("outcome"),
+                      "detail": adapter.get("detail"),
+                      "failed_stages": [{
+                          "request": stage.get("request"),
+                          "outcome": stage.get("outcome"),
+                          "detail": stage.get("detail"),
+                      } for stage in adapter.get("stages", []) if stage.get("outcome") != "pass"],
+                  } for adapter in report.get("adapters", [])],
+              }, indent=2), flush=True)
+          for path in sorted(Path("runs").glob("build-system-*/commands/*/process.json")):
+              process = json.loads(path.read_text())
+              if process.get("status") != "success":
+                  print(f"Failed command evidence: {path}", flush=True)
+                  command = path.with_name("command.json")
+                  if command.is_file():
+                      print(command.read_text(), flush=True)
+                  print(path.read_text(), flush=True)
+          for path in [
+              Path(".tools/build-system/nix/commands.json"),
+              Path(".tools/build-system/mantle/commands.json"),
+          ]:
+              if path.is_file():
+                  for command in json.loads(path.read_text()):
+                      if command.get("status") != 0:
+                          print(f"Failed setup command: {path}", flush=True)
+                          print(json.dumps(command, indent=2), flush=True)
+          PY
+      - name: Remove the private source transfer files
+        if: always() && matrix.adapter == 'mantle'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf -- "$RUNNER_TEMP/mantle-source-bundle" "$RUNNER_TEMP/mantle-sources"
+      - name: Create a bounded build receipt
+        id: receipt
+        if: >-
+          always() && !cancelled() && github.repository == 'brittonr/compiler-lab' &&
+          github.ref == 'refs/heads/main' && github.ref_protected &&
+          github.event_name == 'workflow_dispatch' && github.event.repository.private == true &&
+          vars.COMPILER_LAB_ENABLE_RELEASE_PUBLICATION == 'true'
+        shell: bash
+        env:
+          ADAPTER: ${{ matrix.adapter }}
+          PLATFORM: ${{ runner.os }}
+          RESULT: ${{ job.status }}
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import tempfile
+
+          env = os.environ
+          fields = {
+              'repository': ('GITHUB_REPOSITORY', r'brittonr/compiler-lab'),
+              'commit': ('GITHUB_SHA', r'[a-f0-9]{40}'),
+              'run_id': ('GITHUB_RUN_ID', r'[1-9][0-9]{0,19}'),
+              'run_attempt': ('GITHUB_RUN_ATTEMPT', r'[1-9][0-9]{0,9}'),
+              'adapter': ('ADAPTER', r'mantle|crane|crate2nix|naersk|nixpkgs|buck2|bazel'),
+              'platform': ('PLATFORM', r'Linux|macOS'),
+              'result': ('RESULT', r'success|failure'),
+          }
+          receipt = {'schema': 1}
+          for field, (variable, pattern) in fields.items():
+              value = env[variable]
+              if not re.fullmatch(pattern, value):
+                  raise SystemExit('Invalid build receipt field: ' + field)
+              receipt[field] = value
+          if receipt['adapter'] == 'mantle' and receipt['platform'] != 'Linux':
+              raise SystemExit('Invalid build receipt platform')
+          path = Path(tempfile.mkdtemp(dir=env['RUNNER_TEMP'])) / 'receipt.json'
+          path.write_text(json.dumps(receipt, sort_keys=True, separators=(',', ':')) + '\n', encoding='ascii')
+          with open(env['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              print(f'path={path}', file=output)
+          PY
+      - name: Retain only the build receipt for publication
+        if: always() && !cancelled() && steps.receipt.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-receipt-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.adapter }}-${{ runner.os }}
+          path: ${{ steps.receipt.outputs.path }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-receipts:
+    needs: matrix
+    if: >-
+      always() && !cancelled() && github.repository == 'brittonr/compiler-lab' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.event.repository.private == true &&
+      vars.COMPILER_LAB_ENABLE_RELEASE_PUBLICATION == 'true' &&
+      (needs.matrix.result == 'success' || needs.matrix.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Validate current-attempt receipts and publish one JSON asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_RELEASE_TAG: ${{ vars.COMPILER_LAB_BUILD_EVIDENCE_RELEASE }}
+        run: |
+          python3 -I - <<'PY'
+          from hashlib import sha256
+          from io import BytesIO
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import stat
+          import subprocess
+          import tempfile
+          from zipfile import BadZipFile, ZipFile
+
+          REPOSITORY = 'brittonr/compiler-lab'
+          ARCHIVE_LIMIT = 8192
+          ADAPTERS = r'mantle|crane|crate2nix|naersk|nixpkgs|buck2|bazel'
+
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+
+          def gh(*args):
+              return subprocess.check_output(['gh', *args], stderr=subprocess.DEVNULL)
+
+          def api(endpoint, *args):
+              path = f'/repos/{REPOSITORY}' + (f'/{endpoint}' if endpoint else '')
+              return json.loads(gh('api', '--method', 'GET', path, *args))
+
+          def download(artifact_id):
+              endpoint = f'/repos/{REPOSITORY}/actions/artifacts/{artifact_id}/zip'
+              with subprocess.Popen(['gh', 'api', '--method', 'GET', endpoint],
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+                  data = process.stdout.read(ARCHIVE_LIMIT + 1)
+                  if len(data) > ARCHIVE_LIMIT:
+                      process.kill()
+                      raise SystemExit('Artifact exceeds the archive limit')
+                  require(process.wait() == 0, 'Artifact download failed')
+              return data
+
+          def canonical(record):
+              return (json.dumps(record, sort_keys=True, separators=(',', ':')) + '\n').encode('ascii')
+
+          def read_receipt(data, artifact, binding):
+              require(len(data) == artifact['size_in_bytes'] and
+                      'sha256:' + sha256(data).hexdigest() == artifact['digest'],
+                      'Artifact size or digest mismatch')
+              with ZipFile(BytesIO(data)) as archive:
+                  files = archive.infolist()
+                  require(len(files) == 1, 'Unexpected artifact files')
+                  member = files[0]
+                  require(member.orig_filename == 'receipt.json' and 0 < member.file_size <= 512 and
+                          stat.S_IFMT(member.external_attr >> 16) in (0, stat.S_IFREG),
+                          'Unexpected artifact member')
+                  # Read the one bounded member as data. Do not extract the archive.
+                  raw = archive.read(member)
+              for result in ('success', 'failure'):
+                  record = {**binding, 'result': result}
+                  if raw == canonical(record):
+                      return record
+              raise SystemExit('Receipt does not match the current run and allowed schema')
+
+          def main():
+              env = os.environ
+              require(env['GITHUB_REPOSITORY'] == REPOSITORY and env['GITHUB_REF'] == 'refs/heads/main' and
+                      env['GITHUB_REF_PROTECTED'] == 'true' and env['GITHUB_EVENT_NAME'] == 'workflow_dispatch',
+                      'Untrusted publication context')
+              run, attempt, commit = (env[key] for key in ('GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_SHA'))
+              tag = env['APPROVED_RELEASE_TAG']
+              require(re.fullmatch(r'[1-9][0-9]{0,19}', run) and re.fullmatch(r'[1-9][0-9]{0,9}', attempt) and
+                      re.fullmatch(r'[a-f0-9]{40}', commit), 'Invalid run identity')
+              require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}', tag), 'Invalid approved release tag')
+              repo = api('')
+              require(repo['full_name'] == REPOSITORY and repo['private'] is True and repo['visibility'] == 'private',
+                      'Publication requires the private repository')
+              release = api(f'releases/tags/{tag}')
+              require(release['tag_name'] == tag, 'The approved release does not exist')
+
+              prefix = f'build-receipt-{run}-{attempt}-'
+              receipts = {}
+              pages = api(f'actions/runs/{run}/artifacts?per_page=100', '--paginate', '--slurp')
+              for artifact in (item for page in pages for item in page['artifacts']):
+                  name = artifact['name']
+                  if not name.startswith(prefix):
+                      continue
+                  match = re.fullmatch(rf'({ADAPTERS})-(Linux|macOS)', name[len(prefix):])
+                  require(match and name not in receipts, 'Unexpected or duplicate artifact name')
+                  adapter, platform = match.groups()
+                  require(adapter != 'mantle' or platform == 'Linux', 'Unexpected artifact platform')
+                  origin = artifact['workflow_run']
+                  require(origin['id'] == int(run) and origin['head_sha'] == commit and
+                          origin['repository_id'] == origin['head_repository_id'] == repo['id'],
+                          'Artifact origin does not match the run')
+                  artifact_id = artifact['id']
+                  require(type(artifact_id) is int and artifact_id > 0 and artifact['expired'] is False and
+                          0 < artifact['size_in_bytes'] <= ARCHIVE_LIMIT and
+                          re.fullmatch(r'sha256:[a-f0-9]{64}', artifact['digest']), 'Invalid artifact metadata')
+                  binding = dict(schema=1, repository=REPOSITORY, commit=commit, run_id=run,
+                                 run_attempt=attempt, adapter=adapter, platform=platform)
+                  try:
+                      receipts[name] = read_receipt(download(artifact_id), artifact, binding)
+                  except (BadZipFile, NotImplementedError, RuntimeError, ValueError):
+                      raise SystemExit('Invalid receipt archive') from None
+              require(receipts, 'No verified receipts for this run attempt')
+
+              # Make a new asset from validated fields, not from an artifact or archive path.
+              with tempfile.TemporaryDirectory(dir=env['RUNNER_TEMP']) as temporary:
+                  asset = Path(temporary) / f'build-system-{run}-{attempt}.json'
+                  asset.write_bytes(canonical({'schema': 1, 'receipts': [receipts[name] for name in sorted(receipts)]}))
+                  subprocess.run(['gh', 'release', 'upload', tag, str(asset), '--repo', REPOSITORY], check=True)
+
+          if __name__ == '__main__':
+              main()
+          PY

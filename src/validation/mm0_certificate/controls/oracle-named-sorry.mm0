@@ -1,0 +1,6 @@
+delimiter $ ( ) $;
+provable sort wff;
+term desired: wff;
+-- The same arbitrary-proposition axiom under the name of the MMB opcode.
+axiom sorry (p: wff): $ p $;
+theorem forged: $ desired $;

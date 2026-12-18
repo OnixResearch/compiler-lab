@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 136,
+  "checks": {
+    "formula_profile": false,
+    "cnf_bridge": false,
+    "lrat_check": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No finite bit-vector formula profile exists.",
+    "No checked formula-to-CNF bridge ran.",
+    "No LRAT certificate or Lean kernel check ran.",
+    "The default lanes stay unchanged."
+  ]
+}

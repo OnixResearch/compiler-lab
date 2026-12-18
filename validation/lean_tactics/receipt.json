@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 219,
+  "toolchain": {
+    "lean": "4.33.1",
+    "lake": "5.0.0-src+819816b",
+    "commit": "819816b2e0a3bf405af45ae5c7af2491d8f5bee6"
+  },
+  "obligations_sha256": "666808aa00a54acb67a8725cfb2b9a98e3d2bba8d4d5e1b6995433007a5cf330",
+  "obligations": [
+    { "name": "add_comm", "tactic": "omega", "outcome": "pass" },
+    { "name": "add_assoc", "tactic": "omega", "outcome": "pass" },
+    { "name": "succ_lt", "tactic": "omega", "outcome": "pass" },
+    { "name": "zero_add", "tactic": "simp", "outcome": "pass" }
+  ],
+  "grind": { "theorem": "add_comm_grind", "outcome": "pass" },
+  "outcome": "partial",
+  "limitations": [
+    "The fixtures use the core library only; no Mathlib, Aesop, or Duper bundle is pinned.",
+    "No retrieval or external-agent arm ran.",
+    "No cold replay through leanchecker."
+  ]
+}

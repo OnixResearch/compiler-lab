@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 233,
+  "checks": {
+    "tt_mlir": false,
+    "ttrt": false,
+    "p150": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No TT-MLIR toolchain or ttrt binary is available.",
+    "No P150 device is attached.",
+    "No graph compiled or compared.",
+    "The default lanes stay unchanged."
+  ]
+}

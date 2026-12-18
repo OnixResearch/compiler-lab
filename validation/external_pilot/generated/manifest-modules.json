@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "ast-grep-modules",
+    "source": "seed-modules.rs",
+    "origin": "ast-grep corpus",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 62,
+        "end": 71,
+        "original_blake3": "fe99b5647986db71e699b0d7a9b6867bfa8f283f4b24bd4ffb126689410aaa9e"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 1,
+    "compiles": 1
+  },
+  "candidates": [
+    {
+      "id": "modules.rs-62-71-gt-to-ge",
+      "source": "modules.rs-62-71-gt-to-ge.rs",
+      "source_blake3": "f01f765c457a394a0b3e153daea8b899a3433f58e7de41dd2ef79bd374de4047",
+      "edits": [
+        {
+          "start": 62,
+          "end": 71,
+          "before": "value > 4",
+          "after": "value >= 4"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "gt-to-ge",
+        "receipt": "validation/external_pilot/ast-grep-receipt.json"
+      }
+    }
+  ]
+}

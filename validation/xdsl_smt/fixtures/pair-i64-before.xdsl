@@ -1,0 +1,6 @@
+builtin.module {
+  func.func @add(%a : i64, %b : i64) -> i64 {
+    %r = arith.addi %a, %b : i64
+    func.return %r : i64
+  }
+}

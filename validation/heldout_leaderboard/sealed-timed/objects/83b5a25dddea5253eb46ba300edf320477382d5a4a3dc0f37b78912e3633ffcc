@@ -1,0 +1,26 @@
+{
+  "stage": "adapted",
+  "reasoning_mode": "enabled_xhigh",
+  "attempt": 1,
+  "semantic_identity": "947828354a30933cf0741316b55de357b05d6c6bb14817effc392f4a6d4afbb1",
+  "split": "eval",
+  "status": "truncated_or_resource_stop",
+  "max_new_tokens": 512,
+  "max_time_seconds": 120.0,
+  "seed": 47,
+  "quantization": {
+    "group_size": 64,
+    "bits": 3,
+    "mode": "affine"
+  },
+  "native": null,
+  "finish_reason": "length",
+  "channel_complete": false,
+  "input_tokens": 262,
+  "generated_tokens_including_protocol": 512,
+  "generation_seconds": 65.20839737499773,
+  "candidate_sha256": "4f3c82b3ed3a95017a7738945b0b363993585230c08ef17bf10bc61b3cd90503",
+  "raw_output_sha256": "4f3c82b3ed3a95017a7738945b0b363993585230c08ef17bf10bc61b3cd90503",
+  "peak_mlx_memory_bytes": 17341614448,
+  "peak_rss_bytes_darwin": 5029412864
+}

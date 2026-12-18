@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "purpose": "Compiler-lab-owned MM0 control fixtures. Every admission checks them again with the pinned parser-enabled checker.",
+  "producer": {
+    "pin": "pins.json producer",
+    "derivation_output": "/nix/store/l2ris1bgr4y7lagsfmd1iaqkgar299w9-mm0-rs-0d414c0bfdaa",
+    "binary_sha256": "2af6a5a235529871c138529df45398c127c110f12ffb2dafa6f011f154b7534f",
+    "build": "nix-build nix/mm0-certificate.nix -A producer"
+  },
+  "fixtures": {
+    "sorry": {
+      "role": "An MMB proof stream with the Sorry opcode. The checker must reject it.",
+      "command": "mm0-rs compile sorry.mm1 sorry.mmb",
+      "files": {
+        "sorry.mm0": "d1791f190b0f0c2f78ad955634c9372e9be16ea932a1a09c5d23d60cca28bdc2",
+        "sorry.mm1": "22dc59fbdb86231dd862e3ab12c010453292e9a51c36fe67750cb3a194203373",
+        "sorry.mmb": "c1dac9c2727606f2c1be1c6f50127382c4389d0dfa815f69b6ac5d9bf2940481"
+      }
+    },
+    "oracle": {
+      "role": "A valid derivation from the declared arbitrary-proposition axiom oracle_any. Raw checking accepts it against its own specification.",
+      "command": "mm0-rs compile -W oracle.mm1 oracle.mmb",
+      "files": {
+        "oracle.mm0": "45d7f82ad99a9d1c82f5cff363d2ae02411c33f325d35edeae169402dd062a06",
+        "oracle.mm1": "a9fbe1a225fd5e7f9ea30f18bd30625cc83befb36f9069f9533a06b6536cbadd",
+        "oracle.mmb": "ebfe89fba0174dae6e6801744a4d4ebf1513c9325b003bda4c1122e3484ed292"
+      }
+    },
+    "oracle-named-sorry": {
+      "role": "The oracle proof checked against the same axiom renamed sorry. The pinned checker does not match axiom names, so raw checking accepts it too.",
+      "command": "No producer run. The specification reuses oracle.mmb.",
+      "files": {
+        "oracle-named-sorry.mm0": "f3644fd233c83674cef93d2370c3298fe320c2a833141572b9907c196aa2eebf",
+        "oracle.mmb": "ebfe89fba0174dae6e6801744a4d4ebf1513c9325b003bda4c1122e3484ed292"
+      }
+    },
+    "different": {
+      "role": "A valid proof of an unrelated theorem against its own specification.",
+      "command": "mm0-rs compile -W different.mm1 different.mmb",
+      "files": {
+        "different.mm0": "83ab9ef3f346fb5be56f1d587e5458c8d17b504b5fe104ce93496e8eb38b7062",
+        "different.mm1": "7bad34e2e32857d853c16bf66498a88b21ae128b7d72b8174c76527f84037e19",
+        "different.mmb": "71be574cef4fb04644853ee035e61a2552ecfffd423a23e669710ad511bd19de"
+      }
+    }
+  }
+}

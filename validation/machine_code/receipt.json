@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "3d9d143a93c6e47c872dec7c6f7732ad16400aac",
+  "issue": 275,
+  "source": {
+    "post": "https://sgiannopoulos.github.io/blog/machine-code-programming/",
+    "authors": ["George Xenos", "Sotiris Giannopoulos"],
+    "site_repo": "https://github.com/sgiannopoulos/sgiannopoulos.github.io",
+    "site_revision": "22dc86b4b31529fd082b1cd8c5c4b591edd8c0f8",
+    "license": "undeclared",
+    "logs_public": false
+  },
+  "artifact": {
+    "name": "wordcount.elf",
+    "bytes": 1368,
+    "sha256": "1a31da8675c3296197adc04f69fc70f0e8780c6873f9e3c1546a68dcd64e6614",
+    "source": "wordcount.c",
+    "source_sha256": "c58ab7bccba6448425a5eb6e9d9f3eb0a88dbeccd31aef501cadd2f79ba0637d",
+    "facts": "facts.json",
+    "facts_sha256": "8642e49316d320771c0b2cb549e89eb4f6eafbcd8595f6c520778786c667e7ec",
+    "compiler": "zig cc",
+    "compiler_version": "0.14.1",
+    "target": "x86_64-linux-musl",
+    "build": "zig cc -target x86_64-linux-musl -nostdlib -static -fno-stack-protector -fno-pie -no-pie -Os -Wl,--build-id=none -o wordcount.elf wordcount.c",
+    "file_output": "/workspace/git/compiler-lab/validation/machine_code/wordcount.elf: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped",
+    "header": {
+      "class": 2,
+      "data": 1,
+      "type": 2,
+      "machine": 62,
+      "entry": 16781796
+    }
+  },
+  "model_gate": {
+    "model": "gpt-6.1-sol",
+    "required_codex": "0.166.0",
+    "codex_present": true,
+    "codex_version": "codex-cli 0.167.0",
+    "available": false,
+    "attempted": false,
+    "reason": "The Codex CLI version is codex-cli 0.167.0, not 0.166.0."
+  },
+  "outcome": "unsupported",
+  "execution": "The ELF ran on x86-64 Linux (build-host).",
+  "runs": [
+    {
+      "stdin": "a b\nc\n",
+      "stdout": "2 3 6\n",
+      "exit_code": 0
+    },
+    {
+      "stdin": "one two three",
+      "stdout": "0 3 13\n",
+      "exit_code": 0
+    }
+  ],
+  "generated_at": "2026-11-23T04:10:00+00:00",
+  "host": {
+    "platform": "Linux-7.3.0-x86_64",
+    "machine": "x86_64",
+    "host": "build-host"
+  },
+  "limitations": [
+    "The named model and no-tools harness are not available.",
+    "The lab built the ELF and registered the facts before any model call.",
+    "The ELF ran on build-host. The two probes match the registered facts.",
+    "The facts are an authored rubric, not a proof of the ELF behavior.",
+    "The writing arm and hidden tests are out of scope.",
+    "The authors' unlicensed benign artifacts are not vendored.",
+    "The authors' malware sample is out of scope."
+  ]
+}

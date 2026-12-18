@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "issue": 264,
+  "checkout": {
+    "revision": "3390e1841f8c122762d54f88bdcd22ef8623c980",
+    "repository": "https://github.com/anvil-verifier/verus-tla"
+  },
+  "verus": "Verus\n  Version: 0.2026.11.02.8bf68ee\n  Profile: release\n  Platform: macos_aarch64\n  Toolchain: 1.99.1-aarch64-apple-darwin (overridden by environment variable RUSTUP_TOOLCHAIN)",
+  "checks": {
+    "lib": {
+      "exit": 0,
+      "verified": 2300,
+      "errors": 0,
+      "tail": [
+        "   Compiling verus_state_machines_macros v0.0.0-2026-11-01-0251 (https://github.com/verus-lang/verus.git?rev=8bf68ee741df833ea5d0fe6a2255126fdea87e47#8bf68ee7)",
+        "   Compiling verus_builtin_macros v0.0.0-2026-11-01-0251 (https://github.com/verus-lang/verus.git?rev=8bf68ee741df833ea5d0fe6a2255126fdea87e47#8bf68ee7)",
+        "    Checking verus_temporal_logic v0.1.0 (/workspace/git/compiler-lab/.tools/verus-tla)",
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 29.17s"
+      ]
+    },
+    "mutex_example": {
+      "exit": 0,
+      "verified": 143,
+      "errors": 0,
+      "tail": [
+        "verification results:: 141 verified, 0 errors",
+        "verification results:: 2 verified, 0 errors",
+        "    Checking verus_temporal_logic v0.1.0 (/workspace/git/compiler-lab/.tools/verus-tla)",
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.29s"
+      ]
+    },
+    "repair_example": {
+      "exit": 0,
+      "verified": 143,
+      "errors": 0,
+      "tail": [
+        "verification results:: 141 verified, 0 errors",
+        "verification results:: 2 verified, 0 errors",
+        "    Checking verus_temporal_logic v0.1.0 (/workspace/git/compiler-lab/.tools/verus-tla)",
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.39s"
+      ]
+    },
+    "cache_example": {
+      "exit": 101,
+      "verified": 146,
+      "errors": 3,
+      "tail": [
+        "507 |         assert forall |s: CacheState| #[trigger] q(n)(s) <==> (done()(s) || p((n - 1) as nat)(s)) by {",
+        "    |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ assertion failed",
+        "",
+        "error: could not compile `verus_temporal_logic` (bin \"cache_example\") due to 5 previous errors"
+      ]
+    },
+    "cache_protocol_example": {
+      "exit": 0,
+      "verified": 149,
+      "errors": 0,
+      "tail": [
+        "    = help: if you didn't mean to assume the antecedent, we're very curious to hear why! To tell us, please open an issue on the Verus issue tracker on github with the title `Don't always make assert forall assume the antecedent`. If no one opens such an issue, we'll soon change the behavior of Verus to always assume the antecedent of the outermost implication",
+        "",
+        "warning: `verus_temporal_logic` (bin \"cache_protocol_example\") generated 4 warnings",
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.44s"
+      ]
+    }
+  },
+  "control": {
+    "mutation": "assert(false) inside the first library proof body",
+    "outcome": {
+      "exit": 101,
+      "verified": 2299,
+      "errors": 1,
+      "tail": [
+        "130 |     assert forall |j| p.satisfied_by(#[trigger] ex.suffix(i).suffix(j)) by { assert(false) by { }",
+        "    |                                                                                     ^^^^^ assertion failed",
+        "",
+        "error: could not compile `verus_temporal_logic` (lib) due to 1 previous error"
+      ]
+    }
+  },
+  "passed": true,
+  "finding": "cache_example reports errors on this Verus build. The library, the mutex example, and the repair example verify. cache_protocol_example proves the four cache-protocol safety invariants through per-action preservation lemmas.",
+  "trusted": [
+    "Verus",
+    "the SMT solver shipped with Verus",
+    "vstd at the pinned revision"
+  ]
+}

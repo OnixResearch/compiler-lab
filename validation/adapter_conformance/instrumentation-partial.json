@@ -1,0 +1,34 @@
+{
+  "mode": "structured",
+  "transport": {
+    "status": "ok"
+  },
+  "process": {
+    "status": "exit",
+    "exit_code": 0
+  },
+  "cleanup": {
+    "status": "ok"
+  },
+  "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+  "artifact": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "tool": "sanitizer-21.1.8",
+  "trace": null,
+  "query": "q1",
+  "event": "e1",
+  "operation": {
+    "completed": true
+  },
+  "claim": {
+    "advisory": false
+  },
+  "domain": {
+    "defect": false
+  },
+  "isolation": {
+    "covered": true
+  },
+  "instrumentation": {
+    "status": "partial"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 206,
+  "checks": {
+    "flux": false,
+    "cargo_flux": false,
+    "liquid_fixpoint": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Flux, cargo-flux, or liquid-fixpoint toolchain is available.",
+    "No refinement contract or target manifest ran.",
+    "The exit code is not treated as verification evidence.",
+    "The default lanes stay unchanged."
+  ]
+}

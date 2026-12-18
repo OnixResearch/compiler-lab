@@ -1,0 +1,9 @@
+ngraph-ir/0 ngraph-i64/0
+subject authored d02e55f5f5e1a9fa000000000000000000000000000000000000000000000000 closure -
+slot input i64
+slot input i64
+%0 = input 0
+%1 = input 1
+%2 = i64.xor %1 %0
+%3 = i64.xor %0 %2
+out %3

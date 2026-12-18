@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "issue": 73,
+  "family": "native-artifact",
+  "mode": "report-only",
+  "outcome": "pass",
+  "command": "./target/debug/compiler-lab validate assembly-proof --proofs-root .tools/assembly-proof-checker --recheck runs/assembly-proof-scalar-recheck/recheck --out /tmp/native-recheck-full2 --timeout-ms 3000000 --max-storage-mib 2048 --min-free-mib 0",
+  "report": "validation/assembly-evidence/native-recheck-report.json",
+  "report_sha256": "318b652d67e7b0d2e287076a9882d29417e452bfaf2a4d25d43d885b523b8709",
+  "claim": "universal-lab-eval-result-termination-abi-event-memory-v2",
+  "proof_domain": "Every pair of 64-bit inputs and every model state under the retained ISA-specific valid-call preconditions. The exact theorem defines code, stack, return, ABI, and memory assumptions. Buffered claims fix input contents and initially zero output words. Their input, output, code, and stack ranges are separate. The theorem states the return word and every output word. The total execution relation must close every path. An invariant proof applies the search bound to each finite proof block, not each complete execution.",
+  "results": [
+    {
+      "outcome": "pass",
+      "identity": "18ae7a2cc89a65027c643900efda190276505b017c9348217d54c900bb10c9e6",
+      "kernel_runs": 2,
+      "controls": 35
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "checked_at": "2026-10-31",
+  "kind": "isolated_real_compiler_experiment",
+  "fixture": "scalar.json",
+  "artifacts": ".tools/llvm-translation-experiment",
+  "note": "This experiment does not replace the integrated command smoke checks. The parent owns shared Cargo verification.",
+  "tools": {
+    "alive_tv": {"source_revision": "913e1556032ee70a9ebf147b5a0c7e10086b7490", "llvm": "21.1.8", "sha256": "d1822308f8d2877e973dd51f9194cbdb7efd233b898bfee5801d94abaeca572d"},
+    "rustc": {"release": "1.92.0", "commit": "ded5c06cf21d2b93bffd5d884aa6e96934ee4234", "llvm": "21.1.3", "sha256": "12cab30aa9890d54445e29149a1e82d18fbe457de12801bd11bbe7e5e7fe33a0"},
+    "clang": {"release": "21.1.8", "sha256": "3c7c4adf62a892c612c843fc924fee4d8a2206602cdaccbbb121fd50f0b12453"},
+    "opt": {"release": "21.1.8", "sha256": "bb1629495570e9121bc431e5c3f2a54bffa14c0cbf1cd713f23de9ed42116939"}
+  },
+  "sources": {
+    "probe.rs": {"sha256": "dc8077de15ba7b4bcc9e2734df3b166c414efe01350568c297bcce0eda1ac84a", "text": "#![no_std]\n#[unsafe(no_mangle)]\n#[inline(never)]\npub extern \"C\" fn compiler_lab_probe(mut x: u64, y: u64) -> u64 {\n    x = x.wrapping_shl(((y ^ 47u64) & 63) as u32);\n    x ^ y.rotate_left(17)\n}\n"},
+    "probe.c": {"sha256": "97a0dc10a06f71fcc1055020a6eba26b1a0348defd5afa1cc9760ab1f71312b7", "text": "#include <stdint.h>\nstatic __attribute__((always_inline)) inline uint64_t rotl64(uint64_t value, uint32_t shift) {\n    uint32_t amount = shift & 63u;\n    if (amount == 0u) return value;\n    return (value << amount) | (value >> (64u - amount));\n}\n__attribute__((noinline)) uint64_t compiler_lab_probe(uint64_t x, uint64_t y) {\n    x = x << ((y ^ UINT64_C(47)) & 63u);\n    return x ^ rotl64(y, 17);\n}\n"}
+  },
+  "compile_flags": {
+    "rust_O0": "--edition=2024 --crate-type=lib --crate-name=compiler_lab_probe --emit=llvm-ir -Cpanic=abort -Coverflow-checks=false -Cdebug-assertions=false -Ccodegen-units=1 -Copt-level=0 -Cno-prepopulate-passes",
+    "rust_O2": "--edition=2024 --crate-type=lib --crate-name=compiler_lab_probe --emit=llvm-ir -Cpanic=abort -Coverflow-checks=false -Ccodegen-units=1 -Copt-level=2",
+    "c_O0": "-std=c11 -S -emit-llvm -fno-discard-value-names -O0 -Xclang -disable-O0-optnone",
+    "c_O2": "-std=c11 -S -emit-llvm -fno-discard-value-names -O2",
+    "rust_source_expansion": "opt -S -passes=always-inline,mem2reg rust-O0-nodebug.ll -o rust-O0-inline.ll",
+    "rust_concrete_domain": "Only the two entry parameters gain noundef in rust-O0-inline.ll. This corresponds to concrete u64 Rust ABI arguments."
+  },
+  "alive_flags": "-func=compiler_lab_probe -always-verify -disable-undef-input -disable-poison-input -src-unroll=33 -tgt-unroll=33",
+  "correct_results": {
+    "c": {"source": "c-O0.ll", "source_sha256": "a77c51be1b27c6fbbf03a3148ed3c844ee6e73b81432d1f14fa9a8ec474c5400", "target_before_fault": "c-O2.ll", "stdout": "Transformation seems to be correct!\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors"},
+    "rustc": {"source": "rust-O0-inline.ll", "source_sha256": "c47e8ed0b76e960fcdb8ae92daa7e8105fc4ce58f5ad58f741acd5f648ed77b3", "target_before_fault": "rust-O2.ll", "target_before_fault_sha256": "28232755075aa899a2d331e36eba2b13fe63d0fa9070b38d89c3859b64b93fb5", "stdout": "Transformation seems to be correct!\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors", "trusted_boundary": "ABI precondition and official LLVM helper expansion. This is not a raw-IR refinement result for poison inputs."}
+  },
+  "fault_results": {
+    "change": "Replace one actual O2 masked shl instruction with lshr. Keep the mask and every other instruction unchanged.",
+    "inputs": [4, 0],
+    "alive_stdout": "Transformation doesn't verify!\nERROR: Value mismatch",
+    "c_counterexample": "i64 noundef %x = #x0000000000000004 (4)\ni64 noundef %y = #x0000000000000000 (0)",
+    "rust_counterexample": "i64 noundef %#0 = #x0000000000000004 (4)\ni64 noundef %y = #x0000000000000000 (0)",
+    "c_target_sha256": "eeb88a984801167bf972967d3ea89bb5bf5b64315f6d1fbb2a36d9c83b2f2040",
+    "rust_target_sha256": "c86b53962ca758536811ab771c5a7f1e830d82448887dc9bf057882c8037a007",
+    "reference": 562949953421312,
+    "c_native_O0": 562949953421312,
+    "c_native_O2": 0,
+    "rust_native_O0": 562949953421312,
+    "rust_native_O2": 0,
+    "native_commands": [
+      "clang -O0 c-O0.ll replay.c -o native-O0",
+      "clang -O2 c-O2.ll replay.c -o native-O2",
+      "clang -O0 rust-O0-nodebug.ll replay.c -o rust-native-O0",
+      "clang -O2 rust-O2.ll replay.c -o rust-native-O2"
+    ],
+    "c_native_O0_sha256": "c78837dde3a86bfa0de546c0cde387c4ccf5025ec23dbcc1b335335593e46dbf",
+    "c_native_O2_sha256": "e55c1ed42b63e67fd1d5426e89ce8e9bb62b23dd935116547ffc6e0950c1868f",
+    "rust_native_O0_sha256": "c2267667386c62c38394ca2b89d1e83013a5093699fe1a7cf14172908548d0bd",
+    "rust_native_O2_sha256": "6dfb906472474b50ec647897abe04391f2599f24d0c12d865950da71afc41b81",
+    "finding": false,
+    "outcome": "reproduced"
+  },
+  "raw_rust_observation": {
+    "outcome": "unproved",
+    "stdout": "Transformation doesn't verify!\nERROR: Parameter attributes not refined",
+    "reason": "O0 omits noundef and retains core helper calls. O2 adds noundef. The concrete ABI and helper preparation are explicit trust boundaries."
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 211,
+  "initial": {
+    "A": 1,
+    "B": 2
+  },
+  "observed": {
+    "A": 2,
+    "B": 3
+  },
+  "independent_schedules": {
+    "reads_first": {
+      "order": [
+        "read_a",
+        "read_b",
+        "write_a",
+        "write_b"
+      ],
+      "final": {
+        "A": 2,
+        "B": 3
+      },
+      "frame_matches": true,
+      "sha256": "7b5bf55def27d7d9051d6bfa3d5a59277f3834066794a34c14b1b16ec5110417"
+    },
+    "interleaved": {
+      "order": [
+        "read_a",
+        "write_a",
+        "read_b",
+        "write_b"
+      ],
+      "final": {
+        "A": 2,
+        "B": 3
+      },
+      "frame_matches": true,
+      "sha256": "7b5bf55def27d7d9051d6bfa3d5a59277f3834066794a34c14b1b16ec5110417"
+    },
+    "reversed": {
+      "order": [
+        "read_b",
+        "read_a",
+        "write_b",
+        "write_a"
+      ],
+      "final": {
+        "A": 2,
+        "B": 3
+      },
+      "frame_matches": true,
+      "sha256": "7b5bf55def27d7d9051d6bfa3d5a59277f3834066794a34c14b1b16ec5110417"
+    }
+  },
+  "controls": {
+    "write_a_before_read": {
+      "order": [
+        "write_a",
+        "read_a",
+        "read_b",
+        "write_b"
+      ],
+      "final": {
+        "A": 1,
+        "B": 3
+      },
+      "detected": true
+    }
+  },
+  "outcome": "pass"
+}

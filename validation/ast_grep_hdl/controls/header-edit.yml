@@ -1,0 +1,7 @@
+id: header-edit
+language: systemverilog
+severity: hint
+message: Replace the frozen module.
+rule:
+  kind: module_declaration
+fix: "module other_name()"

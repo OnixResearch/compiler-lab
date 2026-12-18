@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "check": "CacheDecisionRun",
+  "command": [
+    "/workspace/compiler-lab/.tools/veil-276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake",
+    "env",
+    "lean",
+    "--load-dynlib=/workspace/compiler-lab/.tools/veil-276/source/.lake/packages/cvc5/.lake/build/lib/libcvc5_cvc5.so",
+    "Check/CacheDecisionRun.lean"
+  ],
+  "exit_code": 0,
+  "elapsed_ms": 12036,
+  "max_rss_kib": 1772292,
+  "peak_rss_kib": 1662112,
+  "stdout": "\u2705 No violation (explored 583 states)\n\u2705 No violation (explored 548 states)\n\u2705 No liveness violation (checked 1 properties, explored 583 product states)\n",
+  "temporal_check": true,
+  "panic_after_verdict": false,
+  "violated": false,
+  "trusted_smt_goals": null,
+  "source": "/workspace/compiler-lab/.tools/veil-276/source/Check/CacheDecisionRun.lean",
+  "source_sha256": "9a013544aaa7a0b24bd3e75ab5bc719d6f38073f17905b257ea671600e4d41e4"
+}

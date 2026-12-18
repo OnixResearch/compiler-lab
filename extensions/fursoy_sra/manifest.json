@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-fursoy-sra-source-closure",
+  "candidate": {
+    "repository": "https://github.com/FURSOY/fursoy-cpu",
+    "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+    "license": "Apache-2.0"
+  },
+  "files": [
+    {
+      "path": "upstream/LICENSE",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/LICENSE",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "040098646a312b3290cfe1964f11f0bbf10a72ef4f83c50aaa43166ad3eb290a"
+    },
+    {
+      "path": "upstream/fursoy_s1_pkg.sv",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/rtl/core/fursoy_s1_pkg.sv",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "eccfd362c7b1454518b027d8b6fc5cb2c60e82e67760d4a8e68d074a95ac7905"
+    },
+    {
+      "path": "upstream/fursoy_s1_alu.sv",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/rtl/core/fursoy_s1_alu.sv",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "59ea55431eec46b254c09cfc40283ba6e68ee8d37485b55ca4b5281aad106d0d"
+    }
+  ],
+  "contract": "fursoy-signed-shifts-rv64-v1",
+  "top": "signed_scale",
+  "parameters": {},
+  "operations": {
+    "sra": "ALU_SRA",
+    "sraw": "ALU_SRAW"
+  },
+  "claim": "Separate all-input SRA and SRAW obligations with finite samples and concrete witness replay."
+}

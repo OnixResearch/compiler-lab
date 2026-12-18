@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "issue": 258,
+  "upstream": {
+    "paper": "https://arxiv.org/abs/2611.17672",
+    "source": "not published at the run",
+    "status": "blocked",
+    "model": "buildlog tiny reference"
+  },
+  "host": {
+    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64"
+  },
+  "tools": {
+    "clang": "clang version 21.1.8",
+    "zig": "0.14.1",
+    "wasmtime": "wasmtime 46.0.1"
+  },
+  "facts": {
+    "tools": [
+      {
+        "name": "clang",
+        "targets": [
+          "arm64-macos"
+        ],
+        "can_cross": false,
+        "version": "clang version 21.1.8"
+      },
+      {
+        "name": "zig",
+        "targets": [
+          "wasm32-wasi"
+        ],
+        "can_cross": true,
+        "version": "0.14.1"
+      }
+    ],
+    "packages": {
+      "generator": [
+        "1"
+      ],
+      "runtime": [
+        "46.0.1"
+      ]
+    },
+    "probes": {
+      "clang": "clang version 21.1.8",
+      "zig": "0.14.1"
+    },
+    "preferences": {
+      "speed": [
+        "-O2"
+      ],
+      "size": [
+        "-Os"
+      ]
+    }
+  },
+  "request": {
+    "host": "arm64-macos",
+    "target": "wasm32-wasi",
+    "preference": "speed",
+    "packages": {
+      "generator": "1",
+      "runtime": "46.0.1"
+    }
+  },
+  "positive": {
+    "derivation": {
+      "kind": "derivation",
+      "tool": "zig",
+      "flags": [
+        "-O2"
+      ],
+      "packages": {
+        "generator": "1",
+        "runtime": "46.0.1"
+      },
+      "cache_key": "978434febaf88c08b06a1951cb55f5f1e834c939dc2a767a3aad0b906ac8ad7a",
+      "reason": "One eligible tool and one version for every package."
+    },
+    "build": {
+      "generator_build": {
+        "command": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang -O2 -o generator generator.c",
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "elapsed_ms": 148.367
+      },
+      "generator_run": {
+        "command": "/workspace/git/compiler-lab/runs/buildlog-reference-2/generator",
+        "exit_code": 0,
+        "stdout": "#include <stdio.h>\nint main(void){ puts(\"buildlog:42\"); return 0; }\n",
+        "stderr": "",
+        "elapsed_ms": 203.299
+      },
+      "target_build": {
+        "command": "/nix/store/qbcn45968d409q7irfjsh1n871p491fb-zig-0.14.1/bin/zig cc -target wasm32-wasi -O2 -o target.wasm target.c",
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "elapsed_ms": 7442.121
+      },
+      "wasm_run": {
+        "command": "/nix/store/kfda6jwhrj9myl62vk29xni0qibvchgy-wasmtime-46.0.1/bin/wasmtime target.wasm",
+        "exit_code": 0,
+        "stdout": "buildlog:42\n",
+        "stderr": "",
+        "elapsed_ms": 14.733
+      },
+      "host_build": {
+        "command": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang -O2 -o target-host target.c",
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "elapsed_ms": 113.658
+      },
+      "host_run": {
+        "command": "/workspace/git/compiler-lab/runs/buildlog-reference-2/target-host",
+        "exit_code": 0,
+        "stdout": "buildlog:42\n",
+        "stderr": "",
+        "elapsed_ms": 147.941
+      },
+      "target_source_sha256": "cb0074049b3880adc615610879592f726a0a3bf9d9cb1902bf170e1bf8f86b2a",
+      "target_wasm_sha256": "8475d1b75166ea1bcfa686ee77c746e538c90f376cd9799324d6593ca0eba910",
+      "expected_stdout": "buildlog:42\n",
+      "wasm_match": true,
+      "host_match": true
+    },
+    "outcome": "pass"
+  },
+  "negatives": [
+    {
+      "name": "two-eligible-tools",
+      "expect": "ambiguous",
+      "observed": "ambiguous",
+      "match": true,
+      "reason": "Two tools are eligible: ['zig', 'zig-alt']."
+    },
+    {
+      "name": "two-package-versions",
+      "expect": "conflict",
+      "observed": "conflict",
+      "match": true,
+      "reason": "Package runtime has versions ['46.0.1', '47.0.0']."
+    },
+    {
+      "name": "stale-tool-probe",
+      "expect": "stale",
+      "observed": "stale",
+      "match": true,
+      "reason": "The zig probe is 0.14.0, not 0.14.1."
+    },
+    {
+      "name": "host-target-inversion",
+      "expect": "invalid",
+      "observed": "invalid",
+      "match": true,
+      "reason": "Only a non-cross tool supports the target."
+    }
+  ],
+  "cache": {
+    "fresh_key": "978434febaf88c08b06a1951cb55f5f1e834c939dc2a767a3aad0b906ac8ad7a",
+    "repeat": "hit",
+    "stale_probe": "miss",
+    "changed_preference": {
+      "key": "0b14a25ed5108fc77e6913dffa6e561094155cf3a805cccfe5c4956946c77849",
+      "flags": [
+        "-Os"
+      ],
+      "distinct": true
+    }
+  },
+  "substitution": {
+    "build_exit_code": 0,
+    "stdout": "buildlog:wrong\n",
+    "source_sha256": "f506364574cb4ef5aa61580ff685cd9eae4913f8814e46c6c800960e6f21090d",
+    "source_matches_derivation": false,
+    "match": false
+  },
+  "missing_source": {
+    "exit_code": 1,
+    "stderr": "target.c:1:1: error: CacheCheckFailed\n",
+    "detected": true
+  },
+  "outcome": "pass",
+  "limitations": [
+    "The upstream buildlog artifact is not published.",
+    "The model covers one host generator and one target build.",
+    "The model omits CMake and Meson parity because the fixture has no such configuration.",
+    "The target is wasm32-wasi, not a native cross target.",
+    "The wall times are descriptive, not performance claims.",
+    "The default lanes stay unchanged."
+  ]
+}

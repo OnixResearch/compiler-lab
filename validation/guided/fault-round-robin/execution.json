@@ -1,0 +1,16 @@
+{
+  "status": "failure",
+  "exit_code": 1,
+  "termination": {
+    "schema": 1,
+    "state": {
+      "kind": "exit",
+      "code": 1
+    }
+  },
+  "stdout": "",
+  "stderr": "deliberate compiler fault\n",
+  "stdout_utf8": true,
+  "stderr_utf8": true,
+  "elapsed_ms": 16
+}

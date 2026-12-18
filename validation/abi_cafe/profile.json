@@ -1,0 +1,26 @@
+{
+  "schema": "compiler-lab.abi-cafe-profile/v1",
+  "target": "aarch64-apple-darwin",
+  "abi": "AAPCS64 Darwin",
+  "convention": "c",
+  "repr": "c",
+  "interface": "tests/profile.kdl",
+  "interface_sha256": "8e7dc005406613c0a3c42e266531bd5a09d1102a70723417ad28ab00a27cc30d",
+  "layouts": {"Pair": 16, "Triple": 24},
+  "toolchains": ["cc", "rustc"],
+  "pairs": ["cc_calls_rustc", "rustc_calls_cc"],
+  "generator": "graffiti",
+  "writer": "harness",
+  "tests": ["profile"],
+  "functions": ["make_pair", "sum_pair", "make_triple", "nine_args"],
+  "tool": {"name": "abi-cafe", "version": "1.1.0"},
+  "limits": [
+    "The profile covers initialized integer arguments and repr(C) records on one host target.",
+    "The cc toolchain is the host C compiler named cc.",
+    "The negative control checks the lane's admission of ABI Cafe's recorded values, not a new ABI disagreement.",
+    "The generated wrappers, objects, static libraries, and executables are retained. The linker options are the ABI Cafe invocation.",
+    "The value control is a hand-written C caller and Rust callee with a wrong returned value.",
+    "The value control is the minimized failing pair. The runner retains and replays it without ABI Cafe.",
+    "The result is sampled evidence, not a universal ABI proof."
+  ]
+}

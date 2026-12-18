@@ -1,0 +1,6 @@
+delimiter $ ( ) $;
+provable sort wff;
+term desired: wff;
+-- This arbitrary-proposition axiom proves every formula.
+axiom oracle_any (p: wff): $ p $;
+theorem forged: $ desired $;

@@ -1,0 +1,5 @@
+(lang dune 3.23)
+(using rocq 0.13)
+(name rocq-oss-fuzz-theorems-core)
+(package
+ (name rocq-oss-fuzz-theorems-core))

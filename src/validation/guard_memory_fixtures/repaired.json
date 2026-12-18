@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "name": "guarded-repaired",
+  "arrays": [
+    {
+      "name": "data",
+      "base": 4096,
+      "len": 16,
+      "element_size": 8,
+      "classification": "secret"
+    },
+    {
+      "name": "probe",
+      "base": 8192,
+      "len": 8,
+      "element_size": 8,
+      "classification": "secret"
+    }
+  ],
+  "public": {
+    "sentinel": 999
+  },
+  "ops": [
+    { "op": "input", "dst": 0, "value": "index" },
+    { "op": "input", "dst": 1, "value": "sentinel" },
+    { "op": "load", "id": 1, "dst": 2, "array": "data", "index": 0, "guard": null },
+    {
+      "op": "require",
+      "guard": { "id": "allowed", "index": 0, "bound": 8, "polarity": "less" }
+    },
+    {
+      "op": "load",
+      "id": 2,
+      "dst": 3,
+      "array": "probe",
+      "index": 2,
+      "guard": { "id": "allowed", "index": 0, "bound": 8, "polarity": "less" }
+    },
+    {
+      "op": "select",
+      "dst": 4,
+      "guard": { "id": "allowed", "index": 0, "bound": 8, "polarity": "less" },
+      "yes": 3,
+      "no": 1
+    },
+    { "op": "add", "dst": 5, "lhs": 4, "rhs": 5 }
+  ],
+  "output": 5
+}

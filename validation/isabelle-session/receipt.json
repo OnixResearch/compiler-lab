@@ -1,0 +1,17 @@
+{
+  "isabelle": "2025-2",
+  "isabelle_store": "/nix/store/zmwfmgzcci8x8vy4ijp4qcl88wfcp71h-isabelle-2025-2",
+  "afp_tag": "Isabelle2025-2",
+  "afp_sessions": [
+    "Word_Lib",
+    "Native_Word"
+  ],
+  "session": "WebAssembly_Dev",
+  "source": "WasmCert-Isabelle d9b4659c8b38879a5fc7e0213950751a61091908",
+  "options": [
+    "quick_and_dirty"
+  ],
+  "outcome": "pass",
+  "limit": "The session enables quick_and_dirty, so the build does not check the soundness proofs soundly.",
+  "command": "isabelle build -d afp-wordlib -d afp-native -d WebAssembly -b WebAssembly_Dev"
+}

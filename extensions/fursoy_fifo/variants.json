@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "variants": [
+    {
+      "name": "original",
+      "edits": [],
+      "expected": {"1": "pass", "2": "pass", "3": "pass"},
+      "target_property": null
+    },
+    {
+      "name": "pointer",
+      "edits": [
+        {
+          "old": "if (pop) read_ptr <= advance(read_ptr);",
+          "new": "if (pop) read_ptr <= '0;",
+          "count": 1
+        }
+      ],
+      "expected": {"1": "pass", "2": "fail", "3": "fail"},
+      "target_property": "fifo-order"
+    },
+    {
+      "name": "count",
+      "edits": [
+        {
+          "old": "2'b10: count <= count + 1'b1;",
+          "new": "2'b10: ;",
+          "count": 1
+        }
+      ],
+      "expected": {"1": "fail", "2": "fail", "3": "fail"},
+      "target_property": "occupancy-bound"
+    },
+    {
+      "name": "order",
+      "edits": [
+        {
+          "old": "assign out_data_o = out_valid_o ? mem[read_ptr] : '0;",
+          "new": "assign out_data_o = out_valid_o ? mem[write_ptr] : '0;",
+          "count": 1
+        }
+      ],
+      "expected": {"1": "pass", "2": "fail", "3": "fail"},
+      "target_property": "fifo-order"
+    },
+    {
+      "name": "stalled-data",
+      "edits": [
+        {
+          "old": "assign out_data_o = out_valid_o ? mem[read_ptr] : '0;",
+          "new": "assign out_data_o = out_valid_o ? in_data_i : '0;",
+          "count": 1
+        }
+      ],
+      "expected": {"1": "fail", "2": "fail", "3": "fail"},
+      "target_property": "stable-stalled-output"
+    },
+    {
+      "name": "flush",
+      "edits": [
+        {
+          "old": "if (rst_i || flush_i) begin",
+          "new": "if (rst_i) begin",
+          "count": 1
+        }
+      ],
+      "expected": {"1": "fail", "2": "fail", "3": "fail"},
+      "target_property": "reset-flush"
+    }
+  ]
+}

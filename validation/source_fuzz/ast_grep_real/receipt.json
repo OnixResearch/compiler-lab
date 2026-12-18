@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "issue": 109,
+  "outcome": "pass",
+  "engine": {
+    "path": ".tools/bin/ast-grep",
+    "version": "ast-grep 0.51.3",
+    "blake3": "6981a048fbdc8e3ca48b6f229fdf489b91fd97c93aaba0544eb67055992ddee5"
+  },
+  "rules": {
+    "root": "validation/ast_grep/rules",
+    "digest": "ce2752b1fedce08b481dacfeb6431c46cf1a28456abb92990bb4318d0232d2fb",
+    "ids": [
+      "eq-to-ne",
+      "gt-to-ge",
+      "lt-to-le",
+      "ne-to-eq",
+      "shift-left-to-right",
+      "shift-right-to-left"
+    ]
+  },
+  "fixture": {
+    "manifest_sha256": "c09dd0b7df49b7c868ec6ab695e6b6fd037735b942badf4b1fbb20b2300fa4d4",
+    "seeds": [
+      {
+        "id": "shifts",
+        "sha256": "5e6b9c11afb20bd33dc32be90515b5513bb426864ef6d5933480fe84cfc68b61"
+      },
+      {
+        "id": "comparisons",
+        "sha256": "da288f2fc10c693952ff5b666768c4a59b70dc660f6759dd36f98ec102d53165"
+      }
+    ]
+  },
+  "campaigns": {
+    "ast_grep": {
+      "command": "./target/debug/compiler-lab validate source-fuzz --out runs/source-fuzz-ast-real campaign --manifest validation/source_fuzz/ast_grep_real/manifest.json --ast-grep .tools/bin/ast-grep --ast-grep-rules validation/ast_grep/rules --trials 8 --seed 1",
+      "trials": 8,
+      "seed": 1,
+      "screens": [
+        {
+          "seed": "shifts",
+          "eligible": true
+        },
+        {
+          "seed": "comparisons",
+          "eligible": true
+        }
+      ],
+      "outcome": "pass",
+      "edits": 8,
+      "edits_by_rule": {
+        "eq-to-ne": 1,
+        "gt-to-ge": 1,
+        "ne-to-eq": 2,
+        "shift-left-to-right": 4
+      },
+      "ordinary_rejections": 0
+    },
+    "syn": {
+      "command": "./target/debug/compiler-lab validate source-fuzz --out runs/source-fuzz-syn-real campaign --manifest validation/source_fuzz/ast_grep_real/manifest.json --structural-operators --trials 8 --seed 1",
+      "trials": 8,
+      "seed": 1,
+      "screens": [
+        {
+          "seed": "shifts",
+          "eligible": true
+        },
+        {
+          "seed": "comparisons",
+          "eligible": true
+        }
+      ],
+      "outcome": "pass",
+      "edits": 20,
+      "ordinary_rejections": 0
+    }
+  },
+  "replay": {
+    "trials": 8,
+    "seed": 1,
+    "mutations_match": true
+  },
+  "controls": [
+    "Both seeds are eligible in both providers.",
+    "All 16 compiled trials pass syntax admission and compilation.",
+    "The ast-grep provider applies one rule edit per trial.",
+    "The syn provider applies one to four expression edits per trial.",
+    "The pilot is compile-only and reports no defect."
+  ],
+  "limits": [
+    "The fixture holds two tiny library seeds.",
+    "The comparison uses one sampling seed and eight trials.",
+    "Candidate distributions differ because the providers enumerate different edits.",
+    "The pilot does not measure defect discovery or coverage."
+  ]
+}

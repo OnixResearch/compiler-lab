@@ -1,0 +1,518 @@
+{
+  "schema": 1,
+  "issue": 108,
+  "tool": {
+    "path": "/nix/store/p906bx3nc5226s5l4z5ncacclqjwg8r7-ast-grep-0.51.3/bin/ast-grep",
+    "version": "ast-grep 0.51.3",
+    "sha256": "8e8645f2942304aeb360ff53dcec45c4f7134d49581b530ead2a8e9d42d466fd",
+    "language": "Rust"
+  },
+  "rules": {
+    "root": "/workspace/git/compiler-lab/validation/ast_grep/rules",
+    "ids": [
+      "eq-to-ne",
+      "gt-to-ge",
+      "lt-to-le",
+      "ne-to-eq",
+      "shift-left-to-right",
+      "shift-right-to-left"
+    ],
+    "digest": "ce2752b1fedce08b481dacfeb6431c46cf1a28456abb92990bb4318d0232d2fb"
+  },
+  "corpus": {
+    "root": "/workspace/git/compiler-lab/validation/ast_grep/corpus",
+    "files": [
+      {
+        "path": "comparisons.rs",
+        "sha256": "da288f2fc10c693952ff5b666768c4a59b70dc660f6759dd36f98ec102d53165",
+        "bytes": 160
+      },
+      {
+        "path": "negative.rs",
+        "sha256": "d5f4cbabd1e693df3215713c1bd45eb84af086cfa18ea6720051fb6e1bdce8d5",
+        "bytes": 157
+      },
+      {
+        "path": "shifts.rs",
+        "sha256": "5e6b9c11afb20bd33dc32be90515b5513bb426864ef6d5933480fe84cfc68b61",
+        "bytes": 130
+      },
+      {
+        "path": "unicode.rs",
+        "sha256": "ae19a5f99d1d2aa74d09df942a8aae66fa24bd3f44423120b6b8b326d17741be",
+        "bytes": 109
+      }
+    ]
+  },
+  "expected_identity": {
+    "path": "validation/ast_grep/receipt.json",
+    "match": true,
+    "problems": []
+  },
+  "settings": {
+    "timeout_ms": 30000,
+    "max_candidates": 16,
+    "max_source_bytes": 65536
+  },
+  "fixtures": {
+    "status": "pass",
+    "rules": {
+      "eq-to-ne": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "gt-to-ge": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "lt-to-le": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "ne-to-eq": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "shift-left-to-right": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "shift-right-to-left": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      }
+    },
+    "problems": []
+  },
+  "scans": [
+    {
+      "file": "comparisons.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "comparisons.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "comparisons.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "comparisons.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "comparisons.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "comparisons.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "negative.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "negative.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "negative.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "negative.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "negative.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "negative.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 3
+    },
+    {
+      "file": "shifts.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "unicode.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "unicode.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "unicode.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "unicode.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "unicode.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "unicode.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    }
+  ],
+  "candidates": [
+    {
+      "kind": "candidate",
+      "id": "comparisons.rs:64:70:eq-to-ne",
+      "rule": "eq-to-ne",
+      "file": "comparisons.rs",
+      "start": 64,
+      "end": 70,
+      "matched_start": 64,
+      "matched_end": 70,
+      "original_sha256": "9208254b5f8a8481376dd121a6de35a219435d80c1e200f6ab40d6b8356d67bf",
+      "replacement": "a != b",
+      "replacement_sha256": "7e88047a36603238b73ca1782d50305f89ab6a6d9421806e2e440e80aaa18d6d",
+      "source_sha256": "da288f2fc10c693952ff5b666768c4a59b70dc660f6759dd36f98ec102d53165",
+      "candidate_sha256": "e78de6e8451dda63da698509f7bdf456ccef635ffd4c616eb5be084d7a1176e8",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "comparisons.rs:72:78:ne-to-eq",
+      "rule": "ne-to-eq",
+      "file": "comparisons.rs",
+      "start": 72,
+      "end": 78,
+      "matched_start": 72,
+      "matched_end": 78,
+      "original_sha256": "7e88047a36603238b73ca1782d50305f89ab6a6d9421806e2e440e80aaa18d6d",
+      "replacement": "a == b",
+      "replacement_sha256": "9208254b5f8a8481376dd121a6de35a219435d80c1e200f6ab40d6b8356d67bf",
+      "source_sha256": "da288f2fc10c693952ff5b666768c4a59b70dc660f6759dd36f98ec102d53165",
+      "candidate_sha256": "e4b00eb2392b54decbee5ae9ebe9d212e914b61dd8c98cbbb28e477d7059c1ac",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "comparisons.rs:80:85:lt-to-le",
+      "rule": "lt-to-le",
+      "file": "comparisons.rs",
+      "start": 80,
+      "end": 85,
+      "matched_start": 80,
+      "matched_end": 85,
+      "original_sha256": "efe1e5c7656bf0ba9071ab2814faa7d809934e0a0c3d880be822277781b94a22",
+      "replacement": "a <= b",
+      "replacement_sha256": "92dd079c741d2a95238a86c512a0e83f3c978225c0d9477e704dfd85c87a5fe0",
+      "source_sha256": "da288f2fc10c693952ff5b666768c4a59b70dc660f6759dd36f98ec102d53165",
+      "candidate_sha256": "3e184b9acfe1f11fc8c58009d631434c8ed4723aab86e7041e2552e8b2c04006",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "comparisons.rs:142:147:gt-to-ge",
+      "rule": "gt-to-ge",
+      "file": "comparisons.rs",
+      "start": 142,
+      "end": 147,
+      "matched_start": 142,
+      "matched_end": 147,
+      "original_sha256": "1c6424d9a7209f816db1bfe4c8a0963dbfa5e9721ffe0cf3ae9c0ffc7129c0c4",
+      "replacement": "a >= b",
+      "replacement_sha256": "05b9c5f007cbaa569f393fe4d367186f255cbf6dc3a0b110e7e9b38458150564",
+      "source_sha256": "da288f2fc10c693952ff5b666768c4a59b70dc660f6759dd36f98ec102d53165",
+      "candidate_sha256": "b9a0debc3ddcd1bfa9e777fba614e65bca28390339718ce654ff7bcbfefa4d2a",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "shifts.rs:41:47:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "shifts.rs",
+      "start": 41,
+      "end": 47,
+      "matched_start": 41,
+      "matched_end": 47,
+      "original_sha256": "79ea421b940c347409cf3b94e873c3a5f4b7ca60ec5083e5e791ae3c00bd43fc",
+      "replacement": "a >> b",
+      "replacement_sha256": "7ae57d0c2d30db3a0448a8176772170aebe1c71c43a7845d7d5f6a7a51640696",
+      "source_sha256": "5e6b9c11afb20bd33dc32be90515b5513bb426864ef6d5933480fe84cfc68b61",
+      "candidate_sha256": "07965a8a705f53643b64a0ef1629ae0bc2ccbaabc51923ce0914d5657d615cfd",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "shifts.rs:52:58:shift-right-to-left",
+      "rule": "shift-right-to-left",
+      "file": "shifts.rs",
+      "start": 52,
+      "end": 58,
+      "matched_start": 52,
+      "matched_end": 58,
+      "original_sha256": "7ae57d0c2d30db3a0448a8176772170aebe1c71c43a7845d7d5f6a7a51640696",
+      "replacement": "a << b",
+      "replacement_sha256": "79ea421b940c347409cf3b94e873c3a5f4b7ca60ec5083e5e791ae3c00bd43fc",
+      "source_sha256": "5e6b9c11afb20bd33dc32be90515b5513bb426864ef6d5933480fe84cfc68b61",
+      "candidate_sha256": "39eab9d382175ff1cc7c4bf06e632308792e3b8c132a4e9df52b72a66b10f7db",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "shifts.rs:114:127:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "shifts.rs",
+      "start": 114,
+      "end": 127,
+      "matched_start": 114,
+      "matched_end": 127,
+      "original_sha256": "8ea98a1b7d1cbe2cc0cfbde45629e24845d737a78946a44eaff6927b916b5830",
+      "replacement": "(a << b) >> c",
+      "replacement_sha256": "557e56abfbde9c09ff2806e07dd1b3366e7e67d69a623dce36f0d3cf8dca54e2",
+      "source_sha256": "5e6b9c11afb20bd33dc32be90515b5513bb426864ef6d5933480fe84cfc68b61",
+      "candidate_sha256": "eaf59ec1d0629b20001b81e3791435c3f60f6ddf4954b446bfcb4e66d805b30b",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "shifts.rs:115:121:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "shifts.rs",
+      "start": 115,
+      "end": 121,
+      "matched_start": 115,
+      "matched_end": 121,
+      "original_sha256": "79ea421b940c347409cf3b94e873c3a5f4b7ca60ec5083e5e791ae3c00bd43fc",
+      "replacement": "a >> b",
+      "replacement_sha256": "7ae57d0c2d30db3a0448a8176772170aebe1c71c43a7845d7d5f6a7a51640696",
+      "source_sha256": "5e6b9c11afb20bd33dc32be90515b5513bb426864ef6d5933480fe84cfc68b61",
+      "candidate_sha256": "51250317fd566d88fbe27e1a0530a5fe1a6700dbed9819343a434d5cce45621e",
+      "overlaps": [
+        "shifts.rs:114:127:shift-left-to-right"
+      ]
+    },
+    {
+      "kind": "candidate",
+      "id": "unicode.rs:100:106:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "unicode.rs",
+      "start": 100,
+      "end": 106,
+      "matched_start": 100,
+      "matched_end": 106,
+      "original_sha256": "79ea421b940c347409cf3b94e873c3a5f4b7ca60ec5083e5e791ae3c00bd43fc",
+      "replacement": "a >> b",
+      "replacement_sha256": "7ae57d0c2d30db3a0448a8176772170aebe1c71c43a7845d7d5f6a7a51640696",
+      "source_sha256": "ae19a5f99d1d2aa74d09df942a8aae66fa24bd3f44423120b6b8b326d17741be",
+      "candidate_sha256": "6b4d7ac156bb0b8cfba711161f97cf29f253267eb1a54d66a1848df2c5ce68e8",
+      "overlaps": []
+    }
+  ],
+  "selected": [
+    "comparisons.rs:64:70:eq-to-ne",
+    "comparisons.rs:72:78:ne-to-eq",
+    "comparisons.rs:80:85:lt-to-le",
+    "comparisons.rs:142:147:gt-to-ge",
+    "shifts.rs:41:47:shift-left-to-right",
+    "shifts.rs:52:58:shift-right-to-left",
+    "shifts.rs:114:127:shift-left-to-right",
+    "shifts.rs:115:121:shift-left-to-right",
+    "unicode.rs:100:106:shift-left-to-right"
+  ],
+  "duplicates": 0,
+  "budget_exhausted": false,
+  "enumeration": "complete",
+  "problems": [],
+  "controls": {
+    "malformed": {
+      "expected": "incomplete",
+      "observed": "incomplete",
+      "match": true
+    },
+    "tool-failure": {
+      "expected": "tool-failure",
+      "observed": "tool-failure",
+      "match": true
+    },
+    "timeout": {
+      "expected": "timeout",
+      "observed": "timeout",
+      "match": true
+    },
+    "overlap": {
+      "expected": "present",
+      "observed": "present",
+      "match": true
+    },
+    "budget": {
+      "expected": "exhausted",
+      "observed": "exhausted",
+      "match": true
+    },
+    "replay": {
+      "expected": "accepted",
+      "observed": "accepted",
+      "match": true
+    },
+    "stale-source": {
+      "expected": "stale-source",
+      "observed": "stale-source",
+      "match": true
+    },
+    "expanded-range": {
+      "expected": "accepted",
+      "observed": "accepted",
+      "match": true
+    },
+    "missing-tool": {
+      "expected": "refused",
+      "observed": "refused",
+      "match": true
+    },
+    "diagnostic-exit": {
+      "expected": "complete",
+      "observed": "complete",
+      "exit": 1,
+      "match": true
+    },
+    "status": "pass"
+  },
+  "generated_at": "2026-11-23T12:52:44+00:00",
+  "limitations": [
+    "The adapter proposes edits and makes no semantic-equivalence claim.",
+    "A matched expression does not establish its type or overloaded meaning.",
+    "The caller owns syntax admission, compilation, and oracle decisions.",
+    "Tool identity covers the CLI binary, not a separate grammar package.",
+    "The corpus is small and is not a compiler-coverage measurement."
+  ]
+}

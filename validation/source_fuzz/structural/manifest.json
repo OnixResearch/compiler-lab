@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "seeds": [
+    {
+      "id": "structural",
+      "source": "structural.rs",
+      "origin": "compiler-lab structural control",
+      "revision": "1",
+      "edition": "2024",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": [],
+      "crate_type": "lib"
+    }
+  ]
+}

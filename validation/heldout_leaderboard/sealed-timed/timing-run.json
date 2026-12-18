@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "kind": "heldout-leaderboard-timing-run",
+  "recorded_at": "2026-11-30T22:54:13Z",
+  "run_window_utc": ["2026-11-30T22:53:18Z", "2026-11-30T22:53:46Z"],
+  "code_head": "9cfa7a69c58768e3946d78cedca2cd75ce44506a",
+  "bundle": "validation/heldout_leaderboard/sealed-timed",
+  "supervisor": {
+    "path": "validation/heldout_leaderboard/supervisor.py",
+    "sha256": "d5cbd798ed15dc16a5a3177035cbb4d940cfd171ee20346ff331230b603b738f",
+    "worker_source_sha256": "644580a3ac552ee508c8c2ce45644bc0fefa5606e56e825451625a4e4ad2a03b",
+    "worker_binary_sha256": "842dc2e03ef5a32fe1c08c74b3e6fdc3368cdcd3d99c6db8de5c079066741089",
+    "compiler": "clang version 21.1.8"
+  },
+  "policy": {
+    "path": ".cairn/changes/benchmark-held-out-model-candidates/evidence/timing-policy-20261130.json",
+    "sha256": "7cb2a5ef6dd27489f90171f5ed66fa0de90e1ce8107d909c89071987f504d3ae",
+    "batch_repetitions": 65536,
+    "timeout_ns": 5000000000,
+    "warmup_pairs": 5,
+    "timed_pairs": 30,
+    "bootstrap_seed": 20261130,
+    "bootstrap_resamples": 2000,
+    "pinned_cpu": 0,
+    "clock": "Python time.monotonic_ns in the supervisor process. macOS reads mach_absolute_time.",
+    "clock_scope": "Supervisor dispatch write to worker completion read. Includes the pipe round trip and the worker validation loop.",
+    "reset_policy": "One worker process for each schedule row. The supervisor resets the count at the start of each evidence stream.",
+    "load_policy": "Shared macOS host. Two VMs, a browser, and rustc builds run during this attempt. The supervisor records the load average. No exclusive-host claim.",
+    "frequency_policy": "macOS default frequency scaling. The host gives no fixed-frequency control."
+  },
+  "digests": {
+    "lock_sha256": "cf3034238a03c27818dedb5de71406eb1c84e6144a0b2eaa9fd7818ebbb6c507",
+    "seal_sha256": "4449ed08c634a0d657ad97d27620776bf7b44f61ebb348801a63af91fd91fd8e",
+    "receipts_sha256": "ea61ccc4a8afc80ffc3d9e4f6a1c10feeaf4c603642498a103b7adad6658f5c9",
+    "pre_timing_report_sha256": "549fe8e1aa39c0dbd338ad37a4c98b020842d01771fdb86adad351383c547f66",
+    "timed_report_sha256": "382c31865bec7129a09a8dcf52b72522cffd9dbfcbd8ef79b2ee906f804b27e2",
+    "owner_timing_sha256": "dd369d16d2f27432c5c18129c5de053b6b5764176d68a435c8a2e2c8dc64cf5a",
+    "raw_samples_sha256": "8c787a2a1e67ea52269f51d2bf28b9000974d1dddd580474b13dcbf675e059d2",
+    "summary_sha256": "7a3fb208156549f9f2b8cd924508c30cbd9ef1d4b2cb130a759280581834f9ff",
+    "manifest_sha256": "436ff4c5f7e3d22adccb0d603e83e893d1c8a14b438c05a206603efbf8808471"
+  },
+  "commands": [
+    "cd validation/heldout_leaderboard && /workspace/git/learned-compiler-research/.venv/bin/python3 seal_bundle.py --bundle sealed-timed --timing-policy ../../.cairn/changes/benchmark-held-out-model-candidates/evidence/timing-policy-20261130.json",
+    "cd validation/heldout_leaderboard && /workspace/git/learned-compiler-research/.venv/bin/python3 supervisor.py --lock sealed-timed/lock.json --lock-sha256 cf3034238a03c27818dedb5de71406eb1c84e6144a0b2eaa9fd7818ebbb6c507 --seal sealed-timed/seal.json --seal-sha256 4449ed08c634a0d657ad97d27620776bf7b44f61ebb348801a63af91fd91fd8e --receipts sealed-timed/receipts.json --receipts-sha256 ea61ccc4a8afc80ffc3d9e4f6a1c10feeaf4c603642498a103b7adad6658f5c9 --objects sealed-timed/objects --out sealed-timed/timing --clang /nix/store/2yfrcmkvspsrjhj283gdawqp37aghxva-clang-wrapper-21.1.8/bin/clang",
+    "cd validation/heldout_leaderboard && /workspace/git/learned-compiler-research/.venv/bin/python3 run.py replay --lock sealed-timed/lock.json --lock-sha256 cf3034238a03c27818dedb5de71406eb1c84e6144a0b2eaa9fd7818ebbb6c507 --seal sealed-timed/seal.json --seal-sha256 4449ed08c634a0d657ad97d27620776bf7b44f61ebb348801a63af91fd91fd8e --receipts sealed-timed/receipts.json --receipts-sha256 ea61ccc4a8afc80ffc3d9e4f6a1c10feeaf4c603642498a103b7adad6658f5c9 --objects sealed-timed/objects --compiler-lab ../../target/release/compiler-lab --assembler /nix/store/2yfrcmkvspsrjhj283gdawqp37aghxva-clang-wrapper-21.1.8/bin/clang --objdump /nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/llvm-objdump --clang /nix/store/2yfrcmkvspsrjhj283gdawqp37aghxva-clang-wrapper-21.1.8/bin/clang --owner-timing sealed-timed/timing/owner-timing.json --owner-timing-sha256 dd369d16d2f27432c5c18129c5de053b6b5764176d68a435c8a2e2c8dc64cf5a --qualified-supervisor-sha256 d5cbd798ed15dc16a5a3177035cbb4d940cfd171ee20346ff331230b603b738f --out sealed-timed/report-timed.json"
+  ],
+  "exit_codes": {
+    "bundle_build": 0,
+    "supervisor": 0,
+    "board_replay": 0
+  },
+  "results": {
+    "size_ranks": {
+      "first": [
+        {
+          "entrant": "qwen-q3-adapted-disabled",
+          "bytes": 12,
+          "baseline_bytes": 20,
+          "rank": 1
+        }
+      ],
+      "final": [
+        {
+          "entrant": "qwen-q3-adapted-disabled",
+          "bytes": 12,
+          "baseline_bytes": 20,
+          "rank": 1
+        }
+      ]
+    },
+    "timing_ranks": {
+      "first": [
+        {
+          "entrant": "qwen-q3-adapted-disabled",
+          "geomean_speedup": 1.5574581120447055,
+          "ci95": [1.4643554979573299, 1.5782760202898078],
+          "advantage": "candidate",
+          "rank": 1,
+          "metric": "supervised batch latency",
+          "pinned_cpu": 0
+        }
+      ],
+      "final": [
+        {
+          "entrant": "qwen-q3-adapted-disabled",
+          "geomean_speedup": 1.5666600155397192,
+          "ci95": [1.4912285539600703, 1.681272782353819],
+          "advantage": "candidate",
+          "rank": 1,
+          "metric": "supervised batch latency",
+          "pinned_cpu": 0
+        }
+      ]
+    },
+    "entrants": {
+      "qwen-q3-adapted-disabled": {
+        "first": {"passes": 1, "scheduled": 1, "timing": "available"},
+        "final": {"passes": 1, "scheduled": 1, "timing": "available"}
+      },
+      "qwen-q3-adapted-enabled-xhigh": {
+        "first": {"passes": 0, "scheduled": 1, "timing": "ineligible_incomplete_correctness_or_baseline"},
+        "final": {"passes": 0, "scheduled": 1, "timing": "ineligible_incomplete_correctness_or_baseline"}
+      }
+    }
+  },
+  "samples": {
+    "qwen-q3-adapted-disabled": {
+      "first": {
+        "evidence_sha256": "195aa1de742418dc2ca7219da0cb370f4c3ac3e4fcf9b182e244d2bea01c56b3",
+        "rows": 1,
+        "pairs": 35,
+        "warmup_pairs": 5,
+        "timed_pairs": 30,
+        "batch_inputs": 128,
+        "calls_per_sample": 8388608
+      },
+      "final": {
+        "evidence_sha256": "7d674a82705f96eabda8201e124082bfc8ce5f1b8dc037d01cc1c4af49f5bdb9",
+        "rows": 1,
+        "pairs": 35,
+        "warmup_pairs": 5,
+        "timed_pairs": 30,
+        "batch_inputs": 128,
+        "calls_per_sample": 8388608
+      }
+    },
+    "skipped": [
+      {
+        "entrant": "qwen-q3-adapted-enabled-xhigh",
+        "position": "first",
+        "reason": "The retained receipt has no native artifact. The entry fails correctness and gets no timing."
+      },
+      {
+        "entrant": "qwen-q3-adapted-enabled-xhigh",
+        "position": "final",
+        "reason": "The retained receipt has no native artifact. The entry fails correctness and gets no timing."
+      }
+    ]
+  },
+  "overhead": {
+    "method": "The supervisor measures an empty worker round trip before each sample. The sample records the measured value. The summary reports raw elapsed time and subtracts nothing.",
+    "count": 140,
+    "median_ns": 25916.5,
+    "max_ns": 129221166
+  },
+  "interval": {
+    "method": "percentile bootstrap",
+    "confidence": 0.95,
+    "seed": 20261130,
+    "resamples": 2000,
+    "unit": "Resample complete case groups, then pairs within a replicate.",
+    "includes_one": false
+  },
+  "host": {
+    "physical_host_sha256": "1e993fe94ff0babc563af172466bfe00f418c6a3f96289c70eb1f11b2726046d",
+    "cpu": "Apple M4",
+    "load_observations": [
+      {
+        "at": "2026-11-30T22:51:09Z",
+        "load_average": [12.38, 8.56, 7.05],
+        "top": ["Virtualization 278.1 percent", "Virtualization 194.9 percent", "Safari 143.7 percent", "rustc 96.5 percent", "rustc 94.4 percent"]
+      },
+      {
+        "at": "2026-11-30T22:54:13Z",
+        "load_average": [10.80, 10.08, 8.03],
+        "top": ["Virtualization 328.1 percent", "Virtualization 194.0 percent", "Safari 143.7 percent"]
+      }
+    ]
+  },
+  "affinity": {
+    "tag": 0,
+    "supervisor_set": false,
+    "worker_set": false,
+    "limit": "The host refuses the Mach affinity tag. macOS does not hard-pin a CPU."
+  },
+  "retained_files": [
+    "validation/heldout_leaderboard/supervisor.py",
+    "validation/heldout_leaderboard/seal_bundle.py",
+    "validation/heldout_leaderboard/sealed-timed/lock.json",
+    "validation/heldout_leaderboard/sealed-timed/seal.json",
+    "validation/heldout_leaderboard/sealed-timed/receipts.json",
+    "validation/heldout_leaderboard/sealed-timed/report.json",
+    "validation/heldout_leaderboard/sealed-timed/report-timed.json",
+    "validation/heldout_leaderboard/sealed-timed/manifest.json",
+    "validation/heldout_leaderboard/sealed-timed/objects",
+    "validation/heldout_leaderboard/sealed-timed/timing/owner-timing.json",
+    "validation/heldout_leaderboard/sealed-timed/timing/raw-samples.json",
+    "validation/heldout_leaderboard/sealed-timed/timing/summary.json",
+    "validation/heldout_leaderboard/sealed-timed/timing/worker.c",
+    "validation/heldout_leaderboard/sealed-timed/timing/receipt.sha256",
+    ".cairn/changes/benchmark-held-out-model-candidates/evidence/timing-policy-20261130.json"
+  ],
+  "input_limits": [
+    "The host refuses the Mach affinity tag. The rank is a local same-host result and not a hard-pinned result.",
+    "The host runs two VMs, a browser, and build work during the run. The load average stays above 10. The paired schedule and the alternating order limit the effect, and the interval still excludes one.",
+    "The owner digest is local. It is not a third-party attestation.",
+    "The metric includes the supervisor and worker round trip. It is not bare kernel time.",
+    "The timed bundle is a new seal of the same frozen sources. It is not the original sealed bundle."
+  ],
+  "first_unmet_gate": null,
+  "decision": "The paired samples pass every statistical bound. The board reports separate size and latency tables. The 95 percent interval excludes one for both positions. The time rank is available with the recorded host limits."
+}

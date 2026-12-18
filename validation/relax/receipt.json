@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 188,
+  "checks": {
+    "relax_host": false,
+    "relax_library": false,
+    "backend_use": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Relax host or pinned library is available.",
+    "No generated case ran through Relax.",
+    "No backend-use evidence exists.",
+    "The default lanes stay unchanged."
+  ]
+}

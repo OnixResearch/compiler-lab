@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "generation": {
+    "consumer": "manual external consumer",
+    "model": null,
+    "attempt": 1,
+    "budget": 1,
+    "correctness_claim_trusted": false
+  },
+  "lemmas": [],
+  "stages": {
+    "contract": [{"tactic": "rewrite", "rules": ["BIT_WORD_XOR_ALT", "BIT_WORD_0"]}]
+  }
+}

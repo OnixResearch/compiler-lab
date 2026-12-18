@@ -1,0 +1,1114 @@
+//! Compare the documented defaults with the command that clap parses.
+//!
+//! The tests read `docs/cli-reference.md` at run time. An `include_str!` there would
+//! enter the build-input copy set, and the fixtures copy `src` without `docs`.
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
+    use std::collections::BTreeMap;
+
+    /// Each documented default must match the default that the run command parses.
+    #[test]
+    fn documented_defaults_match_the_run_command() {
+        let text = reference();
+        let documented = documented_defaults(&text);
+        // Name a few rows so a parse failure cannot pass through a length check.
+        for flag in ["--cases", "--size", "--lane", "--toolchain", "--leanc"] {
+            assert!(
+                documented.contains_key(flag),
+                "The reference table must list {flag}"
+            );
+        }
+        let command = crate::Cli::command();
+        let run = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "run")
+            .expect("The run subcommand exists");
+        let mut mismatches = Vec::new();
+        for (flag, value) in documented {
+            let Some(argument) = run
+                .get_arguments()
+                .find(|argument| argument.get_long() == Some(flag.trim_start_matches("--")))
+            else {
+                continue;
+            };
+            let Some(actual) = argument.get_default_values().first() else {
+                continue;
+            };
+            if actual.to_string_lossy() != value {
+                mismatches.push(format!("{flag}: docs {value}, cli {actual:?}"));
+            }
+        }
+        assert!(
+            mismatches.is_empty(),
+            "Documented defaults differ from the CLI: {mismatches:?}"
+        );
+    }
+
+    /// The timeout table must match each command that exposes the option.
+    #[test]
+    fn documented_timeout_defaults_match_the_commands() {
+        let text = reference();
+        let documented = documented_timeouts(&text);
+        // A silent parse failure would make this test pass, so name every expected command.
+        let covered: Vec<&str> = documented
+            .iter()
+            .flat_map(|(names, _)| names.clone())
+            .collect();
+        for expected in ["run", "guided", "self-test", "benchmark"] {
+            assert!(
+                covered.contains(&expected),
+                "The timeout table must list {expected}. Found {covered:?}"
+            );
+        }
+        let command = crate::Cli::command();
+        let mut mismatches = Vec::new();
+        for (names, value) in documented {
+            for name in names {
+                let Some(sub) = command.get_subcommands().find(|sub| sub.get_name() == name) else {
+                    continue;
+                };
+                let Some(argument) = sub
+                    .get_arguments()
+                    .find(|argument| argument.get_long() == Some("timeout-ms"))
+                else {
+                    continue;
+                };
+                let Some(actual) = argument.get_default_values().first() else {
+                    continue;
+                };
+                if actual.to_string_lossy() != value {
+                    mismatches.push(format!("{name}: docs {value}, cli {actual:?}"));
+                }
+            }
+        }
+        assert!(
+            mismatches.is_empty(),
+            "Documented timeouts differ from the CLI: {mismatches:?}"
+        );
+    }
+
+    /// Each documented storage default must match every command that exposes the option.
+    #[test]
+    fn documented_storage_defaults_match_the_commands() {
+        let text = workflows();
+        let documented = documented_storage(&text);
+        // Name each row, because a silent parse failure would look like agreement.
+        for flag in ["--max-storage-mib", "--min-free-mib"] {
+            assert!(
+                documented.contains_key(flag),
+                "The storage table must list {flag}"
+            );
+        }
+        let command = crate::Cli::command();
+        let mut compared = 0;
+        let mut mismatches = Vec::new();
+        for (flag, value) in documented {
+            for sub in command.get_subcommands() {
+                let Some(argument) = sub
+                    .get_arguments()
+                    .find(|argument| argument.get_long() == Some(flag.trim_start_matches("--")))
+                else {
+                    continue;
+                };
+                let Some(actual) = argument.get_default_values().first() else {
+                    continue;
+                };
+                compared += 1;
+                if actual.to_string_lossy() != value {
+                    mismatches.push(format!(
+                        "{} {flag}: docs {value}, cli {actual:?}",
+                        sub.get_name()
+                    ));
+                }
+            }
+        }
+        assert!(
+            compared > 10,
+            "The storage options cover several commands, saw {compared}"
+        );
+        assert!(
+            mismatches.is_empty(),
+            "Documented storage defaults differ from the CLI: {mismatches:?}"
+        );
+    }
+
+    /// The reference says that guided and coverage share the run case count.
+    #[test]
+    fn guided_and_coverage_share_the_run_case_count() {
+        let text = reference();
+        assert!(
+            text.contains(
+                "`coverage` and `guided` use the same case-count default and range as `run`"
+            ),
+            "The case-count sentence must stay in the reference"
+        );
+        let command = crate::Cli::command();
+        let cases = |name: &str| {
+            command
+                .get_subcommands()
+                .find(|sub| sub.get_name() == name)
+                .and_then(|sub| {
+                    sub.get_arguments()
+                        .find(|argument| argument.get_long() == Some("cases"))
+                })
+                .and_then(|argument| argument.get_default_values().first().cloned())
+                .map(|value| value.to_string_lossy().into_owned())
+        };
+        let reference = cases("run");
+        assert!(reference.is_some(), "The run command exposes --cases");
+        for name in ["guided", "coverage"] {
+            assert_eq!(
+                cases(name),
+                reference,
+                "{name} must keep the run case-count default"
+            );
+        }
+    }
+
+    /// The repair acceptance table must list every checked property.
+    #[test]
+    fn repair_acceptance_table_lists_every_property() {
+        let text = validation();
+        assert!(
+            text.contains("### Repair acceptance protocol"),
+            "The repair section must stay in the validation guide"
+        );
+        for property in [
+            "AcceptedRequiresFrozenClaims",
+            "AcceptedRequiresExecutablePolicy",
+            "AcceptedRequiresCandidateIdentity",
+            "AcceptedRequiresBothVerifiers",
+            "AcceptedRequiresAssumptionAudit",
+            "EventuallyDecides",
+        ] {
+            assert!(
+                text.contains(&format!("| `{property}` |")),
+                "The acceptance table must list {property}"
+            );
+        }
+    }
+
+    /// The source-fuzz defaults in the validation guide must match the campaign.
+    #[test]
+    fn documented_source_fuzz_defaults_match_the_campaign() {
+        let text = validation();
+        let documented = documented_source_fuzz(&text);
+        for flag in ["--trials", "--seed", "--max-source-bytes", "--reduce-steps"] {
+            assert!(
+                documented.contains_key(flag),
+                "The guide must name the default of {flag}"
+            );
+        }
+        let command = crate::Cli::command();
+        let campaign = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "validate")
+            .and_then(|sub| {
+                sub.get_subcommands()
+                    .find(|sub| sub.get_name() == "source-fuzz")
+            })
+            .and_then(|sub| {
+                sub.get_subcommands()
+                    .find(|sub| sub.get_name() == "campaign")
+            })
+            .expect("The source-fuzz campaign exists");
+        let mut mismatches = Vec::new();
+        for (flag, value) in documented {
+            let Some(argument) = campaign
+                .get_arguments()
+                .find(|argument| argument.get_long() == Some(flag.trim_start_matches("--")))
+            else {
+                mismatches.push(format!("{flag}: the campaign does not expose it"));
+                continue;
+            };
+            let Some(actual) = argument.get_default_values().first() else {
+                mismatches.push(format!("{flag}: the campaign has no default"));
+                continue;
+            };
+            if actual.to_string_lossy().replace('_', "") != value {
+                mismatches.push(format!("{flag}: docs {value}, cli {actual:?}"));
+            }
+        }
+        assert!(
+            mismatches.is_empty(),
+            "Documented source-fuzz defaults differ from the CLI: {mismatches:?}"
+        );
+    }
+
+    /// Every lane that the CLI accepts must have a table row, and every row must parse.
+    #[test]
+    fn the_lane_table_lists_every_lane() {
+        let text = workflows();
+        let documented = documented_lanes(&text);
+        assert!(
+            documented.len() > 15,
+            "The table needs every lane, saw {documented:?}"
+        );
+        for expected in [
+            "clif", "rust", "verilog", "datalog", "prolog", "chicken", "lean", "all",
+        ] {
+            assert!(
+                documented.contains(expected),
+                "The lane table must list {expected}"
+            );
+        }
+        let command = crate::Cli::command();
+        let argument = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "run")
+            .and_then(|sub| {
+                sub.get_arguments()
+                    .find(|argument| argument.get_long() == Some("lane"))
+            })
+            .expect("The run command exposes --lane");
+        let accepted: Vec<String> = argument
+            .get_possible_values()
+            .into_iter()
+            .map(|value| value.get_name().to_owned())
+            .collect();
+        let mut missing: Vec<&String> = accepted
+            .iter()
+            .filter(|lane| !documented.contains(*lane))
+            .collect();
+        let unknown: Vec<&String> = documented
+            .iter()
+            .filter(|lane| !accepted.contains(*lane))
+            .collect();
+        missing.sort();
+        assert!(
+            missing.is_empty() && unknown.is_empty(),
+            "The lane table and the CLI differ: missing {missing:?}, unknown {unknown:?}"
+        );
+    }
+
+    /// Every flag in the reference must exist somewhere in the command tree.
+    #[test]
+    fn documented_flags_exist_in_the_command_tree() {
+        let text = reference();
+        let documented = documented_flags(&text);
+        assert!(
+            documented.len() > 30,
+            "The reference names many flags, saw {documented:?}"
+        );
+        let mut known = std::collections::BTreeSet::new();
+        collect_flags(&crate::Cli::command(), &mut known);
+        // Clap generates `--help` without an argument entry, so accept it directly.
+        known.insert("--help".to_owned());
+        // Nested options such as `--trials` belong to an action, so the tree supplies them.
+        let missing: Vec<&String> = documented
+            .iter()
+            .filter(|flag| !known.contains(*flag))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "The reference names absent flags: {missing:?}"
+        );
+    }
+
+    /// The reference and the CLI must agree on the Rust backend values.
+    #[test]
+    fn documented_rust_backends_match_the_cli() {
+        let text = reference();
+        let line = text
+            .lines()
+            .find(|line| line.contains("`run --rust-backend` accepts"))
+            .expect("The reference names the Rust backends");
+        let tail = line
+            .split_once("accepts")
+            .map(|(_, tail)| tail)
+            .expect("The sentence says accepts");
+        let documented: Vec<&str> = tail
+            .split('`')
+            .filter(|value| {
+                value
+                    .chars()
+                    .all(|character| character.is_ascii_lowercase() || character == '-')
+            })
+            .filter(|value| !value.is_empty())
+            .collect();
+        assert_eq!(
+            documented.len(),
+            4,
+            "The reference must name four Rust backends, saw {documented:?}"
+        );
+        let command = crate::Cli::command();
+        let argument = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "run")
+            .and_then(|sub| {
+                sub.get_arguments()
+                    .find(|argument| argument.get_long() == Some("rust-backend"))
+            })
+            .expect("The run command exposes --rust-backend");
+        let accepted: Vec<String> = argument
+            .get_possible_values()
+            .into_iter()
+            .map(|value| value.get_name().to_owned())
+            .collect();
+        let mut missing: Vec<&&str> = documented
+            .iter()
+            .filter(|value| !accepted.iter().any(|name| name == *value))
+            .collect();
+        missing.sort();
+        assert!(
+            missing.is_empty(),
+            "The reference names absent Rust backends: {missing:?}"
+        );
+    }
+
+    /// Every run option must appear in the reference.
+    #[test]
+    fn every_run_option_appears_in_the_reference() {
+        let text = reference();
+        let mut documented = documented_flags(&text);
+        // The reference writes `run --rust-backend`, so collect that word form too.
+        documented.insert("--rust-backend".to_owned());
+        let command = crate::Cli::command();
+        let run = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "run")
+            .expect("The run subcommand exists");
+        let mut missing: Vec<String> = run
+            .get_arguments()
+            .filter_map(|argument| argument.get_long())
+            .map(|long| format!("--{long}"))
+            .filter(|flag| !documented.contains(flag))
+            .collect();
+        missing.sort();
+        assert!(
+            missing.is_empty(),
+            "The reference does not name run options: {missing:?}"
+        );
+    }
+
+    /// The command selection table names every validation subcommand.
+    #[test]
+    fn the_command_selection_table_names_every_subcommand() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        let start = text
+            .find("## Command selection")
+            .expect("The guide keeps the selection section");
+        let end = text[start..]
+            .find("## Reports")
+            .map(|offset| start + offset)
+            .expect("The guide keeps the reports section");
+        let mut named = std::collections::BTreeSet::new();
+        for line in text[start..end].lines() {
+            let Some(row) = line.strip_prefix("| ") else {
+                continue;
+            };
+            let Some((first, _)) = row.split_once(" |") else {
+                continue;
+            };
+            if first.contains("---") || first.starts_with("Command after") {
+                continue;
+            }
+            for (index, _) in first.match_indices('`') {
+                let rest = &first[index + 1..];
+                let Some(close) = rest.find('`') else {
+                    continue;
+                };
+                let name = &rest[..close];
+                if name.starts_with("--") || name.contains(' ') {
+                    continue;
+                }
+                named.insert(name.to_owned());
+            }
+        }
+        assert!(
+            named.contains("llvm-pair") && named.contains("wasm-proof"),
+            "The table parser found the named rows: {named:?}"
+        );
+        let command = crate::Cli::command();
+        let validate = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "validate")
+            .expect("The CLI keeps the validate command");
+        let mut missing = Vec::new();
+        for sub in validate.get_subcommands() {
+            let name = sub.get_name();
+            if !named.contains(name) {
+                missing.push(name.to_owned());
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "The command selection table lacks {missing:?}"
+        );
+    }
+
+    /// The guide and the Bend package pin one revision.
+    #[test]
+    fn the_guide_and_the_bend_package_pin_one_revision() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        let package = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("nix/bend.nix"),
+        )
+        .expect("The Bend package reads");
+        let revision = "9e8d7b7958ebb3bb72464dfb6b6b5f06949fbcad";
+        assert!(
+            text.contains(&format!("bend/blob/{revision}/guide/GUIDE.md")),
+            "The guide links the pinned revision"
+        );
+        assert!(
+            package.contains(&format!("bend/archive/{revision}.tar.gz")),
+            "The package fetches the pinned revision"
+        );
+    }
+
+    /// The formal guide names the spacewasm revision in the code.
+    #[test]
+    fn the_formal_guide_names_the_spacewasm_revision_in_the_code() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/formal-verification.md"),
+        )
+        .expect("The formal guide reads");
+        let revision = compiler_lab::wasm::SPACEWASM_REVISION;
+        assert!(
+            text.contains(&format!("spacewasm is pinned at `{revision}`")),
+            "The guide names the code revision"
+        );
+        let architecture = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/architecture.md"),
+        )
+        .expect("The architecture guide reads");
+        assert!(
+            architecture.contains(&format!("spacewasm/tree/{revision}")),
+            "The architecture guide links the code revision"
+        );
+    }
+
+    /// Every reproducer that the defect record cites stays in the repository.
+    #[test]
+    fn the_upstream_defect_record_keeps_its_reproducers() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let text = std::fs::read_to_string(root.join("docs/upstream-defects.md"))
+            .expect("The defect record reads");
+        for link in [
+            "https://github.com/souffle-lang/souffle/issues/2601",
+            "https://github.com/souffle-lang/souffle/pull/2602",
+            "https://github.com/llvm/llvm-project/issues/124387",
+        ] {
+            assert!(text.contains(link), "The record links {link}");
+        }
+        let prefix = "tests/fixtures/upstream-defects/";
+        let mut cited = 0;
+        for line in text.lines() {
+            let mut rest = line;
+            while let Some(start) = rest.find(prefix) {
+                rest = &rest[start..];
+                let end = rest
+                    .find(|character: char| {
+                        !(character.is_ascii_alphanumeric() || "._-/".contains(character))
+                    })
+                    .unwrap_or(rest.len());
+                let path = &rest[..end];
+                assert!(
+                    root.join(path).exists(),
+                    "The record cites a missing reproducer: {path}"
+                );
+                cited += 1;
+                rest = &rest[end..];
+            }
+        }
+        assert!(
+            cited >= 2,
+            "The record cites its reproducer and its expected rows"
+        );
+        let expected = std::fs::read_to_string(
+            root.join("tests/fixtures/upstream-defects/souffle-2601.expected.csv"),
+        )
+        .expect("The expected rows read");
+        assert_eq!(expected.trim(), "1", "The record keeps the expected row");
+    }
+
+    /// The guide states the lane rejection rule.
+    #[test]
+    fn the_guide_states_the_lane_rejection_rule() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains("A lane that does not run a selected language rejects that language's compiler option."),
+            "The reference states the rule"
+        );
+        assert!(
+            text.contains("The error names the need, such as `--go-compiler needs a Go lane`."),
+            "The reference names an example"
+        );
+        assert!(
+            !text.contains("ignores that language's compiler option"),
+            "The reference no longer claims silence"
+        );
+    }
+
+    /// The troubleshooting row names the make remedy.
+    #[test]
+    fn the_troubleshooting_row_names_the_make_remedy() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/getting-started.md"),
+        )
+        .expect("The getting started guide reads");
+        assert!(
+            text.contains("Verilator reports `tool 'make' not found`"),
+            "The guide names the make symptom"
+        );
+        assert!(
+            text.contains("Add GNU Make to `PATH`."),
+            "The guide names the make remedy"
+        );
+    }
+
+    /// The troubleshooting row names the chicken lane failure.
+    #[test]
+    fn the_troubleshooting_row_names_the_chicken_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/getting-started.md"),
+        )
+        .expect("The getting started guide reads");
+        assert!(
+            text.contains(
+                "the `chicken` lane and its native C candidates report `compiler_failure`"
+            ),
+            "The guide names the lane failure"
+        );
+    }
+
+    /// The development table names documentation links.
+    #[test]
+    fn the_development_table_names_documentation_links() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/development.md"),
+        )
+        .expect("The development guide reads");
+        assert!(
+            text.contains("Rust tests, the Python suite, and documentation links"),
+            "The table names every step"
+        );
+    }
+
+    /// The benchmark guide limits its lane count.
+    #[test]
+    fn the_benchmark_guide_limits_its_lane_count() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains("The table above lists the thirteen measured lanes."),
+            "The guide scopes the thirteen lanes"
+        );
+        assert!(
+            !text.contains("`--lane all` selects all thirteen lanes"),
+            "The guide does not bound the all lane at thirteen"
+        );
+    }
+
+    /// The cache trace keeps the documented bounds.
+    #[test]
+    fn the_cache_trace_keeps_the_documented_bounds() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("Inputs allow 4 MiB, 4,096 events, and 255 requests."),
+            "The guide keeps the trace bounds"
+        );
+        let source = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src/validation/cache_protocol/trace.rs"),
+        )
+        .expect("The trace source reads");
+        assert!(
+            source.contains("MAX_TRACE_BYTES: u64 = 4 * 1024 * 1024"),
+            "The trace keeps 4 MiB"
+        );
+        assert!(
+            source.contains("MAX_EVENTS: usize = 4096"),
+            "The trace keeps 4,096 events"
+        );
+        assert!(
+            source.contains("MAX_REQUESTS: u16 = 255"),
+            "The trace keeps 255 requests"
+        );
+    }
+
+    /// The release guide names every check step.
+    #[test]
+    fn the_release_guide_names_every_check_step() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/releasing.md"),
+        )
+        .expect("The release guide reads");
+        assert!(
+            text.contains(
+                "Rust and Nix format, Clippy, Rust tests, Python tests, and documentation links"
+            ),
+            "The guide names every step"
+        );
+        let task = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("devenv.nix"),
+        )
+        .expect("The task file reads");
+        for step in [
+            "cargo fmt --all -- --check",
+            "nixfmt --check",
+            "cargo clippy --locked --all-targets -- -D warnings",
+            "cargo test --locked",
+            "python3 -m unittest discover",
+            "python3 nix/check-docs.py",
+        ] {
+            assert!(task.contains(step), "The task runs {step}");
+        }
+    }
+
+    /// The coverage report keeps the export shape.
+    #[test]
+    fn the_coverage_report_keeps_the_export_shape() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/coverage.md"),
+        )
+        .expect("The coverage guide reads");
+        assert!(
+            text.contains("That export keeps `data`, `type`, and `version` at its top level."),
+            "The guide keeps the export shape"
+        );
+    }
+
+    /// The guided report keeps its top-level stop fields.
+    #[test]
+    fn the_guided_report_keeps_the_stop_fields() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains(
+                "`guided.json` records limits, usage, `storage_limited`, and `stop_reason`."
+            ),
+            "The guide keeps the stop fields"
+        );
+        assert!(
+            text.contains("Its results record trial removal state."),
+            "The guide keeps the removal fields"
+        );
+    }
+
+    /// The guided command owns the cache options.
+    #[test]
+    fn the_guided_command_owns_the_cache_options() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/coverage.md"),
+        )
+        .expect("The coverage guide reads");
+        assert!(
+            text.contains(
+                "The `guided` command owns both options, and `coverage` does not accept them."
+            ),
+            "The guide keeps the option split"
+        );
+        let mut command = crate::Cli::command();
+        for (name, expected) in [("guided", true), ("coverage", false)] {
+            let sub = command
+                .find_subcommand_mut(name)
+                .unwrap_or_else(|| panic!("The {name} subcommand exists"));
+            let has = sub
+                .get_arguments()
+                .any(|argument| argument.get_long() == Some("build-cache"));
+            assert_eq!(has, expected, "The {name} command owns the flag or not");
+        }
+        let guided = command
+            .find_subcommand("guided")
+            .expect("The guided subcommand exists");
+        let cache = guided
+            .get_arguments()
+            .find(|argument| argument.get_long() == Some("max-cache-mib"))
+            .expect("The cache bound exists");
+        assert_eq!(
+            cache.get_default_values(),
+            [std::ffi::OsStr::new("512")],
+            "The guide keeps 512 MiB"
+        );
+        assert!(text.contains("| `--max-cache-mib N` | 512 MiB |"));
+    }
+
+    /// The workflow guide names the generated input count of both scalar profiles.
+    #[test]
+    fn the_default_case_holds_the_documented_input_pairs() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("Generated cases use 128 input pairs."),
+            "The guide keeps the input count"
+        );
+        assert!(
+            text.contains("`--generation scalar` cases use 116 input pairs."),
+            "The guide keeps the schema 1 input count"
+        );
+        let case = compiler_lab::case::generate_observed(1, 24);
+        assert_eq!(case.inputs.len(), 128, "The default case holds 128 pairs");
+        let case = compiler_lab::case::generate(1, 24);
+        assert_eq!(case.inputs.len(), 116, "A scalar-v1 case holds 116 pairs");
+    }
+
+    /// Each RTL lane names every stage that it can report.
+    #[test]
+    fn the_rtl_stage_lists_name_every_stage() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        for phrase in [
+            "Each candidate closure passes four stages.",
+            "The identity stage refuses a candidate closure whose digests match the reference closure.",
+            "The interface stage reads every port declaration",
+            "The first behavioural stage compares 64 boundary input pairs",
+            "Each candidate closure passes five stages.",
+            "The interface stage reads every port declaration and needs one 64-bit `x`",
+            "the mapped netlist equivalent",
+        ] {
+            assert!(text.contains(phrase), "The guide names the stage: {phrase}");
+        }
+    }
+
+    /// The storage guide splits the command set in two.
+    #[test]
+    fn the_storage_option_split_matches_the_guide() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("Ordinary `run`, `generate`, `replay`, and `reduce` commands do not expose these options."),
+            "The guide keeps the storage split"
+        );
+        let mut command = crate::Cli::command();
+        let guarded: [&str; 6] = [
+            "guided",
+            "coverage",
+            "self-test",
+            "benchmark",
+            "dataset",
+            "native-candidate",
+        ];
+        let ordinary: [&str; 4] = ["run", "generate", "replay", "reduce"];
+        for (names, expected) in [(guarded.as_slice(), true), (ordinary.as_slice(), false)] {
+            for name in names {
+                let sub = command
+                    .find_subcommand_mut(name)
+                    .unwrap_or_else(|| panic!("The {name} subcommand exists"));
+                let has = sub
+                    .get_arguments()
+                    .any(|argument| argument.get_long() == Some("max-storage-mib"));
+                assert_eq!(has, expected, "{name} storage option presence");
+            }
+        }
+    }
+
+    /// The guides promise 128 input pairs in an ordinary generated case.
+    #[test]
+    fn an_ordinary_case_holds_the_documented_input_count() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("Generated cases use 128 input pairs."),
+            "The guide keeps the documented count"
+        );
+        for seed in [1, 4] {
+            let case = compiler_lab::case::generate_observed(seed, 24);
+            assert_eq!(case.inputs.len(), 128, "The generated case count");
+        }
+        let switch = compiler_lab::case::generate(4, 24);
+        assert!(
+            switch.inputs.len() <= 128 && switch.inputs.len() > 116,
+            "Switch boundaries stay within the documented 128 pairs"
+        );
+    }
+
+    /// A tactic supplement cannot stand alone, and it must name a real file.
+    #[test]
+    fn the_tactic_supplement_needs_a_proofs_root() {
+        let mut command = crate::Cli::command();
+        let error = command
+            .try_get_matches_from_mut([
+                "compiler-lab",
+                "native-candidate",
+                "--case",
+                "case.json",
+                "--assembly",
+                "candidate.s",
+                "--isolation",
+                "darwin",
+                "--out",
+                "out",
+                "--supplement",
+                "supplement.json",
+            ])
+            .expect_err("A supplement without a proof root is rejected");
+        let message = error.to_string();
+        assert!(
+            message.contains("--proofs-root"),
+            "The rejection names --proofs-root: {message}"
+        );
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("`--supplement` needs `--proofs-root` and an existing file."),
+            "The guide states the supplement rule"
+        );
+    }
+
+    /// The CI coverage table must name every workflow file.
+    #[test]
+    fn the_ci_table_lists_every_workflow() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/development.md"),
+        )
+        .expect("The development guide reads");
+        let workflows = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows");
+        let mut missing = Vec::new();
+        for entry in std::fs::read_dir(&workflows).expect("The workflow directory reads") {
+            let path = entry.expect("A directory entry").path();
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if !name.ends_with(".yml") {
+                continue;
+            }
+            if !text.contains(name) {
+                missing.push(name.to_owned());
+            }
+        }
+        missing.sort();
+        assert!(
+            missing.is_empty(),
+            "The CI table omits workflows: {missing:?}"
+        );
+        assert!(
+            text.contains("protocols.yml") && text.contains("docs.yml"),
+            "The table must name the protocol and documentation workflows"
+        );
+    }
+
+    /// The relibc guide promises that its case, size, and seed defaults match `run`.
+    #[test]
+    fn relibc_shares_the_run_defaults() {
+        let text = validation();
+        assert!(
+            text.contains("Case count, size, and seed defaults and bounds match `run`."),
+            "The relibc section must keep the shared-defaults sentence"
+        );
+        let command = crate::Cli::command();
+        let run = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "run")
+            .expect("The run subcommand exists");
+        let relibc = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "validate")
+            .and_then(|sub| sub.get_subcommands().find(|sub| sub.get_name() == "relibc"))
+            .expect("The relibc check exists");
+        for long in ["cases", "size", "seed"] {
+            let default = |sub: &clap::Command| {
+                sub.get_arguments()
+                    .find(|argument| argument.get_long() == Some(long))
+                    .and_then(|argument| argument.get_default_values().first().cloned())
+                    .map(|value| value.to_string_lossy().into_owned())
+            };
+            let expected = default(run);
+            assert!(expected.is_some(), "run exposes --{long}");
+            assert_eq!(
+                default(relibc),
+                expected,
+                "relibc must share the run --{long} default"
+            );
+        }
+    }
+
+    /// Return the CLI reference text.
+    fn reference() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
+        std::fs::read_to_string(path).expect("The CLI reference reads")
+    }
+
+    fn validation() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md");
+        std::fs::read_to_string(path).expect("The validation guide reads")
+    }
+
+    fn workflows() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md");
+        std::fs::read_to_string(path).expect("The workflow guide reads")
+    }
+
+    fn collect_flags(command: &clap::Command, found: &mut std::collections::BTreeSet<String>) {
+        for argument in command.get_arguments() {
+            if let Some(long) = argument.get_long() {
+                found.insert(format!("--{long}"));
+            }
+        }
+        for sub in command.get_subcommands() {
+            collect_flags(sub, found);
+        }
+    }
+
+    fn documented_flags(text: &str) -> std::collections::BTreeSet<String> {
+        let mut found = std::collections::BTreeSet::new();
+        for chunk in text.split('`') {
+            let Some(flag) = chunk.strip_prefix("--") else {
+                continue;
+            };
+            if flag
+                .chars()
+                .all(|character| character.is_ascii_lowercase() || character == '-')
+            {
+                found.insert(format!("--{flag}"));
+            }
+        }
+        found
+    }
+
+    fn documented_lanes(text: &str) -> std::collections::BTreeSet<String> {
+        let mut found = std::collections::BTreeSet::new();
+        // Other tables share the document, so start only after the lane header.
+        let Some(header) = text.find("| Lane | Reference | Candidates |") else {
+            return found;
+        };
+        for line in text[header..].lines().skip(2) {
+            if !line.starts_with('|') {
+                break;
+            }
+            let mut fields = line.split('|').map(str::trim);
+            let _ = fields.next();
+            let Some(name) = fields.next() else { continue };
+            let Some(name) = name
+                .strip_prefix('`')
+                .and_then(|name| name.strip_suffix('`'))
+            else {
+                continue;
+            };
+            if !name.is_empty() && !name.contains(' ') {
+                found.insert(name.to_owned());
+            }
+        }
+        found
+    }
+
+    fn documented_source_fuzz(text: &str) -> BTreeMap<String, String> {
+        let mut found = BTreeMap::new();
+        for line in text.lines() {
+            let mut rest = line;
+            // One line can name several flags, so walk each "defaults to" phrase.
+            while let Some((before, after)) = rest.split_once("defaults to ") {
+                let trimmed = after.trim_start_matches('`');
+                let value: String = trimmed
+                    .chars()
+                    .take_while(|character| character.is_ascii_digit() || *character == ',')
+                    .filter(|character| *character != ',')
+                    .collect();
+                // A prose default such as "zero" must match the numeric CLI default.
+                let value = if value.is_empty() && trimmed.starts_with("zero") {
+                    "0".to_owned()
+                } else {
+                    value
+                };
+                if let Some(open) = before.rfind("`--") {
+                    // Take the text up to the closing backtick, because prose can follow it.
+                    let tail = &before[open + 1..];
+                    let flag = tail.split('`').next().unwrap_or_default().trim();
+                    if flag.starts_with("--") && !flag.contains(' ') && !value.is_empty() {
+                        found.insert(flag.to_owned(), value);
+                    }
+                }
+                rest = after;
+            }
+        }
+        found
+    }
+
+    fn documented_storage(text: &str) -> BTreeMap<String, String> {
+        let mut found = BTreeMap::new();
+        for line in text.lines() {
+            let mut fields = line.split('|').map(str::trim);
+            let _ = fields.next();
+            let Some(flag) = fields.next() else { continue };
+            let Some(value) = fields.next() else { continue };
+            let flag = flag.trim_matches('`');
+            let value = value.trim_matches('`');
+            let Some(number) = value.split_whitespace().next() else {
+                continue;
+            };
+            // Only the two storage rows carry a byte count and a unit.
+            if flag.starts_with("--") && number.chars().all(|character| character.is_ascii_digit())
+            {
+                found.insert(flag.to_owned(), number.to_owned());
+            }
+        }
+        found
+    }
+
+    fn documented_timeouts(text: &str) -> Vec<(Vec<&'static str>, String)> {
+        let mut found = Vec::new();
+        for line in text.lines() {
+            let mut fields = line.split('|').map(str::trim);
+            let _ = fields.next();
+            let (Some(names), Some(value)) = (fields.next(), fields.next()) else {
+                continue;
+            };
+            let value = value.trim_matches('`');
+            if !value.chars().all(|character| character.is_ascii_digit()) || value.is_empty() {
+                continue;
+            }
+            let mut commands = Vec::new();
+            for raw in names.split(',') {
+                let name = raw.trim().trim_matches('`');
+                if ["run", "guided", "self-test", "benchmark"].contains(&name) {
+                    commands.push(match name {
+                        "run" => "run",
+                        "guided" => "guided",
+                        "self-test" => "self-test",
+                        "benchmark" => "benchmark",
+                        _ => unreachable!(),
+                    });
+                }
+            }
+            if !commands.is_empty() {
+                found.push((commands, value.to_owned()));
+            }
+        }
+        found
+    }
+
+    fn documented_defaults(text: &str) -> BTreeMap<String, String> {
+        let mut found = BTreeMap::new();
+        for line in text.lines() {
+            let mut fields = line.split('|').map(str::trim);
+            let _ = fields.next();
+            let Some(flag) = fields.next() else { continue };
+            let Some(value) = fields.next() else { continue };
+            let flag = flag.trim_matches('`');
+            let value = value.trim_matches('`');
+            // The table uses one-word literals for defaults, and prose for flags.
+            if flag.starts_with("--") && !value.contains(' ') && !value.is_empty() {
+                found.insert(flag.to_owned(), value.to_owned());
+            }
+        }
+        found
+    }
+}

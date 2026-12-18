@@ -1,0 +1,86 @@
+name: Compiler campaign v1
+description: Run a bounded C or C++ campaign with trusted local executables. This action runs compilers only and publishes no issue.
+inputs:
+  lab-source:
+    description: Local Git repository that contains the pinned lab commit.
+    required: true
+  lab-revision:
+    description: Full lab commit SHA.
+    required: true
+  lab-binary:
+    description: Absolute path to the trusted compiler-lab executable.
+    required: true
+  lab-sha256:
+    description: SHA-256 of the lab executable.
+    required: true
+  compiler:
+    description: Absolute path to the trusted compiler driver.
+    required: true
+  compiler-sha256:
+    description: SHA-256 of the compiler driver.
+    required: true
+  compiler-family:
+    description: Stable compiler lineage name for this consumer.
+    required: true
+  compiler-revision:
+    description: Compiler revision or package version.
+    required: true
+  lane:
+    description: c or cpp.
+    required: true
+  seed:
+    description: Frozen unsigned 64-bit seed.
+    required: true
+  size:
+    description: Case size from 3 to 256.
+    required: false
+    default: '24'
+  cases:
+    description: Case count from 1 to 100.
+    required: true
+  timeout-ms:
+    description: Per-operation timeout from 1 to 120000 milliseconds.
+    required: true
+  budget-seconds:
+    description: Campaign process budget from 1 to 1800 seconds.
+    required: true
+outputs:
+  directory:
+    description: Absolute evidence directory on this runner.
+    value: ${{ steps.run.outputs.directory }}
+  report:
+    description: Absolute path to campaign-result.json.
+    value: ${{ steps.run.outputs.report }}
+  outcome:
+    description: >-
+      pass, mismatch, unavailable, or incomplete. A consumer triage publishes a
+      mismatch with verified groups only. The other outcomes keep evidence and
+      publish nothing. A non-schedule event is read-only.
+    value: ${{ steps.run.outputs.outcome }}
+  schema:
+    description: Result and group projection schema version.
+    value: ${{ steps.run.outputs.schema }}
+  groups:
+    description: JSON array of verified exact-case group IDs, empty unless outcome is mismatch.
+    value: ${{ steps.run.outputs.groups }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        CAMPAIGN_LAB_SOURCE: ${{ inputs.lab-source }}
+        CAMPAIGN_LAB_REVISION: ${{ inputs.lab-revision }}
+        CAMPAIGN_LAB_BINARY: ${{ inputs.lab-binary }}
+        CAMPAIGN_LAB_SHA256: ${{ inputs.lab-sha256 }}
+        CAMPAIGN_COMPILER: ${{ inputs.compiler }}
+        CAMPAIGN_COMPILER_SHA256: ${{ inputs.compiler-sha256 }}
+        CAMPAIGN_COMPILER_FAMILY: ${{ inputs.compiler-family }}
+        CAMPAIGN_COMPILER_REVISION: ${{ inputs.compiler-revision }}
+        CAMPAIGN_LANE: ${{ inputs.lane }}
+        CAMPAIGN_SEED: ${{ inputs.seed }}
+        CAMPAIGN_SIZE: ${{ inputs.size }}
+        CAMPAIGN_CASES: ${{ inputs.cases }}
+        CAMPAIGN_TIMEOUT_MS: ${{ inputs.timeout-ms }}
+        CAMPAIGN_BUDGET_SECONDS: ${{ inputs.budget-seconds }}
+      run: python3 -I "$GITHUB_ACTION_PATH/run.py"

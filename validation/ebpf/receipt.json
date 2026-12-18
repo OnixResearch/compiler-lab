@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "issue": [
+    249,
+    248
+  ],
+  "checks": {
+    "clang_bpf": true,
+    "ubpf": true,
+    "ubpf_jit": true,
+    "llvmbpf": false,
+    "aot_runner": false,
+    "bpfix": false,
+    "kernel_bpf": false
+  },
+  "run": true,
+  "differential": {
+    "program": "return ctx[0] + ctx[1]",
+    "input": [
+      20,
+      22
+    ],
+    "expected": 42,
+    "interpreter": 42,
+    "jit": 42,
+    "outcome": "pass"
+  },
+  "tools": {
+    "clang": "LLVM 21.1.8 unwrapped",
+    "ubpf": "5755157",
+    "ubpf_jit": "arm64"
+  },
+  "limitations": [
+    "The program comes from a frozen C fixture, not from a lowered Case.",
+    "The AOT runner and llvmbpf JIT are absent.",
+    "No diagnostic repair comparison ran.",
+    "The default lanes stay unchanged.",
+    "The BPFix adapter and the kernel verifier are absent on Darwin arm64; no diagnostic repair comparison ran."
+  ]
+}

@@ -1,0 +1,844 @@
+diff --git a/crates/noble-ngraph/src/belt/target/lower.rs b/crates/noble-ngraph/src/belt/target/lower.rs
+index 1cee295..b16f388 100644
+--- a/crates/noble-ngraph/src/belt/target/lower.rs
++++ b/crates/noble-ngraph/src/belt/target/lower.rs
+@@ -377,6 +377,7 @@ fn node_operation(
+         | crate::ir::Op::F32Step(_)
+         | crate::ir::Op::F32Select { .. }
+         | crate::ir::Op::F32Index { .. }
++        | crate::ir::Op::I64Xor(..)
+         | crate::ir::Op::Guard { .. } => Err(super::Refusal::UnsupportedGraph),
+     }
+ }
+diff --git a/crates/noble-ngraph/src/cert.rs b/crates/noble-ngraph/src/cert.rs
+index 489f022..7ef8345 100644
+--- a/crates/noble-ngraph/src/cert.rs
++++ b/crates/noble-ngraph/src/cert.rs
+@@ -524,6 +524,7 @@ fn constant_bits(graph: &crate::ir::Graph, node: crate::ir::NodeId) -> Option<u6
+             | crate::ir::Op::I64Add(_, _)
+             | crate::ir::Op::I64Sub(_, _)
+             | crate::ir::Op::I64Mul(_, _)
++            | crate::ir::Op::I64Xor(_, _)
+             | crate::ir::Op::I64Eq(_, _)
+             | crate::ir::Op::F32Add(_, _)
+             | crate::ir::Op::F32Sub(_, _)
+@@ -603,7 +604,8 @@ pub fn emit(ids: &dyn IdentityScheme, graph: &crate::ir::Graph) -> (Derivation,
+             | crate::ir::Op::F32Select { .. }
+             | crate::ir::Op::F32Index { .. }
+             | crate::ir::Op::Guard { .. }
+-            | crate::ir::Op::I64Mul(_, _) => {}
++            | crate::ir::Op::I64Mul(_, _)
++            | crate::ir::Op::I64Xor(_, _) => {}
+         }
+     }
+     let derivation = Derivation {
+@@ -813,6 +815,7 @@ fn remap_op(
+         crate::ir::Op::I64Add(a, b) => crate::ir::Op::I64Add(remap(*a)?, remap(*b)?),
+         crate::ir::Op::I64Sub(a, b) => crate::ir::Op::I64Sub(remap(*a)?, remap(*b)?),
+         crate::ir::Op::I64Mul(a, b) => crate::ir::Op::I64Mul(remap(*a)?, remap(*b)?),
++        crate::ir::Op::I64Xor(a, b) => crate::ir::Op::I64Xor(remap(*a)?, remap(*b)?),
+         crate::ir::Op::I64Eq(a, b) => crate::ir::Op::I64Eq(remap(*a)?, remap(*b)?),
+         crate::ir::Op::F32Add(a, b) => crate::ir::Op::F32Add(remap(*a)?, remap(*b)?),
+         crate::ir::Op::F32Sub(a, b) => crate::ir::Op::F32Sub(remap(*a)?, remap(*b)?),
+diff --git a/crates/noble-ngraph/src/cert/algebra.rs b/crates/noble-ngraph/src/cert/algebra.rs
+index 18600b1..4f3c801 100644
+--- a/crates/noble-ngraph/src/cert/algebra.rs
++++ b/crates/noble-ngraph/src/cert/algebra.rs
+@@ -67,6 +67,8 @@ pub enum Rule {
+     AddSelfToMulTwo,
+     /// Identical op at `aux < node`: rewire uses of `node` to `aux` (CSE; token 15).
+     ShareDuplicate,
++    /// `xor(a, xor(aux, a)) -> aux` (rewire uses of `node` to `aux`; token 16).
++    CancelSharedXor,
+ }
+ 
+ impl Rule {
+@@ -90,6 +92,7 @@ impl Rule {
+             Self::MulTwoToAdd => "mul-two-to-add",
+             Self::AddSelfToMulTwo => "add-self-to-mul-two",
+             Self::ShareDuplicate => "share-duplicate",
++            Self::CancelSharedXor => "cancel-shared-xor",
+         }
+     }
+ 
+@@ -113,6 +116,7 @@ impl Rule {
+             Self::MulTwoToAdd => 13,
+             Self::AddSelfToMulTwo => 14,
+             Self::ShareDuplicate => 15,
++            Self::CancelSharedXor => 16,
+         }
+     }
+ 
+@@ -136,6 +140,7 @@ impl Rule {
+             13 => Some(Self::MulTwoToAdd),
+             14 => Some(Self::AddSelfToMulTwo),
+             15 => Some(Self::ShareDuplicate),
++            16 => Some(Self::CancelSharedXor),
+             _ => None,
+         }
+     }
+@@ -150,7 +155,7 @@ pub struct Step {
+     pub node: crate::ir::NodeId,
+     /// Ordered operand identities of `node` (zeros for `ShareDuplicate`).
+     pub operands: [crate::ir::NodeId; 2],
+-    /// Auxiliary earlier node (`const 2` for `AddSelfToMulTwo`, earlier duplicate for `ShareDuplicate`, else `NodeId(0)`).
++    /// Auxiliary earlier node (`const 2` for `AddSelfToMulTwo`, earlier duplicate for `ShareDuplicate`, surviving node for `CancelSharedXor`, else `NodeId(0)`).
+     pub aux: crate::ir::NodeId,
+     /// First constant bits (or `0`).
+     pub first_bits: u64,
+@@ -208,6 +213,7 @@ fn is_total_i64_graph(graph: &crate::ir::Graph) -> bool {
+                 | crate::ir::Op::I64Add(_, _)
+                 | crate::ir::Op::I64Sub(_, _)
+                 | crate::ir::Op::I64Mul(_, _)
++                | crate::ir::Op::I64Xor(_, _)
+                 | crate::ir::Op::I64Eq(_, _)
+         )
+     })
+@@ -222,6 +228,7 @@ fn const_i64_bits(graph: &crate::ir::Graph, id: crate::ir::NodeId) -> Option<u64
+         | crate::ir::Op::I64Add(_, _)
+         | crate::ir::Op::I64Sub(_, _)
+         | crate::ir::Op::I64Mul(_, _)
++        | crate::ir::Op::I64Xor(_, _)
+         | crate::ir::Op::I64Eq(_, _)
+         | crate::ir::Op::F32Add(_, _)
+         | crate::ir::Op::F32Sub(_, _)
+@@ -255,6 +262,7 @@ fn rewire_references(graph: &mut crate::ir::Graph, from: crate::ir::NodeId, to:
+             crate::ir::Op::I64Add(a, b) => crate::ir::Op::I64Add(replace(*a), replace(*b)),
+             crate::ir::Op::I64Sub(a, b) => crate::ir::Op::I64Sub(replace(*a), replace(*b)),
+             crate::ir::Op::I64Mul(a, b) => crate::ir::Op::I64Mul(replace(*a), replace(*b)),
++            crate::ir::Op::I64Xor(a, b) => crate::ir::Op::I64Xor(replace(*a), replace(*b)),
+             crate::ir::Op::I64Eq(a, b) => crate::ir::Op::I64Eq(replace(*a), replace(*b)),
+             other => other.clone(),
+         };
+@@ -329,6 +337,7 @@ fn prune_unreachable_i64(
+                 crate::ir::Op::I64Add(a, b) => crate::ir::Op::I64Add(remap(*a)?, remap(*b)?),
+                 crate::ir::Op::I64Sub(a, b) => crate::ir::Op::I64Sub(remap(*a)?, remap(*b)?),
+                 crate::ir::Op::I64Mul(a, b) => crate::ir::Op::I64Mul(remap(*a)?, remap(*b)?),
++                crate::ir::Op::I64Xor(a, b) => crate::ir::Op::I64Xor(remap(*a)?, remap(*b)?),
+                 crate::ir::Op::I64Eq(a, b) => crate::ir::Op::I64Eq(remap(*a)?, remap(*b)?),
+                 _ => return Err(crate::cert::Refusal::Malformed),
+             };
+@@ -488,6 +497,21 @@ fn validate_step(graph: &crate::ir::Graph, step: Step) -> Result<(), crate::cert
+                 return Err(crate::cert::Refusal::Malformed);
+             }
+         }
++        (Rule::CancelSharedXor, crate::ir::Op::I64Xor(a, inner)) => {
++            require_eq(step.operands, [*a, *inner])?;
++            if step.aux.index() >= index {
++                return Err(crate::cert::Refusal::Malformed);
++            }
++            require_eq(step.first_bits, 0)?;
++            require_eq(step.second_bits, 0)?;
++            require_eq(step.claimed, 0)?;
++            let inner_op = &graph
++                .nodes
++                .get(inner.index())
++                .ok_or(crate::cert::Refusal::Malformed)?
++                .op;
++            require_eq(inner_op, &crate::ir::Op::I64Xor(step.aux, *a))?;
++        }
+         _ => return Err(crate::cert::Refusal::Malformed),
+     }
+     Ok(())
+@@ -548,6 +572,9 @@ fn replay_step(
+         Rule::ShareDuplicate => {
+             rewire_references(&mut next, step.node, step.aux);
+         }
++        Rule::CancelSharedXor => {
++            rewire_references(&mut next, step.node, step.aux);
++        }
+     }
+     Ok(next)
+ }
+@@ -986,4 +1013,220 @@ mod tests {
+             Err(crate::cert::Refusal::Malformed)
+         );
+     }
++
++    #[test]
++    fn cancel_shared_xor_rewires_without_replacing_nodes() {
++        let ids = TestIds;
++        let mut b = crate::ir::GraphBuilder::new(
++            crate::ir::SubProfile::I64,
++            crate::ir::Subject::authored(&ids, "cancel-shared-xor"),
++        );
++        let a = b.input(crate::ir::ScalarType::I64);
++        let outer = b.input(crate::ir::ScalarType::I64);
++        let inner = b.op(crate::ir::Op::I64Xor(outer, a));
++        let node = b.op(crate::ir::Op::I64Xor(a, inner));
++        b.output(node);
++        let original = b.finish();
++        let left = original.logical_id(&ids);
++        let mut work = original.clone();
++        let transition = record_step(
++            &ids,
++            &mut work,
++            Step {
++                rule: Rule::CancelSharedXor,
++                node,
++                operands: [a, inner],
++                aux: outer,
++                first_bits: 0,
++                second_bits: 0,
++                claimed: 0,
++            },
++        )
++        .expect("cancel shared xor");
++        assert_eq!(work.outputs, alloc::vec![outer]);
++        assert_eq!(work.nodes[node.index()].op, crate::ir::Op::I64Xor(a, inner));
++        let mut unpruned = work.clone();
++        let prune = record_prune(&ids, &mut work).expect("prune unreachable nodes");
++        let derivation = Derivation {
++            revision: alloc::string::String::from(ALGEBRA_REVISION),
++            model: alloc::string::String::from(MODEL_REVISION),
++            steps: alloc::vec![transition, prune],
++            left,
++            right: work.logical_id(&ids),
++        };
++        assert_eq!(check(&ids, &original, &work, &derivation), Ok(()));
++        let checked = crate::check::check(&ids, work.clone()).expect("admitted graph");
++        let module = crate::llvm::emit(&checked).expect("emitted module");
++        assert!(module.contains("ret i64 %a1"));
++        assert_eq!(
++            record_step(
++                &ids,
++                &mut unpruned,
++                Step {
++                    rule: Rule::CancelSharedXor,
++                    node,
++                    operands: [inner, a],
++                    aux: outer,
++                    first_bits: 0,
++                    second_bits: 0,
++                    claimed: 0,
++                },
++            ),
++            Err(crate::cert::Refusal::Malformed)
++        );
++    }
++
++    fn digest_hex(digest: crate::ir::Digest) -> alloc::string::String {
++        digest
++            .iter()
++            .map(|byte| alloc::format!("{byte:02x}"))
++            .collect()
++    }
++
++    fn xor_step(
++        node: crate::ir::NodeId,
++        a: crate::ir::NodeId,
++        inner: crate::ir::NodeId,
++        aux: crate::ir::NodeId,
++    ) -> Step {
++        Step {
++            rule: Rule::CancelSharedXor,
++            node,
++            operands: [a, inner],
++            aux,
++            first_bits: 0,
++            second_bits: 0,
++            claimed: 0,
++        }
++    }
++
++    #[test]
++    #[ignore = "writes a held-out producer export when NOBLE_XOR_EXPORT is set"]
++    fn write_held_out_export() {
++        let Ok(root) = std::env::var("NOBLE_XOR_EXPORT") else {
++            return;
++        };
++        std::fs::create_dir_all(&root).expect("export directory");
++        let ids = TestIds;
++        let build = |name: &str, with_step: bool| {
++            let mut b = crate::ir::GraphBuilder::new(
++                crate::ir::SubProfile::I64,
++                crate::ir::Subject::authored(&ids, name),
++            );
++            let a = b.input(crate::ir::ScalarType::I64);
++            let c = b.input(crate::ir::ScalarType::I64);
++            let (out, step) = match name {
++                "nested-xor" => {
++                    let inner = b.op(crate::ir::Op::I64Xor(c, a));
++                    let node = b.op(crate::ir::Op::I64Xor(a, inner));
++                    (node, Some(xor_step(node, a, inner, c)))
++                }
++                "add-context" => {
++                    let product = b.op(crate::ir::Op::I64Mul(a, c));
++                    let inner = b.op(crate::ir::Op::I64Xor(product, a));
++                    let node = b.op(crate::ir::Op::I64Xor(a, inner));
++                    let out = b.op(crate::ir::Op::I64Add(node, c));
++                    (out, Some(xor_step(node, a, inner, product)))
++                }
++                "multiply-context" => {
++                    let inner = b.op(crate::ir::Op::I64Xor(a, c));
++                    let node = b.op(crate::ir::Op::I64Xor(c, inner));
++                    let out = b.op(crate::ir::Op::I64Mul(c, node));
++                    (out, Some(xor_step(node, c, inner, a)))
++                }
++                "no-pattern" => {
++                    let sum = b.op(crate::ir::Op::I64Add(a, c));
++                    let product = b.op(crate::ir::Op::I64Mul(a, c));
++                    (b.op(crate::ir::Op::I64Xor(sum, product)), None)
++                }
++                "fixed-tie" => {
++                    let product = b.op(crate::ir::Op::I64Mul(a, c));
++                    let zero = b.i64_const(0);
++                    (b.op(crate::ir::Op::I64Add(product, zero)), None)
++                }
++                other => panic!("unknown graph {other}"),
++            };
++            b.output(out);
++            (b.finish(), if with_step { step } else { None })
++        };
++        let path = std::path::Path::new(&root);
++        for name in [
++            "nested-xor",
++            "add-context",
++            "multiply-context",
++            "no-pattern",
++            "fixed-tie",
++        ] {
++            let (original, _) = build(name, false);
++            let original_module = {
++                let checked = crate::check::check(&ids, original.clone()).expect("original admitted");
++                crate::llvm::emit(&checked).expect("original module")
++            };
++            std::fs::write(
++                path.join(alloc::format!("{name}.original.graph")),
++                crate::format::graph::print(&original),
++            )
++            .expect("write original graph");
++            std::fs::write(path.join(alloc::format!("{name}.original.ll")), original_module)
++                .expect("write original module");
++            for (strategy, with_step) in [("greedy", false), ("inferred", true)] {
++                let (original, step) = build(name, with_step);
++                let left = original.logical_id(&ids);
++                let mut work = original.clone();
++                let mut steps = alloc::vec::Vec::new();
++                if let Some(step) = step {
++                    steps.push(record_step(&ids, &mut work, step).expect("xor step"));
++                    steps.push(record_prune(&ids, &mut work).expect("prune"));
++                }
++                let right = work.logical_id(&ids);
++                let derivation = Derivation {
++                    revision: alloc::string::String::from(ALGEBRA_REVISION),
++                    model: alloc::string::String::from(MODEL_REVISION),
++                    steps: steps.clone(),
++                    left,
++                    right,
++                };
++                crate::cert_algebra::check(&ids, &original, &work, &derivation)
++                    .expect("producer certificate");
++                let checked = crate::check::check(&ids, work.clone()).expect("candidate admitted");
++                let candidate_module = crate::llvm::emit(&checked).expect("candidate module");
++                std::fs::write(
++                    path.join(alloc::format!("{name}.{strategy}.graph")),
++                    crate::format::graph::print(&work),
++                )
++                .expect("write candidate graph");
++                std::fs::write(
++                    path.join(alloc::format!("{name}.{strategy}.candidate.ll")),
++                    candidate_module,
++                )
++                .expect("write candidate module");
++                let step_text = if steps.is_empty() {
++                    alloc::string::String::new()
++                } else {
++                    let step = match &steps[0].action {
++                        Action::Rewrite(step) => step,
++                        Action::PruneUnreachable => panic!("first step is a rewrite"),
++                    };
++                    alloc::format!(
++                        "{{\"rule\":\"cancel-shared-xor\",\"node\":{},\"operands\":[{},{}],\"aux\":{},\"first_bits\":\"0x0000000000000000\",\"second_bits\":\"0x0000000000000000\",\"claimed\":\"0x0000000000000000\"}}",
++                        step.node.0,
++                        step.operands[0].0,
++                        step.operands[1].0,
++                        step.aux.0
++                    )
++                };
++                let certificate = alloc::format!(
++                    "{{\"schema\":\"ngraph-certificate-pair/v1\",\"revision\":\"{ALGEBRA_REVISION}\",\"left\":\"{}\",\"right\":\"{}\",\"prune\":{},\"steps\":[{step_text}]}}",
++                    digest_hex(left),
++                    digest_hex(right),
++                    !steps.is_empty()
++                );
++                std::fs::write(
++                    path.join(alloc::format!("{name}.{strategy}.certificate.json")),
++                    certificate,
++                )
++                .expect("write certificate");
++            }
++        }
++    }
+ }
+diff --git a/crates/noble-ngraph/src/cert/bridge.rs b/crates/noble-ngraph/src/cert/bridge.rs
+index aaad5ff..90e81e8 100644
+--- a/crates/noble-ngraph/src/cert/bridge.rs
++++ b/crates/noble-ngraph/src/cert/bridge.rs
+@@ -154,6 +154,7 @@ pub fn encode_opt_request(
+             crate::ir::Op::I64Add(a, b) => buf.push_binary("i64-add", *a, *b),
+             crate::ir::Op::I64Sub(a, b) => buf.push_binary("i64-sub", *a, *b),
+             crate::ir::Op::I64Mul(a, b) => buf.push_binary("i64-mul", *a, *b),
++            crate::ir::Op::I64Xor(a, b) => buf.push_binary("i64-xor", *a, *b),
+             crate::ir::Op::I64Eq(a, b) => buf.push_binary("i64-eq", *a, *b),
+             crate::ir::Op::Guard { fact, value } => {
+                 let Some(exact) = exact_i64_fact(fact) else {
+diff --git a/crates/noble-ngraph/src/check.rs b/crates/noble-ngraph/src/check.rs
+index 433103a..7eef3ae 100644
+--- a/crates/noble-ngraph/src/check.rs
++++ b/crates/noble-ngraph/src/check.rs
+@@ -390,6 +390,7 @@ fn op_profile(op: &crate::ir::Op) -> Option<crate::ir::SubProfile> {
+         crate::ir::Op::I64Add(..)
+         | crate::ir::Op::I64Sub(..)
+         | crate::ir::Op::I64Mul(..)
++        | crate::ir::Op::I64Xor(..)
+         | crate::ir::Op::I64Eq(..) => Some(crate::ir::SubProfile::I64),
+         _ => Some(crate::ir::SubProfile::F32),
+     }
+@@ -432,6 +433,7 @@ fn check_authored_nickel_policy(g: &crate::ir::Graph) -> Result<(), crate::diag:
+                 | crate::ir::Op::I64Add(..)
+                 | crate::ir::Op::I64Sub(..)
+                 | crate::ir::Op::I64Mul(..)
++                | crate::ir::Op::I64Xor(..)
+         ) {
+             return Err(crate::diag::Diagnostic::new(
+                 crate::diag::Code::Profile,
+@@ -784,7 +786,8 @@ fn check_types(
+             }
+             crate::ir::Op::I64Add(a, b)
+             | crate::ir::Op::I64Sub(a, b)
+-            | crate::ir::Op::I64Mul(a, b) => {
++            | crate::ir::Op::I64Mul(a, b)
++            | crate::ir::Op::I64Xor(a, b) => {
+                 want(*a, crate::ir::ScalarType::I64)?;
+                 want(*b, crate::ir::ScalarType::I64)?;
+                 Some(crate::ir::ScalarType::I64)
+@@ -1084,6 +1087,14 @@ fn check_facts(
+             crate::ir::Op::I64Mul(a, b) => {
+                 crate::facts::Abs::I64(crate::facts::AbsI64::rmul(iv(&cur, *a), iv(&cur, *b)))
+             }
++            crate::ir::Op::I64Xor(a, b) => {
++                // XOR can move any bit, so the result spans the full signed range.
++                let _ = (a, b);
++                crate::facts::Abs::I64(crate::facts::AbsI64 {
++                    lo: i64::MIN,
++                    hi: i64::MAX,
++                })
++            }
+             crate::ir::Op::I64Eq(..) => crate::facts::Abs::Bool,
+             crate::ir::Op::F32Add(a, b) => {
+                 crate::facts::Abs::F32(crate::facts::AbsF32::radd(f(&cur, *a), f(&cur, *b)))
+diff --git a/crates/noble-ngraph/src/compiled.rs b/crates/noble-ngraph/src/compiled.rs
+index 41a2e25..46e97de 100644
+--- a/crates/noble-ngraph/src/compiled.rs
++++ b/crates/noble-ngraph/src/compiled.rs
+@@ -186,6 +186,9 @@ impl Compiled {
+                 crate::ir::Op::I64Mul(a, b) => {
+                     iins.push(crate::schedule::I64Instruction::Mul(d, r(a), r(b)))
+                 }
++                crate::ir::Op::I64Xor(a, b) => {
++                    iins.push(crate::schedule::I64Instruction::Xor(d, r(a), r(b)))
++                }
+                 crate::ir::Op::I64Eq(a, b) => {
+                     iins.push(crate::schedule::I64Instruction::Eq(d, r(a), r(b)))
+                 }
+@@ -736,6 +739,9 @@ impl Compiled {
+                 crate::schedule::I64Instruction::Mul(d, a, b) => {
+                     ri[d as usize] = crate::sem::i64_mul(ri[a as usize], ri[b as usize])
+                 }
++                crate::schedule::I64Instruction::Xor(d, a, b) => {
++                    ri[d as usize] = crate::sem::i64_xor(ri[a as usize], ri[b as usize])
++                }
+                 crate::schedule::I64Instruction::Eq(d, a, b) => {
+                     ri[d as usize] = i64::from(ri[a as usize] == ri[b as usize])
+                 }
+diff --git a/crates/noble-ngraph/src/eval.rs b/crates/noble-ngraph/src/eval.rs
+index 4d97b9d..32c6492 100644
+--- a/crates/noble-ngraph/src/eval.rs
++++ b/crates/noble-ngraph/src/eval.rs
+@@ -296,6 +296,7 @@ pub(crate) fn eval_node(
+         crate::ir::Op::I64Add(a, b) => crate::sem::Value::I64(crate::sem::i64_add(i(*a), i(*b))),
+         crate::ir::Op::I64Sub(a, b) => crate::sem::Value::I64(crate::sem::i64_sub(i(*a), i(*b))),
+         crate::ir::Op::I64Mul(a, b) => crate::sem::Value::I64(crate::sem::i64_mul(i(*a), i(*b))),
++        crate::ir::Op::I64Xor(a, b) => crate::sem::Value::I64(crate::sem::i64_xor(i(*a), i(*b))),
+         crate::ir::Op::I64Eq(a, b) => crate::sem::Value::Bool(i(*a) == i(*b)),
+         crate::ir::Op::F32Add(a, b) => crate::sem::Value::f32(crate::sem::add(f(*a), f(*b))),
+         crate::ir::Op::F32Sub(a, b) => crate::sem::Value::f32(crate::sem::sub(f(*a), f(*b))),
+diff --git a/crates/noble-ngraph/src/format/graph.rs b/crates/noble-ngraph/src/format/graph.rs
+index 57154e8..f4d7282 100644
+--- a/crates/noble-ngraph/src/format/graph.rs
++++ b/crates/noble-ngraph/src/format/graph.rs
+@@ -455,6 +455,7 @@ fn op(
+         "i64.add" => crate::ir::Op::I64Add(t.node()?, t.node()?),
+         "i64.sub" => crate::ir::Op::I64Sub(t.node()?, t.node()?),
+         "i64.mul" => crate::ir::Op::I64Mul(t.node()?, t.node()?),
++        "i64.xor" => crate::ir::Op::I64Xor(t.node()?, t.node()?),
+         "i64.eq" => crate::ir::Op::I64Eq(t.node()?, t.node()?),
+         "f32.add" => crate::ir::Op::F32Add(t.node()?, t.node()?),
+         "f32.sub" => crate::ir::Op::F32Sub(t.node()?, t.node()?),
+@@ -837,6 +838,7 @@ pub fn print(g: &crate::ir::Graph) -> alloc::string::String {
+             crate::ir::Op::I64Add(a, b)
+             | crate::ir::Op::I64Sub(a, b)
+             | crate::ir::Op::I64Mul(a, b)
++            | crate::ir::Op::I64Xor(a, b)
+             | crate::ir::Op::I64Eq(a, b)
+             | crate::ir::Op::F32Add(a, b)
+             | crate::ir::Op::F32Sub(a, b)
+diff --git a/crates/noble-ngraph/src/ir.rs b/crates/noble-ngraph/src/ir.rs
+index 147332c..43421a9 100644
+--- a/crates/noble-ngraph/src/ir.rs
++++ b/crates/noble-ngraph/src/ir.rs
+@@ -289,6 +289,8 @@ pub enum Op {
+     I64Sub(NodeId, NodeId),
+     /// Wrapping `a * b`.
+     I64Mul(NodeId, NodeId),
++    /// Bitwise `a ^ b`.
++    I64Xor(NodeId, NodeId),
+     /// `a = b` → `Bool`.
+     I64Eq(NodeId, NodeId),
+     /// `rn(a + b)`.
+@@ -356,6 +358,7 @@ impl Op {
+             Self::I64Add(..) => "i64.add",
+             Self::I64Sub(..) => "i64.sub",
+             Self::I64Mul(..) => "i64.mul",
++            Self::I64Xor(..) => "i64.xor",
+             Self::I64Eq(..) => "i64.eq",
+             Self::F32Add(..) => "f32.add",
+             Self::F32Sub(..) => "f32.sub",
+@@ -399,6 +402,7 @@ impl Op {
+             Self::I64Add(a, b)
+             | Self::I64Sub(a, b)
+             | Self::I64Mul(a, b)
++            | Self::I64Xor(a, b)
+             | Self::I64Eq(a, b)
+             | Self::F32Add(a, b)
+             | Self::F32Sub(a, b)
+@@ -926,6 +930,7 @@ impl<'s> Canon<'s> {
+             Op::I64Add(a, b)
+             | Op::I64Sub(a, b)
+             | Op::I64Mul(a, b)
++            | Op::I64Xor(a, b)
+             | Op::I64Eq(a, b)
+             | Op::F32Add(a, b)
+             | Op::F32Sub(a, b)
+diff --git a/crates/noble-ngraph/src/llvm.rs b/crates/noble-ngraph/src/llvm.rs
+index 272dbea..6f7e5f0 100644
+--- a/crates/noble-ngraph/src/llvm.rs
++++ b/crates/noble-ngraph/src/llvm.rs
+@@ -136,6 +136,8 @@ pub enum Opcode {
+     Sub,
+     /// Wrapping multiplication.
+     Mul,
++    /// Bitwise exclusive or.
++    Xor,
+ }
+ 
+ impl Opcode {
+@@ -146,6 +148,7 @@ impl Opcode {
+             Self::Add => "add",
+             Self::Sub => "sub",
+             Self::Mul => "mul",
++            Self::Xor => "xor",
+         }
+     }
+ }
+@@ -188,6 +191,7 @@ fn is_arith(op: &crate::ir::Op) -> bool {
+     matches!(
+         op,
+         crate::ir::Op::I64Add(..) | crate::ir::Op::I64Sub(..) | crate::ir::Op::I64Mul(..)
++            | crate::ir::Op::I64Xor(..)
+     )
+ }
+ 
+@@ -196,6 +200,7 @@ fn opcode(op: &crate::ir::Op) -> Option<Opcode> {
+         crate::ir::Op::I64Add(..) => Some(Opcode::Add),
+         crate::ir::Op::I64Sub(..) => Some(Opcode::Sub),
+         crate::ir::Op::I64Mul(..) => Some(Opcode::Mul),
++        crate::ir::Op::I64Xor(..) => Some(Opcode::Xor),
+         _ => None,
+     }
+ }
+@@ -205,6 +210,7 @@ fn binary(op: &crate::ir::Op) -> Option<(crate::ir::NodeId, crate::ir::NodeId)>
+         crate::ir::Op::I64Add(a, b) | crate::ir::Op::I64Sub(a, b) | crate::ir::Op::I64Mul(a, b) => {
+             Some((*a, *b))
+         }
++        crate::ir::Op::I64Xor(a, b) => Some((*a, *b)),
+         _ => None,
+     }
+ }
+@@ -256,6 +262,7 @@ pub fn admit_graph(graph: &crate::ir::Graph) -> Result<(), Refusal> {
+             crate::ir::Op::Const(_) => return Err(Refusal::Operation(node.op.name())),
+             crate::ir::Op::Param(_) => return Err(Refusal::Param),
+             crate::ir::Op::I64Add(..) | crate::ir::Op::I64Sub(..) | crate::ir::Op::I64Mul(..) => {}
++            crate::ir::Op::I64Xor(..) => {}
+             crate::ir::Op::I64Eq(..) => return Err(Refusal::Equality),
+             crate::ir::Op::Guard { .. } => return Err(Refusal::Guard),
+             other => return Err(Refusal::Operation(other.name())),
+@@ -337,6 +344,11 @@ fn append_value(
+             append_u64_decimal(text, u64::from(node.0));
+             Ok(())
+         }
++        crate::ir::Op::I64Xor(..) => {
++            text.push_str("%v");
++            append_u64_decimal(text, u64::from(node.0));
++            Ok(())
++        }
+         crate::ir::Op::Param(_) => Err(Refusal::Param),
+         crate::ir::Op::Const(crate::ir::Literal::Bool(_))
+         | crate::ir::Op::Const(crate::ir::Literal::F32(_)) => {
+@@ -471,6 +483,7 @@ fn read_instruction(line: &str) -> Result<Instruction, Refusal> {
+         "add" => Opcode::Add,
+         "sub" => Opcode::Sub,
+         "mul" => Opcode::Mul,
++        "xor" => Opcode::Xor,
+         _ => return Err(Refusal::Opcode),
+     };
+     let ty = words.next().ok_or(Refusal::Instruction)?;
+@@ -675,6 +688,7 @@ pub fn execute(module: &Module, inputs: [i64; 2]) -> Option<i64> {
+                 Opcode::Add => left.wrapping_add(right),
+                 Opcode::Sub => left.wrapping_sub(right),
+                 Opcode::Mul => left.wrapping_mul(right),
++                Opcode::Xor => left ^ right,
+             }),
+             _ => None,
+         };
+diff --git a/crates/noble-ngraph/src/permutation.rs b/crates/noble-ngraph/src/permutation.rs
+index 67829eb..2310c01 100644
+--- a/crates/noble-ngraph/src/permutation.rs
++++ b/crates/noble-ngraph/src/permutation.rs
+@@ -229,6 +229,7 @@ fn expected(op: &Op, reg: &[u32], destination: u32) -> Option<I64Instruction> {
+         Op::I64Add(a, b) => I64Instruction::Add(destination, source(*a)?, source(*b)?),
+         Op::I64Sub(a, b) => I64Instruction::Sub(destination, source(*a)?, source(*b)?),
+         Op::I64Mul(a, b) => I64Instruction::Mul(destination, source(*a)?, source(*b)?),
++        Op::I64Xor(a, b) => I64Instruction::Xor(destination, source(*a)?, source(*b)?),
+         Op::I64Eq(a, b) => I64Instruction::Eq(destination, source(*a)?, source(*b)?),
+         _ => return None,
+     })
+@@ -239,6 +240,7 @@ fn operands(ins: I64Instruction) -> Option<(u32, u32, u32)> {
+         I64Instruction::Add(d, a, b)
+         | I64Instruction::Sub(d, a, b)
+         | I64Instruction::Mul(d, a, b)
++        | I64Instruction::Xor(d, a, b)
+         | I64Instruction::Eq(d, a, b) => Some((d, a, b)),
+         I64Instruction::Guard { .. } => None,
+     }
+@@ -390,6 +392,12 @@ fn hash_stream(ids: &dyn IdentityScheme, stream: &[I64Instruction]) -> Digest {
+                 canon.u32(a);
+                 canon.u32(b);
+             }
++            I64Instruction::Xor(d, a, b) => {
++                canon.u8(5);
++                canon.u32(d);
++                canon.u32(a);
++                canon.u32(b);
++            }
+             I64Instruction::Guard { node } => {
+                 canon.u8(4);
+                 canon.u32(node);
+@@ -551,6 +559,7 @@ pub fn execute(
+             I64Instruction::Mul(dst, a, b) => {
+                 (dst, regs[a as usize].wrapping_mul(regs[b as usize]))
+             }
++            I64Instruction::Xor(dst, a, b) => (dst, regs[a as usize] ^ regs[b as usize]),
+             I64Instruction::Eq(dst, a, b) => (dst, i64::from(regs[a as usize] == regs[b as usize])),
+             I64Instruction::Guard { .. } => return Err(RunRefusal::InvalidatedArtifact),
+         };
+@@ -706,6 +715,12 @@ pub fn encode_within(artifact: &Artifact, cap: u64) -> Result<Vec<u8>, Refusal>
+                 push_u32(&mut bytes, *a);
+                 push_u32(&mut bytes, *b);
+             }
++            I64Instruction::Xor(d, a, b) => {
++                bytes.push(5);
++                push_u32(&mut bytes, *d);
++                push_u32(&mut bytes, *a);
++                push_u32(&mut bytes, *b);
++            }
+             I64Instruction::Guard { .. } => return Err(Refusal::Unsupported),
+         }
+     }
+@@ -811,6 +826,7 @@ pub fn decode_within(bytes: &[u8], cap: u64) -> Result<Artifact, Refusal> {
+             1 => Ok(I64Instruction::Sub(d, a, b)),
+             2 => Ok(I64Instruction::Mul(d, a, b)),
+             3 => Ok(I64Instruction::Eq(d, a, b)),
++            5 => Ok(I64Instruction::Xor(d, a, b)),
+             _ => Err(Refusal::Unsupported),
+         }
+     })?;
+diff --git a/crates/noble-ngraph/src/schedule.rs b/crates/noble-ngraph/src/schedule.rs
+index 1658d1c..b323678 100644
+--- a/crates/noble-ngraph/src/schedule.rs
++++ b/crates/noble-ngraph/src/schedule.rs
+@@ -48,6 +48,8 @@ pub enum I64Instruction {
+     Sub(u32, u32, u32),
+     /// Wrapping `a * b` into `d`.
+     Mul(u32, u32, u32),
++    /// Bitwise `a ^ b` into `d`.
++    Xor(u32, u32, u32),
+     /// `a = b` into `d`.
+     Eq(u32, u32, u32),
+     /// A guard; it writes no register.
+@@ -156,6 +158,11 @@ fn expected(
+             register(layout, a)?,
+             register(layout, b)?,
+         ),
++        crate::ir::Op::I64Xor(a, b) => I64Instruction::Xor(
++            register(layout, id)?,
++            register(layout, a)?,
++            register(layout, b)?,
++        ),
+         crate::ir::Op::I64Eq(a, b) => I64Instruction::Eq(
+             register(layout, id)?,
+             register(layout, a)?,
+diff --git a/crates/noble-ngraph/src/sem.rs b/crates/noble-ngraph/src/sem.rs
+index 67de5d2..ff76152 100644
+--- a/crates/noble-ngraph/src/sem.rs
++++ b/crates/noble-ngraph/src/sem.rs
+@@ -212,6 +212,12 @@ pub const fn i64_mul(a: i64, b: i64) -> i64 {
+     a.wrapping_mul(b)
+ }
+ 
++/// K-NUM-01 bitwise `a ^ b` (`a` deeper).
++#[must_use]
++pub const fn i64_xor(a: i64, b: i64) -> i64 {
++    a ^ b
++}
++
+ /// A decimal literal reduced to its significant digits `int ‖ frac`: the
+ /// value is `±(int ‖ frac) × 10^exponent`, and the joined digits have no
+ /// leading or trailing zero (both parts are empty for zero).
+diff --git a/proofs/foundation/NobleFoundation.lean b/proofs/foundation/NobleFoundation.lean
+index 5c87d42..868ea6b 100644
+--- a/proofs/foundation/NobleFoundation.lean
++++ b/proofs/foundation/NobleFoundation.lean
+@@ -64,6 +64,7 @@ import NobleFoundation.BeltTarget
+ import NobleFoundation.BeltTargetCorpus
+ import NobleFoundation.GraphRewrite
+ import NobleFoundation.GraphRewriteAlgebra
++import NobleFoundation.GraphRewriteXor
+ import NobleFoundation.Specialize
+ import NobleFoundation.SpecializeResidual
+ import NobleFoundation.PartialStatic
+diff --git a/proofs/foundation/NobleFoundation/GraphRewriteXor.lean b/proofs/foundation/NobleFoundation/GraphRewriteXor.lean
+new file mode 100644
+index 0000000..9247430
+--- /dev/null
++++ b/proofs/foundation/NobleFoundation/GraphRewriteXor.lean
+@@ -0,0 +1,118 @@
++/-
++Shared-XOR cancellation for `ngraph-cert/3` (rule token 16).
++
++The Rust checker admits `node = xor(a, inner)` with `inner = xor(aux, a)` and
++rewires every use of `node` to `aux`. This module proves the matching word
++equation over the same small acyclic graph model: the rewritten node still
++denotes the surviving node's value. It is a dedicated model because extending
++the shared `PackedSchedule.Node` would change every existing case split.
++-/
++import Init.Data.BitVec.Basic
++
++namespace NobleFoundation.GraphRewriteXor
++
++/-- One graph value. -/
++inductive Val where
++  | i64 (value : BitVec 64)
++deriving DecidableEq, Repr
++
++/-- One node of the admitted fragment: interface input, exact constant, or XOR. -/
++inductive Node where
++  | input (slot : Nat)
++  | constant (bits : BitVec 64)
++  | xor (a b : Nat)
++deriving DecidableEq, Repr
++
++/-- Operand indices in stored order. -/
++def Node.operands : Node → List Nat
++  | .xor a b => [a, b]
++  | _ => []
++
++/-- A finite graph with one selected output node. -/
++structure Graph where
++  arity : Nat
++  output : Nat
++  node : Nat → Node
++
++/-- Every operand is strictly earlier, and the output is inside the arity. -/
++def WellFormed (graph : Graph) : Prop :=
++  graph.output < graph.arity ∧
++    ∀ index, ∀ operand ∈ (graph.node index).operands, operand < index
++
++/-- Reference semantics of one node against the strictly earlier values. -/
++def evalStep (graph : Graph) (values : Nat → Option Val) (inputs : Nat → BitVec 64)
++    (index : Nat) : Option Val :=
++  match graph.node index with
++  | .input slot => some (.i64 (inputs slot))
++  | .constant bits => some (.i64 bits)
++  | .xor a b =>
++      match values a, values b with
++      | some (.i64 x), some (.i64 y) => some (.i64 (x ^^^ y))
++      | _, _ => none
++
++/-- Reference semantics of the first `count` nodes. -/
++def valuesUpTo (graph : Graph) (inputs : Nat → BitVec 64) : Nat → (Nat → Option Val)
++  | 0 => fun _ => none
++  | count + 1 => fun index =>
++      if index = count then evalStep graph (valuesUpTo graph inputs count) inputs count
++      else valuesUpTo graph inputs count index
++
++/-- The reference value of one node. -/
++def value (graph : Graph) (inputs : Nat → BitVec 64) (index : Nat) : Option Val :=
++  valuesUpTo graph inputs (index + 1) index
++
++/-- A node's value is stable once its prefix reaches it. -/
++theorem valuesUpTo_eq_value (graph : Graph) (inputs : Nat → BitVec 64) :
++    ∀ count index, index < count →
++      valuesUpTo graph inputs count index = value graph inputs index := by
++  intro count
++  induction count with
++  | zero => intro index h; exact absurd h (Nat.not_lt_zero index)
++  | succ count ih =>
++      intro index h
++      by_cases hlast : index = count
++      · rw [hlast]
++        simp [value, valuesUpTo]
++      · have hlt : index < count := by omega
++        simp only [valuesUpTo, if_neg hlast]
++        exact ih index hlt
++
++private theorem value_eq_evalStep (graph : Graph) (inputs : Nat → BitVec 64) (index : Nat) :
++    value graph inputs index = evalStep graph (valuesUpTo graph inputs index) inputs index := by
++  simp [value, valuesUpTo]
++
++/-- An XOR node denotes the bitwise exclusive or of its operands. -/
++theorem xor_value (graph : Graph) (hwf : WellFormed graph)
++    (inputs : Nat → BitVec 64) (index a b : Nat) (x y : BitVec 64)
++    (hnode : graph.node index = .xor a b)
++    (ha : value graph inputs a = some (.i64 x))
++    (hb : value graph inputs b = some (.i64 y)) :
++    value graph inputs index = some (.i64 (x ^^^ y)) := by
++  rw [value_eq_evalStep]
++  have ha' : valuesUpTo graph inputs index a = some (.i64 x) := by
++    rw [valuesUpTo_eq_value graph inputs index a
++      (hwf.2 index a (by simp [hnode, Node.operands]))]
++    exact ha
++  have hb' : valuesUpTo graph inputs index b = some (.i64 y) := by
++    rw [valuesUpTo_eq_value graph inputs index b
++      (hwf.2 index b (by simp [hnode, Node.operands]))]
++    exact hb
++  simp [evalStep, hnode, ha', hb']
++
++/-- Shared-XOR cancellation: `a ^^^ (aux ^^^ a) = aux`, so rewiring uses of the
++outer node to `aux` preserves the selected output. -/
++theorem cancel_shared_xor (graph : Graph) (hwf : WellFormed graph)
++    (inputs : Nat → BitVec 64) (index a inner aux : Nat) (x y : BitVec 64)
++    (hnode : graph.node index = .xor a inner)
++    (hinner : graph.node inner = .xor aux a)
++    (ha : value graph inputs a = some (.i64 x))
++    (haux : value graph inputs aux = some (.i64 y)) :
++    value graph inputs index = some (.i64 y) := by
++  have hinner_value : value graph inputs inner = some (.i64 (y ^^^ x)) :=
++    xor_value graph hwf inputs inner aux a y x hinner haux ha
++  have hindex_value : value graph inputs index = some (.i64 (x ^^^ (y ^^^ x))) :=
++    xor_value graph hwf inputs index a inner x (y ^^^ x) hnode ha hinner_value
++  rw [hindex_value]
++  rw [BitVec.xor_comm x (y ^^^ x), BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
++
++end NobleFoundation.GraphRewriteXor

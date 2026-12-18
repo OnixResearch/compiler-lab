@@ -1,0 +1,366 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.229
+   Compiling libc v0.2.191
+   Compiling syn v3.0.9
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.229
+   Compiling libm v0.2.16
+   Compiling version_check v0.9.5
+   Compiling foldhash v0.2.0
+   Compiling hashbrown v0.17.1
+   Compiling wasmtime-internal-core v50.0.0
+   Compiling generic-array v0.14.7
+   Compiling serde_derive v1.0.229
+   Compiling cranelift-srcgen v0.137.0
+   Compiling cranelift-assembler-x64-meta v0.137.0
+   Compiling typenum v1.20.1
+   Compiling smallvec v1.16.3
+   Compiling pulley-macros v50.0.0
+   Compiling heck v0.5.0
+   Compiling thiserror v2.0.21
+   Compiling log v0.4.34
+   Compiling cranelift-bitset v0.137.0
+   Compiling thiserror-impl v2.0.21
+   Compiling cranelift-isle v0.137.0
+   Compiling equivalent v1.0.3
+   Compiling indexmap v2.14.2
+   Compiling pulley-interpreter v50.0.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling target-lexicon v0.13.5
+   Compiling cranelift-codegen-shared v0.137.0
+   Compiling cranelift-codegen-meta v0.137.0
+   Compiling digest v0.10.7
+   Compiling cobs v0.3.0
+   Compiling cranelift-entity v0.137.0
+   Compiling cranelift-assembler-x64 v0.137.0
+   Compiling hashbrown v0.16.1
+   Compiling allocator-api2 v0.2.21
+   Compiling fnv v1.0.7
+   Compiling cranelift-codegen v0.137.0
+   Compiling bumpalo v3.20.3
+   Compiling gimli v0.33.0
+   Compiling cranelift-bforest v0.137.0
+   Compiling postcard v1.1.3
+   Compiling cpufeatures v0.2.17
+   Compiling arbitrary v1.5.0
+   Compiling rustc-hash v2.1.3
+   Compiling regalloc2 v0.15.2
+   Compiling cranelift-control v0.137.0
+   Compiling sha2 v0.10.9
+   Compiling anyhow v1.0.104
+   Compiling crc32fast v1.5.3
+   Compiling memchr v2.8.3
+   Compiling bitflags v2.13.2
+   Compiling semver v1.0.28
+   Compiling wasmparser v0.261.0
+   Compiling leb128fmt v0.1.0
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.15
+   Compiling zerocopy v0.8.63
+   Compiling termcolor v1.4.1
+   Compiling getrandom v0.3.4
+   Compiling cc v1.9.0
+   Compiling wasmprinter v0.261.0
+   Compiling wasm-encoder v0.261.0
+   Compiling object v0.40.0
+   Compiling wasmtime-internal-versioned-export-macros v50.0.0
+   Compiling wasmtime-internal-component-util v50.0.0
+   Compiling mach2 v0.6.0
+   Compiling wasmtime-internal-unwinder v50.0.0
+   Compiling cranelift-native v0.137.0
+   Compiling wasmtime-environ v50.0.0
+   Compiling either v1.19.0
+   Compiling parking_lot_core v0.9.12
+   Compiling wasmtime-internal-cranelift v50.0.0
+   Compiling itertools v0.14.0
+   Compiling cranelift-frontend v0.137.0
+   Compiling scopeguard v1.2.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling once_cell v1.21.4
+   Compiling winch-codegen v50.0.0
+   Compiling utf8parse v0.2.2
+   Compiling zmij v1.0.23
+   Compiling anstyle-parse v1.0.0
+   Compiling lock_api v0.4.14
+   Compiling rand_core v0.9.5
+   Compiling ppv-lite86 v0.2.21
+   Compiling ahash v0.8.12
+   Compiling colorchoice v1.0.5
+   Compiling anstyle v1.0.14
+   Compiling rustix v1.1.5
+   Compiling serde_json v1.0.154
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling anstyle-query v1.1.5
+   Compiling anstream v1.0.0
+   Compiling rand_chacha v0.9.0
+   Compiling wasmtime v50.0.0
+   Compiling blake3 v1.8.7
+   Compiling wasmtime-internal-jit-icache-coherence v50.0.0
+   Compiling errno v0.3.14
+   Compiling mach2 v0.4.3
+   Compiling simd-adler32 v0.3.10
+   Compiling bitflags v1.3.2
+   Compiling chunked_transfer v1.5.0
+   Compiling strsim v0.11.1
+   Compiling itoa v1.0.18
+   Compiling adler2 v2.0.1
+   Compiling winnow v1.0.4
+   Compiling httpdate v1.0.3
+   Compiling ascii v1.1.0
+   Compiling hashbrown v0.14.5
+   Compiling clap_lex v1.1.1
+   Compiling clap_builder v4.6.7
+   Compiling dashmap v6.2.1
+   Compiling tiny_http v0.12.0
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling miniz_oxide v0.9.1
+   Compiling region v3.0.2
+   Compiling wasmtime-internal-winch v50.0.0
+   Compiling rand v0.9.5
+   Compiling parking_lot v0.12.5
+   Compiling cranelift-module v0.137.0
+   Compiling clap_derive v4.6.7
+   Compiling async-trait v0.1.92
+   Compiling toml_datetime v0.7.5+spec-1.1.0
+   Compiling serde_spanned v1.1.2
+   Compiling filetime v0.2.29
+   Compiling memmap2 v0.9.11
+   Compiling winnow v0.7.15
+   Compiling nohash-hasher v0.2.0
+   Compiling choice v0.0.2
+   Compiling arrayvec v0.7.8
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling id-set v0.2.2
+   Compiling constant_time_eq v0.4.2
+   Compiling toml v0.9.12+spec-1.1.0
+   Compiling stateright v0.31.0
+   Compiling cranelift-jit v0.137.0
+   Compiling tar v0.4.46
+   Compiling clap v4.6.7
+   Compiling syn v2.0.119
+   Compiling flate2 v1.1.10
+   Compiling cranelift-interpreter v0.137.0
+   Compiling md-5 v0.10.6
+   Compiling compiler-lab v0.1.1 (/private/tmp/profile-split)
+warning: struct `Evidence` is never constructed
+  --> src/validation/repair_checker.rs:19:19
+   |
+19 | pub(super) struct Evidence {
+   |                   ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Checker` is never constructed
+  --> src/validation/repair_checker.rs:30:19
+   |
+30 | pub(super) struct Checker {
+   |                   ^^^^^^^
+
+warning: multiple associated items are never used
+   --> src/validation/repair_checker.rs:180:12
+    |
+179 | impl Checker {
+    | ------------ associated items in this implementation
+180 |     pub fn prepare(
+    |            ^^^^^^^
+...
+412 |     fn prepare_source_patches(&self, session: &mut Session) -> Result<()> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+...
+458 |     pub fn command(&self, program: impl AsRef<OsStr>) -> Command {
+    |            ^^^^^^^
+...
+464 |     pub fn run(
+    |            ^^^
+...
+482 |     pub fn generator(&self, command: &Command, external_root: &Path) -> Result<Command> {
+    |            ^^^^^^^^^
+...
+497 |     pub fn verify_identity(&self) -> Result<()> {
+    |            ^^^^^^^^^^^^^^^
+...
+508 |     fn capture_identity(
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `prepare_verus_checkout` is never used
+   --> src/validation/repair_checker.rs:584:4
+    |
+584 | fn prepare_verus_checkout(source: &Path, destination: &Path) -> Result<()> {
+    |    ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `copy_tree` is never used
+   --> src/validation/repair_checker.rs:607:4
+    |
+607 | fn copy_tree(source: &Path, destination: &Path) -> Result<()> {
+    |    ^^^^^^^^^
+
+warning: function `link_directory` is never used
+   --> src/validation/repair_checker.rs:641:4
+    |
+641 | fn link_directory(source: &Path, destination: &Path) -> Result<()> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `collect_artifacts` is never used
+   --> src/validation/repair_checker.rs:656:4
+    |
+656 | fn collect_artifacts(
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: struct `Evidence` is never constructed
+   --> src/validation/repair_protocol/mod.rs:257:19
+    |
+257 | pub(crate) struct Evidence {
+    |                   ^^^^^^^^
+
+warning: function `record` is never used
+   --> src/validation/repair_protocol/mod.rs:264:15
+    |
+264 | pub(crate) fn record(
+    |               ^^^^^^
+
+warning: method `identities_match` is never used
+  --> src/validation/repair_protocol/admission.rs:69:19
+   |
+52 | impl Evidence {
+   | ------------- method in this implementation
+...
+69 |     pub(crate) fn identities_match(&self) -> bool {
+   |                   ^^^^^^^^^^^^^^^^
+
+warning: constant `SUPPORT` is never used
+ --> src/validation/repair_support.rs:9:7
+  |
+9 | const SUPPORT: &str = include_str!("repair_support/Sequence.lean");
+  |       ^^^^^^^
+
+warning: constant `INTEGER` is never used
+  --> src/validation/repair_support.rs:10:7
+   |
+10 | const INTEGER: &str = include_str!("repair_support/Integer.lean");
+   |       ^^^^^^^
+
+warning: constant `SMOKE` is never used
+  --> src/validation/repair_support.rs:11:7
+   |
+11 | const SMOKE: &str = include_str!("repair_support/Smoke.lean");
+   |       ^^^^^
+
+warning: constant `PROOF_STRATEGY` is never used
+  --> src/validation/repair_support.rs:12:7
+   |
+12 | const PROOF_STRATEGY: &str = include_str!("repair_support/vermilion-opaque-first.patch");
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `ADAPTER` is never used
+  --> src/validation/repair_support.rs:13:7
+   |
+13 | const ADAPTER: &str = include_str!("repair_support/vermilion-stable-resolution.patch");
+   |       ^^^^^^^
+
+warning: constant `NATIVE_EFFECTS` is never used
+  --> src/validation/repair_support.rs:14:7
+   |
+14 | const NATIVE_EFFECTS: &str = include_str!("repair_support/vermilion-native-effects.patch");
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `INTEGER_BOUNDS` is never used
+  --> src/validation/repair_support.rs:15:7
+   |
+15 | const INTEGER_BOUNDS: &str = include_str!("repair_support/vermilion-integer-bounds.patch");
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `SUPPORT_PATH` is never used
+  --> src/validation/repair_support.rs:16:7
+   |
+16 | const SUPPORT_PATH: &str = "lean/Vermilion/RepairSupport.lean";
+   |       ^^^^^^^^^^^^
+
+warning: constant `INTEGER_PATH` is never used
+  --> src/validation/repair_support.rs:17:7
+   |
+17 | const INTEGER_PATH: &str = "lean/Vermilion/RepairInteger.lean";
+   |       ^^^^^^^^^^^^
+
+warning: constant `SMOKE_PATH` is never used
+  --> src/validation/repair_support.rs:18:7
+   |
+18 | const SMOKE_PATH: &str = ".vermilion/repair-support-smoke.lean";
+   |       ^^^^^^^^^^
+
+warning: constant `PROOF_STRATEGY_PATH` is never used
+  --> src/validation/repair_support.rs:19:7
+   |
+19 | const PROOF_STRATEGY_PATH: &str = ".vermilion/repair-proof-strategy.patch";
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `ADAPTER_PATH` is never used
+  --> src/validation/repair_support.rs:20:7
+   |
+20 | const ADAPTER_PATH: &str = ".vermilion/repair-stable-resolution.patch";
+   |       ^^^^^^^^^^^^
+
+warning: constant `NATIVE_EFFECTS_PATH` is never used
+  --> src/validation/repair_support.rs:21:7
+   |
+21 | const NATIVE_EFFECTS_PATH: &str = ".vermilion/repair-native-effects.patch";
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `INTEGER_BOUNDS_PATH` is never used
+  --> src/validation/repair_support.rs:22:7
+   |
+22 | const INTEGER_BOUNDS_PATH: &str = ".vermilion/repair-integer-bounds.patch";
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `OBLIGATIONS_PATH` is never used
+  --> src/validation/repair_support.rs:23:7
+   |
+23 | const OBLIGATIONS_PATH: &str = "lean/Vermilion/Obligations.lean";
+   |       ^^^^^^^^^^^^^^^^
+
+warning: constant `IMPORT` is never used
+  --> src/validation/repair_support.rs:24:7
+   |
+24 | const IMPORT: &str = "import Vermilion.RepairSupport\n";
+   |       ^^^^^^
+
+warning: struct `SourceEvidence` is never constructed
+  --> src/validation/repair_support.rs:27:19
+   |
+27 | pub(super) struct SourceEvidence {
+   |                   ^^^^^^^^^^^^^^
+
+warning: struct `SupportEvidence` is never constructed
+  --> src/validation/repair_support.rs:33:19
+   |
+33 | pub(super) struct SupportEvidence {
+   |                   ^^^^^^^^^^^^^^^
+
+warning: function `prepare` is never used
+  --> src/validation/repair_support.rs:58:15
+   |
+58 | pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
+   |               ^^^^^^^
+
+warning: function `evidence` is never used
+   --> src/validation/repair_support.rs:164:4
+    |
+164 | fn evidence(root: &Path, relative: &str) -> Result<SourceEvidence> {
+    |    ^^^^^^^^
+
+warning: function `install` is never used
+   --> src/validation/repair_support.rs:171:4
+    |
+171 | fn install(root: &Path, relative: &str, source: &str) -> Result<()> {
+    |    ^^^^^^^
+
+warning: function `writable_path` is never used
+   --> src/validation/repair_support.rs:185:4
+    |
+185 | fn writable_path(root: &Path, relative: &str) -> Result<PathBuf> {
+    |    ^^^^^^^^^^^^^
+
+warning: `compiler-lab` (lib) generated 32 warnings
+    Finished `release` profile [optimized] target(s) in 2m 28s

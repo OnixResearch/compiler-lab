@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "target": "s390x-unknown-linux-gnu",
+  "toolchain": "1.99.0",
+  "rustc_version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.0\nLLVM version: 23.1.1",
+  "rust": {
+    "root": "/opt/rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu",
+    "revision": "rustup-1.99.0-aarch64-unknown-linux-gnu",
+    "blake3": "d0aa26d8e0a02d75eef0dcecc259430f8dc22094754acb49515493a7561e9d4f"
+  },
+  "linker": {
+    "tree": {
+      "root": "/opt/linker/s390x",
+      "revision": "ubuntu-24.04-gcc-13.3.0",
+      "blake3": "6e4b6c9925bbb9a1de010b953018cb1723bb996d57c4469130ad2bfa657ae481"
+    },
+    "executable": "bin/cc",
+    "sysroot": "sysroot",
+    "tool_dirs": [
+      "bin"
+    ]
+  },
+  "guest": {
+    "tree": {
+      "root": "/opt/guest/min-s390x",
+      "revision": "ubuntu-base-24.04.5-minimal",
+      "blake3": "79cb74b412d7b9a598f8ba4055920e2177b729811554b4e27bfdad895768ebf7"
+    },
+    "libc": "lib/s390x-linux-gnu/libc.so.6",
+    "libgcc": "lib/s390x-linux-gnu/libgcc_s.so.1"
+  },
+  "runner": {
+    "tree": {
+      "root": "/opt/runner/s390x",
+      "revision": "ubuntu-24.04-qemu-8.2.2",
+      "blake3": "5f684ad5bf316ee2e8b9e18e6e1eeef2303c76d7655028419844f89e24b63e65"
+    },
+    "executable": "bin/qemu-s390x",
+    "version": "qemu-s390x version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)\nCopyright (c) 2003-2023 Fabrice Bellard and the QEMU Project developers",
+    "cpu": "max"
+  }
+}

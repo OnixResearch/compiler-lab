@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 277,
+  "compiler_lab_revision": "ecdf3bf850db84d4c7b0d2c2faeaf105c1e0ba53",
+  "reviewed_revision": "58eb3652668e1ce830b3fad4afa400dfcfd2c7f6",
+  "pins": {
+    "elixir_hls": {
+      "repository": "https://github.com/elixir-hls/elixir-hls",
+      "revision": "5a184f04300c054e6e35c3cd5c3db9f70ab49c1d",
+      "version": "0.1.0",
+      "license": "Apache-2.0"
+    },
+    "circt": {
+      "release": "firtool-1.160.0",
+      "bundle": "circt-full-static-macos-arm64.tar.gz",
+      "sha256": "5ec3f4765b38032a5f7abfab693819d5d14768f0ce2dfcde0b91e6cdc354e68a"
+    },
+    "elixir": {
+      "series": "1.18.6",
+      "runtime": "Erlang/OTP 28 [erts-16.4.0.7] [source] [64-bit] [smp:10:10] [ds:10:10:10] [async-threads:1] [jit] Elixir 1.18.6 (compiled with Erlang/OTP 28)"
+    }
+  },
+  "host": {
+    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64"
+  },
+  "commands": [
+    {
+      "command": "MIX_ENV=prod CIRCT_BIN=... mix ehls.compile --out build/fixture-out build/fixture/kernel_demo.ex",
+      "exit_code": 0
+    }
+  ],
+  "fixture": {
+    "kernel": "KernelDemo.stream_kernel",
+    "source": "defmodule KernelDemo do\n  use EHLS\n\n  defhls stream_kernel(x :: u32) :: u32 do\n    a = signed(x &&& 0xFFFF, 16)\n    b = signed(x >>> 16, 16)\n    if a > b, do: a * 3 + b, else: a + b * 2\n  end\nend\n"
+  },
+  "generated_at": "2026-11-23T12:35:16+00:00",
+  "cases": {
+    "stream_kernel": {
+      "expect": {
+        "exit_code": 0,
+        "kernel": "kernel_demo_stream_kernel",
+        "vectors": 2011,
+        "errors": 0,
+        "latency": "2..2"
+      },
+      "observed": {
+        "exit_code": 0,
+        "kernel": "kernel_demo_stream_kernel",
+        "vectors": 2011,
+        "errors": 0,
+        "latency": "2..2"
+      },
+      "match": true
+    }
+  },
+  "all_match": true,
+  "status": "match",
+  "limitations": [
+    "The author's co-simulation compares the circuit with the same Elixir function.",
+    "It is a pipeline consistency check, not an independent reference RTL.",
+    "The author board, radio, and performance claims are not test targets.",
+    "The arm is default off and adds no HLS lane to the nightly campaign."
+  ],
+  "circt_version": {
+    "hlstool": "LLVM (http://llvm.org/): LLVM version 24.0.0git Optimized build.",
+    "mlir_opt": "LLVM (http://llvm.org/): LLVM version 24.0.0git Optimized build."
+  },
+  "iverilog": {
+    "version": "Icarus Verilog version 13.0 (stable) (v13_0) Copyright (c) 2000-2026 Stephen Williams (steve@icarus.com) This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA. Icarus Verilog Preprocessor version 13.0 (stable) (v13_0) Copyright (c) 1999-2026 Stephen Williams (steve@icarus.com) This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA. Icarus Verilog Parser/Elaborator version 13.0 (stable) (v13_0) Copyright (c) 1998-2026 Stephen Williams (steve@icarus.com) This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA. FLAGS DLL vvp.tgt vvp.tgt: Icarus Verilog VVP Code Generator 13.0 (stable) (v13_0) Copyright (c) 2001-2026 Stephen Williams (steve@icarus.com) This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA."
+  },
+  "artifacts": {
+    "sv": {
+      "path": "build/fixture-out/hw/kernel_demo_stream_kernel.sv",
+      "bytes": 87106
+    },
+    "vec": {
+      "path": "build/fixture-out/hw/kernel_demo_stream_kernel.vec",
+      "bytes": 36198
+    }
+  }
+}

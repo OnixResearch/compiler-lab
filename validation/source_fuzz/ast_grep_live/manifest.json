@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "seeds": [
+    {
+      "id": "ast-grep-live",
+      "source": "source.rs",
+      "origin": "compiler-lab ast-grep live control",
+      "revision": "1",
+      "edition": "2024",
+      "crate_type": "lib",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    }
+  ]
+}

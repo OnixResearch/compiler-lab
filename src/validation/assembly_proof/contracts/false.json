@@ -1,0 +1,5 @@
+{
+  "precondition": "\\x y:int64. T",
+  "predicate": "\\x y r:int64. F",
+  "proof": []
+}

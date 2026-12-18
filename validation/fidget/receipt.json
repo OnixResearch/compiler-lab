@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 210,
+  "checks": {
+    "fidget": false,
+    "jit": false,
+    "campaign_209": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Fidget tool or crate is available.",
+    "The conformance campaign in #209 is open.",
+    "No evaluator or concurrency profile ran.",
+    "The default lanes stay unchanged."
+  ]
+}

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang "$@"

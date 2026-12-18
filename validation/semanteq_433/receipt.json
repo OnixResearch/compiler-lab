@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "issue": 67,
+  "outcome": "pass",
+  "scope": "semanteq-4.33-port-and-audits",
+  "statement_audit": "pass",
+  "semanteq": "f92767000e14d11744580946980cf874324f5d19",
+  "lean": "leanprover/lean4:v4.33.0",
+  "mathlib": {
+    "tag": "v4.33.0",
+    "revision": "db584cd6d46c92f209a44c0f1c829460d327499d"
+  },
+  "patch_sha256": "24b54f9cc25232911c55d8eab8175add4623b799f29f3b69187a2d255249b7a2",
+  "build": {
+    "update": "pass",
+    "library": "pass, 24 jobs",
+    "executable": "pass, 48 jobs"
+  },
+  "audit_driver": {
+    "request": "audit-request.json",
+    "request_sha256": "37320524710fa47f2a50fff0c22101443d376a5c7f0030ebbec2afcc3f607ac7",
+    "output": "audit-output.json",
+    "output_sha256": "fc41c4c433bc9dfa747d1c4dc07762adbc68179256ce6e4ccd7b4b02d1c9eca7",
+    "driver_sha256": "15f983680621be3e70132a4888600551908662a0c0a420ee7137f403cd63d9b0",
+    "directions": [
+      "ref_to_cand:PASS",
+      "cand_to_ref:PASS"
+    ],
+    "refusals": 0
+  },
+  "repair_corpus": {
+    "request": "audit-repair-request.json",
+    "request_sha256": "5e57395fce8073e1de557e8ba42f9933f94c8ce573891d422d0dde3378ee0913",
+    "output": "audit-repair-output.json",
+    "output_sha256": "a2a46c6a7019008fa190207f9eb2d758ee9a86e34738e683abd8146f24733709",
+    "directions": [
+      "ref_to_cand:PASS",
+      "cand_to_ref:PASS"
+    ],
+    "refusals": 0
+  },
+  "application": {
+    "request": "audit-application-request.json",
+    "request_sha256": "58faaa74ef27d72323b727318a9e89d7da896feae44cb67442f17f55dc28f6a8",
+    "output": "audit-application-output.json",
+    "output_sha256": "959d86f864432356bff045cabea13ccfb287e01c5933dfab9756378ea528b2d8",
+    "directions": [
+      "ref_to_cand:PASS",
+      "cand_to_ref:PASS"
+    ],
+    "refusals": 0
+  },
+  "negative_control": {
+    "request": "audit-negative-request.json",
+    "request_sha256": "babf8f64ae9b23a84bca2e1f07ba38acc415c929e8b11ef2f39a223839e36509",
+    "output": "audit-negative-output.json",
+    "output_sha256": "89d42944b3260e391c049588ae37de7548f4153e5087925372d9ea5d1418b209",
+    "directions": 0,
+    "refusals": 2
+  },
+  "controls": {
+    "missing_second_direction": {
+      "request": "audit-missing-direction-request.json",
+      "request_sha256": "531f64f5d89c19779a91cb4155857c7d7892e53ddcbe8d0d26e715674be09fe3",
+      "stdout": "audit-missing-direction.out",
+      "stdout_sha256": "5ff7e9fb36aa96e755ad4215c96e4ffb6caf9f1877843ae4e83048e96591728d",
+      "outcome": "refused",
+      "exit_code": 1
+    },
+    "extra_assumption": {
+      "request": "audit-extra-request.json",
+      "request_sha256": "0735c62acc9451ae0b0e9db3673ad4561dc7bcf6b41bc89f4f7d11580b6df87b",
+      "output": "audit-extra-output.json",
+      "output_sha256": "5f31b21d3ca827e7dac458578e35551af370317a0c51d101341cabec87cd131b",
+      "directions": 0,
+      "refusals": 2
+    }
+  },
+  "fixtures": [
+    {
+      "id": "alpha-renaming",
+      "verdict": "ExactMatch",
+      "expected": "equivalent"
+    },
+    {
+      "id": "changed-quantifiers",
+      "verdict": "Inconclusive",
+      "expected": "non-success"
+    }
+  ],
+  "limits": [
+    "The one-line addDeclCore port is applied to SemantEq f927670.",
+    "The library and executable build on Lean 4.33.0.",
+    "The exact-match fixture needs no implication proof.",
+    "The changed-quantifier fixture stays inconclusive.",
+    "The supplied-proof logical-rearrangement fixture passes both directions.",
+    "The repair-corpus final assertion passes both directions.",
+    "The saturating-counter application obligation passes both directions.",
+    "The changed final assertion is refused in both directions.",
+    "A missing second direction is refused.",
+    "An extra assumption is refused in both directions.",
+    "The 4.30 audit profile stays in place.",
+    "A build and an audit run are not proof admission of any theorem."
+  ]
+}

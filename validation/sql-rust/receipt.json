@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "cec6f9359af9d282061dbfb50b084a02eb069065",
+  "query": "SELECT id, value FROM items WHERE value >= 3 ORDER BY id",
+  "rows": [
+    [
+      1,
+      5
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      3,
+      2
+    ],
+    [
+      4,
+      9
+    ]
+  ],
+  "toolchain": {
+    "name": "1.99.0",
+    "rustc": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/rustc",
+    "linker": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc"
+  },
+  "sqlite_version": "3.51.2 2026-01-09 17:27:48 b270f8339eb13b504d0b2ba154ebca966b7dde08e40c3ed7d559749818cbalt1 (64-bit)",
+  "generated_rust": "fn main() {\n    let rows: Vec<(i64, i64)> = vec![(1, 5), (2, 3), (3, 2), (4, 9)];\n    let mut out = Vec::new();\n    for (id, value) in rows {\n        if value >= 3 {\n            out.push((id, value));\n        }\n    }\n    out.sort_by_key(|row| row.0);\n    for (id, value) in out {\n        println!(\"{id}|{value}\");\n    }\n}\n",
+  "generated_rust_blake3": "64dba2ccbf93562a708650384fa945c89dd290e744e1eade1708f669340a985e",
+  "outcomes": {
+    "normal": {
+      "sqlite_rows": "1|5\n2|3\n4|9\n",
+      "rust_rows": "1|5\n2|3\n4|9\n",
+      "rows_match": true,
+      "status": "pass"
+    },
+    "negative_control": {
+      "sqlite_rows": "1|5\n2|3\n4|9\n",
+      "rust_rows": "1|5\n2|3\n3|2\n4|9\n",
+      "rows_match": false,
+      "status": "pass"
+    }
+  },
+  "claims": [
+    "The lane generates Rust for one fixed SQL query and compares rows with SQLite.",
+    "SQLite is the independent execution oracle.",
+    "The negative control drops the predicate and must produce a mismatch."
+  ],
+  "limitations": [
+    "The lane covers one table, one query, and four rows.",
+    "The lab did not parse arbitrary SQL or generated input sets.",
+    "A passing case does not establish a general SQL-to-Rust compiler."
+  ]
+}

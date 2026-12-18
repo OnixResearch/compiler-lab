@@ -1,0 +1,9 @@
+id: reduce-bit-identity-left
+language: Rust
+severity: hint
+message: Simplify a bitwise identity with a leading zero.
+rule:
+  any:
+    - pattern: 0 | $B
+    - pattern: 0 ^ $B
+fix: $B

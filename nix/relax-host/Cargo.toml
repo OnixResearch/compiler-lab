@@ -1,0 +1,17 @@
+# The process host that compiler-lab builds around the pinned Relax compiler library.
+# Nix places this directory beside the pinned Relax source as `compiler-lab-host`.
+[package]
+name = "compiler-lab-relax-host"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# The host is its own workspace, so the Relax packages stay members of the Relax workspace.
+[workspace]
+
+[dependencies]
+relax-compiler = { path = "../libs/relax/compiler" }
+
+[profile.release]
+incremental = false

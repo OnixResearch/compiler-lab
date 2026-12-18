@@ -1,0 +1,7 @@
+id: shift-mask
+language: systemverilog
+severity: hint
+message: Replace the 6-bit part select with an explicit mask.
+rule:
+  pattern: assign out = $unsigned($signed($A) >>> $B[5:0]);
+fix: assign out = $unsigned($signed($A) >>> ($B & 6'h3f));

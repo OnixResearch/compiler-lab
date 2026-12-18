@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "container": "compiler-lab-assembly-hol-20261027",
+  "image": "ghcr.io/theorem-labs/oss-fuzz-theorems-checker@sha256:cc9ae43a9f4b0dd59d7c8d30727d36e039bfe72a2a9f9c4a99c68e413037e902",
+  "command": ["container", "run", "--name", "compiler-lab-assembly-hol-20261027", "--arch", "amd64", "--rosetta", "ghcr.io/theorem-labs/oss-fuzz-theorems-checker@sha256:cc9ae43a9f4b0dd59d7c8d30727d36e039bfe72a2a9f9c4a99c68e413037e902", "opam", "install", "--yes", "hol_light.3.1.0"],
+  "host_timeout_seconds": 300,
+  "observed_errors": [
+    "[ERROR] Failed to get sources of astring.0.8.5: Curl failed",
+    "[ERROR] Failed to get sources of bos.0.2.1: Curl failed",
+    "[ERROR] Failed to get sources of camlp-streams.5.0.1: Curl failed",
+    "[ERROR] The compilation of conf-libpcre2-8.2 failed at \"pkg-config --print-errors --exists libpcre2-8\".",
+    "[ERROR] Failed to get sources of camlp5.8.03.06: Curl failed",
+    "[ERROR] Failed to get sources of camlp5-buildscripts.0.06: Curl failed",
+    "[ERROR] Failed to get sources of fmt.0.11.0: Curl failed",
+    "[ERROR] Failed to get sources of hol_light.3.1.0: Curl failed",
+    "[ERROR] Failed to get sources of fpath.0.7.3: Curl failed",
+    "[ERROR] Failed to get sources of ledit.2.08: Curl failed"
+  ],
+  "observed_installed_packages": ["conf-bash.1", "conf-perl.2", "conf-which.1", "conf-m4.1"],
+  "islaris_offline_dependency_check": {
+    "arguments": ["opam", "install", "--dry-run", "coq.8.19.0", "coq-lithium.dev.2024-09-11.0.7945a29d", "dune.3.9.1"],
+    "exit_code": 5,
+    "stderr": ["[ERROR] No package named coq-lithium found.", "[ERROR] Package dune has no version 3.9.1."]
+  },
+  "alternative_result": "Native Nix tool setup succeeded. Container failures do not establish a host setup blocker.",
+  "proof_accepted": false
+}

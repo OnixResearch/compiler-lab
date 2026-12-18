@@ -1,0 +1,8 @@
+(@ (@ u64Add (@ (@ u64Mul varA) word8)) varB)
+(@ (@ u64Add (@ (@ u64Sub varA) varA)) varB)
+(@ (@ u64Add (@ (@ u64Xor varA) varA)) varB)
+(@ (@ u64Add (@ (@ u64And varA) word18446744073709551615)) varB)
+(@ (@ u64Add (@ (@ u64Xor (@ (@ u64Mul (@ (@ u64Add varA) word17)) word8)) word31)) varB)
+(@ (@ u64Add varA) (@ (@ u64Xor (@ (@ u64Mul (@ (@ u64Add varB) word17)) word8)) word31))
+(@ (@ u64Mul (@ (@ u64Xor (@ (@ u64Mul (@ (@ u64Add varB) word17)) word8)) word31)) varA)
+(@ (@ u64Mul varB) (@ (@ u64Xor (@ (@ u64Mul (@ (@ u64Add varA) word17)) word8)) word31))

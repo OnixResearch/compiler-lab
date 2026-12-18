@@ -1,0 +1,19 @@
+{
+  "schema": "octet-facts-inventory/v1",
+  "fixture_sha256": "a6ddfb7f58f6035a0fc5363dc08cb2b40bacd359352238af3963f95b68f62ad2",
+  "crate": "fixture",
+  "mir_phase": "optimized",
+  "features": [],
+  "default_features": false,
+  "dependencies": [],
+  "facts": {
+    "definition:fixture::combine": true,
+    "definition:fixture::inner::helper": true,
+    "definition:fixture::run": true,
+    "definition:fixture::wrap": true,
+    "instance:fixture::wrap::<u32>": true,
+    "direct-call:fixture::run->fixture::inner::helper": true,
+    "direct-call:fixture::run->fixture::combine": true,
+    "mir-terminator-spans:fixture::inner::helper": [[3, 14], [4, 6]]
+  }
+}

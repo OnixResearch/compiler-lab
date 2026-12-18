@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "profile": "compiler-lab-finite-gibbs-v1",
+  "rng_profile": "sha256-counter-rejection-v1",
+  "seed": 81985529216486895,
+  "sweeps": 16,
+  "models": [
+    {
+      "id": "asymmetric-2x3",
+      "model": {
+        "schema": 1,
+        "profile": "compiler-lab-finite-gibbs-v1",
+        "numeric_profile": "positive-rational-v1",
+        "normalization": "joint-product-conditioned-v1",
+        "parameter_version": "v1",
+        "variables": [
+          {"id": "a", "domain": ["a0", "a1"]},
+          {"id": "b", "domain": ["b0", "b1", "b2"]}
+        ],
+        "factors": [
+          {"id": "fa", "scope": ["a"], "table": [[2, 1], [5, 1]]},
+          {"id": "fb", "scope": ["b"], "table": [[3, 1], [2, 1], [7, 1]]},
+          {"id": "fab", "scope": ["a", "b"], "table": [[1, 1], [4, 1], [2, 1], [6, 1], [3, 1], [5, 1]]}
+        ],
+        "evidence": {}
+      },
+      "orders": [
+        {"id": "a-then-b", "phases": [["a"], ["b"]]},
+        {"id": "b-then-a", "phases": [["b"], ["a"]]}
+      ]
+    },
+    {
+      "id": "binary-chain",
+      "model": {
+        "schema": 1,
+        "profile": "compiler-lab-finite-gibbs-v1",
+        "numeric_profile": "positive-rational-v1",
+        "normalization": "joint-product-conditioned-v1",
+        "parameter_version": "v1",
+        "variables": [
+          {"id": "x", "domain": ["x0", "x1"]},
+          {"id": "y", "domain": ["y0", "y1"]},
+          {"id": "z", "domain": ["z0", "z1"]}
+        ],
+        "factors": [
+          {"id": "fxy", "scope": ["x", "y"], "table": [[2, 1], [7, 1], [5, 1], [3, 1]]},
+          {"id": "fyz", "scope": ["y", "z"], "table": [[11, 1], [2, 1], [4, 1], [9, 1]]}
+        ],
+        "evidence": {}
+      },
+      "orders": [
+        {"id": "xz-then-y", "phases": [["x", "z"], ["y"]]},
+        {"id": "y-then-xz", "phases": [["y"], ["x", "z"]]}
+      ]
+    },
+    {
+      "id": "conditioned-chain",
+      "model": {
+        "schema": 1,
+        "profile": "compiler-lab-finite-gibbs-v1",
+        "numeric_profile": "positive-rational-v1",
+        "normalization": "joint-product-conditioned-v1",
+        "parameter_version": "v1",
+        "variables": [
+          {"id": "x", "domain": ["x0", "x1"]},
+          {"id": "y", "domain": ["y0", "y1"]},
+          {"id": "z", "domain": ["z0", "z1"]}
+        ],
+        "factors": [
+          {"id": "fxy", "scope": ["x", "y"], "table": [[2, 1], [7, 1], [5, 1], [3, 1]]},
+          {"id": "fyz", "scope": ["y", "z"], "table": [[11, 1], [2, 1], [4, 1], [9, 1]]}
+        ],
+        "evidence": {"z": "z1"}
+      },
+      "orders": [
+        {"id": "x-then-y", "phases": [["x"], ["y"]]},
+        {"id": "y-then-x", "phases": [["y"], ["x"]]}
+      ]
+    }
+  ]
+}

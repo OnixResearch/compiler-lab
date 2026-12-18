@@ -1,0 +1,4 @@
+{"schema":1,"kind":"guided-policy-actions","actions":[
+ {"trial":1,"candidates":[{"action":"mutate","parent":0,"score":1.0}]},
+ {"trial":2,"candidates":[{"action":"mutate","parent":99,"score":2.0}]}
+]}

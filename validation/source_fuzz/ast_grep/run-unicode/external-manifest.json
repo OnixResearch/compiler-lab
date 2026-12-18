@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "ast-grep-unicode",
+    "source": "seed-unicode.rs",
+    "origin": "ast-grep corpus",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 100,
+        "end": 106,
+        "original_blake3": "9db8e7aef1ad8b7063b226f8c17bada4f9e86ea58c146b3b68a5b9452123ebf0"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 1,
+    "compiles": 1
+  },
+  "candidates": [
+    {
+      "id": "unicode.rs-100-106-shift-left-to-right",
+      "source": "unicode.rs-100-106-shift-left-to-right.rs",
+      "source_blake3": "f4c6a4f1e51fbb1565c6c8d91baef93c277eafe6d35827ac3c4650c797f37c35",
+      "edits": [
+        {
+          "start": 100,
+          "end": 106,
+          "before": "a << b",
+          "after": "a >> b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "receipt": "validation/ast_grep/receipt.json",
+        "rule": "shift-left-to-right"
+      }
+    }
+  ]
+}

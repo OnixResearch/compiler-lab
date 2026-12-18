@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "seed-ordinary-seed",
+    "source": "seed-ordinary.rs",
+    "origin": "authored",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "bin",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 0,
+        "end": 7,
+        "original_blake3": "591bd201be79e117fefa0e6b24b7052fc7d2bf1591803760b86db84ac0a58f17"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 1,
+    "compiles": 1
+  },
+  "candidates": [
+    {
+      "id": "ordinary-rejection",
+      "source": "ordinary-rejection.rs",
+      "source_blake3": "6dca4b4783eeadde31e3ca0b027bceb4fa71f168829cacb69bf3d8a1c8325f22",
+      "edits": [
+        {
+          "start": 0,
+          "end": 7,
+          "before": "fn main",
+          "after": "fn  main"
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "ordinary type error"
+      }
+    }
+  ]
+}

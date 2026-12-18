@@ -1,0 +1,202 @@
+{
+  "outcome": "pass",
+  "pin": {
+    "iddqd": "a794b0a57d18ca3ef5cc261cfbcb6b970301acb4",
+    "clang": "/nix/store/qsl14qgcaf1y526f6an28kp1s8pal3h1-clang-21.1.8/bin/clang",
+    "llvm_lib": "/nix/store/a4diviv95h6165dydslhz01mi5wyg4am-llvm-21.1.8-lib/lib"
+  },
+  "soteria": {
+    "home": "/workspace/.soteria",
+    "binary": "/workspace/.soteria/0.2.1/bin/soteria-rust",
+    "binary_sha256": "591fac8d868cd0d109d48a929b6480f9e22125f41b59a53f419878d87b9fb2e5"
+  },
+  "bounds": {
+    "path": "/workspace/git/compiler-lab/.tools/iddqd/crates/iddqd/tests/soteria/params.rs",
+    "sha256": "45a6c794ced06edb1af7d258ad78f1fa10bff0302c68ed3d9c69dcca4b2c4c4c",
+    "required": [
+      "pub(crate) const SEQ_OPS: usize = 3;",
+      "pub(crate) const TRI_SEQ_OPS: usize = 2;",
+      "pub(crate) const SEQ_KEYS: u8 = 2;"
+    ],
+    "missing": []
+  },
+  "harness": {
+    "files": [
+      "id_ord_map.rs",
+      "id_hash_map.rs",
+      "bi_hash_map.rs",
+      "tri_hash_map.rs",
+      "params.rs",
+      "hasher.rs",
+      "main.rs"
+    ],
+    "sha256": "31c0c8a5231dedcc27288d04c36754959a00ac10c648e50793802ca62849b85a",
+    "expected_sha256": "31c0c8a5231dedcc27288d04c36754959a00ac10c648e50793802ca62849b85a",
+    "matches": true
+  },
+  "runs": {
+    "library_proof": {
+      "command": [
+        "scripts/soteria-rust",
+        "exec",
+        "crates/iddqd",
+        "--no-color",
+        "--ignore-leaks",
+        "--filter",
+        "::item_set_insert_assigns_dense_indexes$"
+      ],
+      "exit_code": 0,
+      "wall_s": 4.84,
+      "proofs": 1,
+      "outcome": "pass",
+      "coverage": {
+        "unsupported": [],
+        "skipped": [],
+        "exhausted": [],
+        "missing": []
+      },
+      "sequential_atomics": false,
+      "tail": [
+        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 18.55ms, ran 1 branch",
+        "",
+        "Compiling... done in 4.68s"
+      ]
+    },
+    "law_suite": {
+      "command": [
+        "scripts/soteria-rust",
+        "exec",
+        "crates/iddqd",
+        "--test",
+        "soteria",
+        "--no-color",
+        "--ignore-leaks"
+      ],
+      "exit_code": 0,
+      "wall_s": 43.93,
+      "proofs": 12,
+      "outcome": "pass",
+      "coverage": {
+        "unsupported": [],
+        "skipped": [],
+        "exhausted": [],
+        "missing": []
+      },
+      "sequential_atomics": true,
+      "tail": [
+        "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.22s, ran 1 branch",
+        "",
+        "Compiling... done in 14.49s"
+      ]
+    }
+  },
+  "negative_control": {
+    "outcome": "rejected",
+    "coverage": {
+      "unsupported": [],
+      "skipped": [],
+      "exhausted": [],
+      "missing": []
+    },
+    "detail": "A changed expected value must fail the assertion.",
+    "exit_code": 1,
+    "tail": [
+      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.87s, ran 1 branch",
+      "",
+      "Compiling... done in 15.84s"
+    ],
+    "replay_command": [
+      "scripts/soteria-rust",
+      "exec",
+      "crates/iddqd",
+      "--test",
+      "soteria",
+      "--filter",
+      "lawful_roundtrip"
+    ],
+    "replay_note": "The failing law is one deterministic branch, so the same command replays it without a model or generator call."
+  },
+  "concrete_baseline": {
+    "command": [
+      "cargo",
+      "test",
+      "-p",
+      "iddqd",
+      "--lib",
+      "--offline",
+      "--no-fail-fast"
+    ],
+    "outcome": "pass",
+    "cold_wall_s": 1.92,
+    "wall_s": 0.23,
+    "tests": 7,
+    "test_names": [
+      "support::btree_table::tests::prepare_insert_under_lying_equal_does_not_spuriously_panic",
+      "support::item_set::tests::clone_preserves_free_chain_and_values",
+      "id_hash_map::imp::tests::reserve_rehash_uses_cached_hash",
+      "support::item_set::tests::compact_without_holes_returns_identity_remap",
+      "support::item_set::tests::free_chain_is_lifo_and_well_formed",
+      "support::item_set::tests::compact_fills_middle_holes",
+      "support::btree_table::tests::remap_indexes_does_not_call_user_ord"
+    ],
+    "failed": 0,
+    "same_case": false,
+    "detail": "The concrete library tests are separate from the bounded symbolic harness."
+  },
+  "coverage": {
+    "expected_proofs": {
+      "library_proof": 1,
+      "law_suite": 12
+    },
+    "observed_proofs": {
+      "library_proof": 1,
+      "law_suite": 12
+    },
+    "required_laws": [
+      "soteria::id_ord_map::lawful_roundtrip",
+      "soteria::id_ord_map::lawless_operation_sequence",
+      "soteria::id_ord_map::overwrite_fail_fast_is_sound",
+      "soteria::id_hash_map::lawful_roundtrip",
+      "soteria::id_hash_map::lawless_operation_sequence",
+      "soteria::id_hash_map::overwrite_fail_fast_is_sound",
+      "soteria::bi_hash_map::lawful_roundtrip",
+      "soteria::bi_hash_map::lawless_operation_sequence",
+      "soteria::bi_hash_map::overwrite_fail_fast_is_sound",
+      "soteria::tri_hash_map::lawful_roundtrip",
+      "soteria::tri_hash_map::lawless_operation_sequence",
+      "soteria::tri_hash_map::overwrite_fail_fast_is_sound"
+    ],
+    "missing_laws": [],
+    "missing_library_proof": []
+  },
+  "decision": {
+    "status": "retain-current",
+    "reason": "The bounded symbolic laws stay opt-in. The concrete Miri lane does not execute this symbolic harness.",
+    "measured": {
+      "library_proof_wall_s": 4.84,
+      "law_suite_wall_s": 43.93,
+      "total_wall_s": 48.77,
+      "concrete_lib_wall_s": 1.92,
+      "total_with_concrete_wall_s": 50.69
+    },
+    "unmeasured": [
+      "A same-case Miri or ASan comparison is unavailable because the laws use symbolic nondeterminism."
+    ],
+    "scope": "Bounded symbolic law checks only. No universal collection proof."
+  },
+  "trust": {
+    "checked": [
+      "The Soteria Rust symbolic executor and its Z3 solver",
+      "charon and obol for the ULLBC build",
+      "The pinned iddqd harness at the recorded commit"
+    ],
+    "disclosures": [
+      "Each law exercises one leaf configuration.",
+      "The Ord arm uses a lawful Hash.",
+      "Drop and leak behaviour are omitted.",
+      "Overwrite unwind coverage is limited to the exercised cases.",
+      "Atomic intrinsics run as sequential code."
+    ],
+    "limit": "Atomic intrinsics run as sequential code, so concurrent behaviour is not modeled. The laws are bounded symbolic checks, not a universal collection proof."
+  }
+}

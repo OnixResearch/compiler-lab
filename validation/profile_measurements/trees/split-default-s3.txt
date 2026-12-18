@@ -1,0 +1,727 @@
+compiler-lab v0.1.1 (/private/tmp/profile-split)
+anyhow v1.0.104
+blake3 v1.8.7
+arrayvec v0.7.8
+cfg-if v1.0.5
+constant_time_eq v0.4.2
+cc v1.9.0
+find-msvc-tools v0.1.15
+shlex v2.0.1
+clap v4.6.7
+clap_builder v4.6.7
+anstream v1.0.0
+anstyle v1.0.14
+anstyle-parse v1.0.0
+utf8parse v0.2.2
+anstyle-query v1.1.5
+colorchoice v1.0.5
+is_terminal_polyfill v1.70.2
+utf8parse v0.2.2
+anstyle v1.0.14
+clap_lex v1.1.1
+strsim v0.11.1
+clap_derive v4.6.7 (proc-macro)
+heck v0.5.0
+proc-macro2 v1.0.107
+unicode-ident v1.0.27
+quote v1.0.47
+proc-macro2 v1.0.107 (*)
+syn v3.0.9
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+unicode-ident v1.0.27
+cranelift-codegen v0.137.0
+bumpalo v3.20.3
+allocator-api2 v0.2.21
+cranelift-assembler-x64 v0.137.0
+cranelift-assembler-x64-meta v0.137.0
+cranelift-srcgen v0.137.0
+cranelift-bforest v0.137.0
+cranelift-entity v0.137.0
+cranelift-bitset v0.137.0
+serde v1.0.229
+serde_core v1.0.229
+serde_derive v1.0.229 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+serde_derive v1.0.229 (proc-macro) (*)
+wasmtime-internal-core v50.0.0
+hashbrown v0.17.1
+foldhash v0.2.0
+serde_core v1.0.229
+libm v0.2.16
+serde v1.0.229 (*)
+serde v1.0.229 (*)
+serde_derive v1.0.229 (proc-macro) (*)
+wasmtime-internal-core v50.0.0 (*)
+wasmtime-internal-core v50.0.0 (*)
+cranelift-bitset v0.137.0 (*)
+cranelift-codegen-shared v0.137.0
+cranelift-control v0.137.0
+arbitrary v1.5.0
+cranelift-entity v0.137.0 (*)
+gimli v0.33.0
+fnv v1.0.7
+hashbrown v0.16.1
+indexmap v2.14.2
+equivalent v1.0.3
+hashbrown v0.17.1 (*)
+serde_core v1.0.229
+hashbrown v0.17.1 (*)
+libm v0.2.16
+log v0.4.34
+postcard v1.1.3
+cobs v0.3.0
+thiserror v2.0.21
+thiserror-impl v2.0.21 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+serde v1.0.229 (*)
+pulley-interpreter v50.0.0
+cranelift-bitset v0.137.0 (*)
+log v0.4.34
+pulley-macros v50.0.0 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+wasmtime-internal-core v50.0.0 (*)
+regalloc2 v0.15.2
+allocator-api2 v0.2.21
+bumpalo v3.20.3 (*)
+hashbrown v0.17.1 (*)
+log v0.4.34
+rustc-hash v2.1.3
+serde v1.0.229 (*)
+smallvec v1.16.3
+serde v1.0.229 (*)
+rustc-hash v2.1.3
+serde v1.0.229 (*)
+serde_derive v1.0.229 (proc-macro) (*)
+sha2 v0.10.9
+cfg-if v1.0.5
+cpufeatures v0.2.17
+libc v0.2.191
+digest v0.10.7
+block-buffer v0.10.4
+generic-array v0.14.7
+typenum v1.20.1
+version_check v0.9.5
+crypto-common v0.1.7
+generic-array v0.14.7 (*)
+typenum v1.20.1
+smallvec v1.16.3 (*)
+target-lexicon v0.13.5
+wasmtime-internal-core v50.0.0 (*)
+cranelift-codegen-meta v0.137.0
+cranelift-assembler-x64-meta v0.137.0 (*)
+cranelift-codegen-shared v0.137.0
+cranelift-srcgen v0.137.0
+heck v0.5.0
+pulley-interpreter v50.0.0
+cranelift-bitset v0.137.0
+wasmtime-internal-core v50.0.0
+hashbrown v0.17.1
+foldhash v0.2.0
+libm v0.2.16
+log v0.4.34
+pulley-macros v50.0.0 (proc-macro) (*)
+cranelift-isle v0.137.0
+cranelift-frontend v0.137.0
+cranelift-codegen v0.137.0 (*)
+hashbrown v0.17.1 (*)
+log v0.4.34
+smallvec v1.16.3 (*)
+target-lexicon v0.13.5
+cranelift-interpreter v0.137.0
+cranelift-codegen v0.137.0 (*)
+cranelift-entity v0.137.0 (*)
+log v0.4.34
+smallvec v1.16.3 (*)
+thiserror v2.0.21 (*)
+cranelift-jit v0.137.0
+anyhow v1.0.104
+cranelift-codegen v0.137.0 (*)
+cranelift-control v0.137.0 (*)
+cranelift-entity v0.137.0 (*)
+cranelift-module v0.137.0
+anyhow v1.0.104
+cranelift-codegen v0.137.0 (*)
+cranelift-control v0.137.0 (*)
+hashbrown v0.17.1 (*)
+cranelift-native v0.137.0
+cranelift-codegen v0.137.0 (*)
+mach2 v0.6.0
+target-lexicon v0.13.5
+libc v0.2.191
+log v0.4.34
+memmap2 v0.9.11
+libc v0.2.191
+region v3.0.2
+bitflags v1.3.2
+libc v0.2.191
+mach2 v0.4.3
+libc v0.2.191
+target-lexicon v0.13.5
+wasmtime-internal-jit-icache-coherence v50.0.0
+wasmtime-internal-core v50.0.0 (*)
+cranelift-module v0.137.0 (*)
+cranelift-native v0.137.0 (*)
+flate2 v1.1.10
+crc32fast v1.5.3
+cfg-if v1.0.5
+miniz_oxide v0.9.1
+adler2 v2.0.1
+simd-adler32 v0.3.10
+jsonschema v0.33.0
+ahash v0.8.12
+cfg-if v1.0.5
+getrandom v0.3.4
+cfg-if v1.0.5
+libc v0.2.191
+once_cell v1.21.4
+serde v1.0.229 (*)
+zerocopy v0.8.63
+version_check v0.9.5
+base64 v0.22.1
+bytecount v0.6.9
+email_address v0.2.10
+serde v1.0.229 (*)
+fancy-regex v0.16.2
+bit-set v0.8.0
+bit-vec v0.8.0
+regex-automata v0.4.19
+aho-corasick v1.1.5
+memchr v2.8.3
+memchr v2.8.3
+regex-syntax v0.8.12
+regex-syntax v0.8.12
+fraction v0.15.4
+lazy_static v1.5.1
+num v0.4.3
+num-bigint v0.4.8
+num-integer v0.1.47
+num-traits v0.2.19
+autocfg v1.5.1
+num-traits v0.2.19 (*)
+num-complex v0.4.6
+num-traits v0.2.19 (*)
+num-integer v0.1.47 (*)
+num-iter v0.1.46
+num-integer v0.1.47 (*)
+num-traits v0.2.19 (*)
+num-rational v0.4.2
+num-bigint v0.4.8 (*)
+num-integer v0.1.47 (*)
+num-traits v0.2.19 (*)
+num-traits v0.2.19 (*)
+idna v1.1.0
+idna_adapter v1.2.2
+icu_normalizer v2.4.0
+icu_collections v2.4.0
+displaydoc v0.2.7 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+potential_utf v0.1.6
+zerovec v0.11.9
+yoke v0.8.4
+stable_deref_trait v1.2.1
+yoke-derive v0.8.4 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+synstructure v0.14.0
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+zerofrom v0.1.8
+zerofrom-derive v0.1.8 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+synstructure v0.14.0 (*)
+zerofrom v0.1.8 (*)
+zerovec-derive v0.11.7 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+utf8_iter v1.1.0
+utf_types v1.0.0
+yoke v0.8.4 (*)
+zerofrom v0.1.8 (*)
+zerovec v0.11.9 (*)
+icu_normalizer_data v2.4.0
+icu_provider v2.4.0
+displaydoc v0.2.7 (proc-macro) (*)
+icu_locale_core v2.4.0
+displaydoc v0.2.7 (proc-macro) (*)
+litemap v0.8.3
+tinystr v0.8.5
+displaydoc v0.2.7 (proc-macro) (*)
+zerovec v0.11.9 (*)
+writeable v0.6.4
+zerovec v0.11.9 (*)
+writeable v0.6.4
+yoke v0.8.4 (*)
+zerofrom v0.1.8 (*)
+zerotrie v0.2.5
+displaydoc v0.2.7 (proc-macro) (*)
+yoke v0.8.4 (*)
+zerofrom v0.1.8 (*)
+zerovec v0.11.9 (*)
+smallvec v1.16.3 (*)
+zerovec v0.11.9 (*)
+icu_properties v2.4.0
+displaydoc v0.2.7 (proc-macro) (*)
+icu_collections v2.4.0 (*)
+icu_locale_core v2.4.0 (*)
+icu_properties_data v2.4.0
+icu_provider v2.4.0 (*)
+zerotrie v0.2.5 (*)
+zerovec v0.11.9 (*)
+smallvec v1.16.3 (*)
+utf8_iter v1.1.0 (*)
+itoa v1.0.18
+num-cmp v0.1.0
+num-traits v0.2.19 (*)
+once_cell v1.21.4
+percent-encoding v2.3.2
+referencing v0.33.0
+ahash v0.8.12 (*)
+fluent-uri v0.3.2
+borrow-or-share v0.2.4
+ref-cast v1.0.27
+ref-cast-impl v1.0.27 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+serde v1.0.229 (*)
+once_cell v1.21.4
+parking_lot v0.12.5
+lock_api v0.4.14
+scopeguard v1.2.0
+parking_lot_core v0.9.12
+cfg-if v1.0.5
+libc v0.2.191
+smallvec v1.16.3 (*)
+percent-encoding v2.3.2
+serde_json v1.0.154
+itoa v1.0.18
+memchr v2.8.3
+serde_core v1.0.229
+zmij v1.0.23
+regex v1.13.2
+aho-corasick v1.1.5 (*)
+memchr v2.8.3
+regex-automata v0.4.19 (*)
+regex-syntax v0.8.12
+regex-syntax v0.8.12
+reqwest v0.12.28
+base64 v0.22.1
+bytes v1.12.2
+futures-channel v0.3.34
+futures-core v0.3.34
+futures-sink v0.3.34
+futures-core v0.3.34
+futures-util v0.3.34
+futures-core v0.3.34
+futures-io v0.3.34
+futures-sink v0.3.34
+futures-task v0.3.34
+memchr v2.8.3
+pin-project-lite v0.2.17
+slab v0.4.12
+http v1.5.0
+bytes v1.12.2
+itoa v1.0.18
+http-body v1.1.0
+bytes v1.12.2
+http v1.5.0 (*)
+http-body-util v0.1.5
+bytes v1.12.2
+futures-core v0.3.34
+http v1.5.0 (*)
+http-body v1.1.0 (*)
+pin-project-lite v0.2.17
+hyper v1.12.0
+atomic-waker v1.1.2
+bytes v1.12.2
+futures-core v0.3.34
+http v1.5.0 (*)
+http-body v1.1.0 (*)
+httparse v1.10.1
+itoa v1.0.18
+pin-project-lite v0.2.17
+smallvec v1.16.3 (*)
+tokio v1.54.1
+libc v0.2.191
+mio v1.2.5
+libc v0.2.191
+pin-project-lite v0.2.17
+socket2 v0.6.5
+libc v0.2.191
+want v0.3.2
+try-lock v0.2.5
+hyper-util v0.1.21
+base64 v0.23.1
+bytes v1.12.2
+futures-channel v0.3.34 (*)
+futures-util v0.3.34 (*)
+http v1.5.0 (*)
+http-body v1.1.0 (*)
+httparse v1.10.1
+hyper v1.12.0 (*)
+ipnet v2.12.2
+libc v0.2.191
+percent-encoding v2.3.2
+pin-project-lite v0.2.17
+socket2 v0.6.5 (*)
+tokio v1.54.1 (*)
+tower-service v0.3.3
+tracing v0.1.44
+pin-project-lite v0.2.17
+tracing-core v0.1.36
+once_cell v1.21.4
+log v0.4.34
+percent-encoding v2.3.2
+pin-project-lite v0.2.17
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+serde_urlencoded v0.7.1
+form_urlencoded v1.2.3
+percent-encoding v2.3.2
+itoa v1.0.18
+ryu v1.0.23
+serde v1.0.229 (*)
+sync_wrapper v1.0.2
+futures-core v0.3.34
+tokio v1.54.1 (*)
+tower v0.5.3
+futures-core v0.3.34
+futures-util v0.3.34 (*)
+pin-project-lite v0.2.17
+sync_wrapper v1.0.2 (*)
+tokio v1.54.1 (*)
+tower-layer v0.3.3
+tower-service v0.3.3
+tower-http v0.6.11
+bitflags v2.13.2
+bytes v1.12.2
+futures-util v0.3.34 (*)
+http v1.5.0 (*)
+http-body v1.1.0 (*)
+pin-project-lite v0.2.17
+tower v0.5.3 (*)
+tower-layer v0.3.3
+tower-service v0.3.3
+url v2.5.9
+form_urlencoded v1.2.3 (*)
+idna v1.1.0 (*)
+percent-encoding v2.3.2
+tower-service v0.3.3
+url v2.5.9 (*)
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+uuid-simd v0.8.0
+outref v0.5.2
+uuid v1.29.3
+vsimd v0.8.0
+libc v0.2.191
+md-5 v0.10.6
+cfg-if v1.0.5
+digest v0.10.7 (*)
+object v0.40.0
+crc32fast v1.5.3 (*)
+hashbrown v0.17.1 (*)
+indexmap v2.14.2 (*)
+memchr v2.8.3
+proc-macro2 v1.0.107
+unicode-ident v1.0.27
+quote v1.0.47
+proc-macro2 v1.0.107 (*)
+regalloc2 v0.15.2 (*)
+schemars v0.8.22
+dyn-clone v1.0.20
+schemars_derive v0.8.22 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+serde_derive_internals v0.29.1
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v2.0.119
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+unicode-ident v1.0.27
+syn v2.0.119 (*)
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+sha2 v0.10.9 (*)
+spacewasm v0.0.0 (https://github.com/nasa/spacewasm?rev=778a37dd52c37af1a12179f9f7c4aa296c2e60c6#778a37dd)
+libm v0.2.16
+spacewasm_util v0.0.0 (https://github.com/nasa/spacewasm?rev=778a37dd52c37af1a12179f9f7c4aa296c2e60c6#778a37dd)
+spacewasm v0.0.0 (https://github.com/nasa/spacewasm?rev=778a37dd52c37af1a12179f9f7c4aa296c2e60c6#778a37dd) (*)
+stateright v0.31.0
+ahash v0.8.12 (*)
+choice v0.0.2
+crossbeam-utils v0.8.23
+dashmap v6.2.1
+cfg-if v1.0.5
+crossbeam-utils v0.8.23
+hashbrown v0.14.5
+lock_api v0.4.14 (*)
+once_cell v1.21.4
+parking_lot_core v0.9.12 (*)
+id-set v0.2.2
+log v0.4.34
+nohash-hasher v0.2.0
+parking_lot v0.12.5 (*)
+rand v0.9.5
+rand_chacha v0.9.0
+ppv-lite86 v0.2.21
+zerocopy v0.8.63
+rand_core v0.9.5
+getrandom v0.3.4 (*)
+rand_core v0.9.5 (*)
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+tiny_http v0.12.0
+ascii v1.1.0
+chunked_transfer v1.5.0
+httpdate v1.0.3
+log v0.4.34
+syn v2.0.119
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+unicode-ident v1.0.27
+tar v0.4.46
+filetime v0.2.29
+cfg-if v1.0.5
+libc v0.2.191
+libc v0.2.191
+target-lexicon v0.13.5
+toml v0.9.12+spec-1.1.0
+serde_core v1.0.229
+serde_spanned v1.1.2
+serde_core v1.0.229
+toml_datetime v0.7.5+spec-1.1.0
+serde_core v1.0.229
+toml_parser v1.1.5+spec-1.1.0
+winnow v1.0.4
+toml_writer v1.1.3+spec-1.1.0
+winnow v0.7.15
+typify v0.10.1
+typify-impl v0.10.1
+heck v0.5.0
+log v0.4.34
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+regress v0.12.0
+memchr v2.8.3
+schemars v0.8.22 (*)
+semver v1.0.28
+serde_core v1.0.229
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+syn v3.0.9
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+unicode-ident v1.0.27
+thiserror v2.0.21 (*)
+typespace v0.1.3
+codespace v0.1.1
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+semver v1.0.28 (*)
+syn v3.0.9 (*)
+version-ranges v0.1.3
+semver v1.0.28 (*)
+smallvec v1.16.3 (*)
+heck v0.5.0
+log v0.4.34
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+schemars v0.8.22 (*)
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+strum v0.28.0
+strum_macros v0.28.0 (proc-macro)
+heck v0.5.0
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v2.0.119 (*)
+syn v3.0.9 (*)
+thiserror v2.0.21 (*)
+unicode-ident v1.0.27
+typify-macro v0.10.1 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+schemars v0.8.22
+dyn-clone v1.0.20
+schemars_derive v0.8.22 (proc-macro) (*)
+serde v1.0.229
+serde_core v1.0.229
+serde_derive v1.0.229 (proc-macro) (*)
+serde_json v1.0.154
+itoa v1.0.18
+memchr v2.8.3
+serde_core v1.0.229
+zmij v1.0.23
+semver v1.0.28
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+serde_tokenstream v0.3.0
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+serde v1.0.229 (*)
+syn v3.0.9 (*)
+syn v3.0.9 (*)
+typify-impl v0.10.1
+heck v0.5.0
+log v0.4.34
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+regress v0.12.0
+memchr v2.8.3
+schemars v0.8.22 (*)
+semver v1.0.28
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+syn v3.0.9 (*)
+thiserror v2.0.21
+thiserror-impl v2.0.21 (proc-macro) (*)
+typespace v0.1.3
+codespace v0.1.1
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+semver v1.0.28
+syn v3.0.9 (*)
+version-ranges v0.1.3
+semver v1.0.28
+smallvec v1.16.3
+heck v0.5.0
+log v0.4.34
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+schemars v0.8.22 (*)
+serde v1.0.229 (*)
+serde_json v1.0.154 (*)
+strum v0.28.0
+strum_macros v0.28.0 (proc-macro) (*)
+syn v3.0.9 (*)
+thiserror v2.0.21 (*)
+unicode-ident v1.0.27
+verus_syn v0.0.0-2026-09-06-0133
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+unicode-ident v1.0.27
+wasm-encoder v0.261.0
+leb128fmt v0.1.0
+wasmtime v50.0.0
+async-trait v0.1.92 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+bitflags v2.13.2
+bumpalo v3.20.3 (*)
+libc v0.2.191
+log v0.4.34
+mach2 v0.6.0
+object v0.40.0 (*)
+once_cell v1.21.4
+postcard v1.1.3 (*)
+pulley-interpreter v50.0.0 (*)
+rustix v1.1.5
+bitflags v2.13.2
+errno v0.3.14
+libc v0.2.191
+libc v0.2.191
+serde v1.0.229 (*)
+serde_derive v1.0.229 (proc-macro) (*)
+smallvec v1.16.3 (*)
+target-lexicon v0.13.5
+wasmparser v0.261.0
+bitflags v2.13.2
+semver v1.0.28 (*)
+serde v1.0.229 (*)
+wasmtime-environ v50.0.0
+anyhow v1.0.104
+cranelift-bforest v0.137.0 (*)
+cranelift-bitset v0.137.0 (*)
+cranelift-entity v0.137.0 (*)
+gimli v0.33.0 (*)
+hashbrown v0.17.1 (*)
+indexmap v2.14.2 (*)
+log v0.4.34
+object v0.40.0 (*)
+postcard v1.1.3 (*)
+semver v1.0.28 (*)
+serde v1.0.229 (*)
+serde_derive v1.0.229 (proc-macro) (*)
+smallvec v1.16.3 (*)
+target-lexicon v0.13.5
+wasm-encoder v0.261.0 (*)
+wasmparser v0.261.0 (*)
+wasmprinter v0.261.0
+anyhow v1.0.104
+termcolor v1.4.1
+wasmparser v0.261.0 (*)
+wasmtime-internal-component-util v50.0.0
+wasmtime-internal-core v50.0.0 (*)
+wasmtime-internal-core v50.0.0 (*)
+wasmtime-internal-cranelift v50.0.0
+cranelift-codegen v0.137.0 (*)
+cranelift-control v0.137.0 (*)
+cranelift-entity v0.137.0 (*)
+cranelift-frontend v0.137.0 (*)
+cranelift-native v0.137.0 (*)
+gimli v0.33.0 (*)
+itertools v0.14.0
+either v1.19.0
+log v0.4.34
+object v0.40.0 (*)
+pulley-interpreter v50.0.0 (*)
+smallvec v1.16.3 (*)
+target-lexicon v0.13.5
+thiserror v2.0.21 (*)
+wasmparser v0.261.0 (*)
+wasmtime-environ v50.0.0 (*)
+wasmtime-internal-core v50.0.0 (*)
+wasmtime-internal-unwinder v50.0.0
+cranelift-codegen v0.137.0 (*)
+log v0.4.34
+object v0.40.0 (*)
+wasmtime-environ v50.0.0 (*)
+wasmtime-internal-versioned-export-macros v50.0.0 (proc-macro)
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+syn v3.0.9 (*)
+wasmtime-internal-jit-icache-coherence v50.0.0 (*)
+wasmtime-internal-unwinder v50.0.0 (*)
+wasmtime-internal-versioned-export-macros v50.0.0 (proc-macro) (*)
+wasmtime-internal-winch v50.0.0
+cranelift-codegen v0.137.0 (*)
+gimli v0.33.0 (*)
+log v0.4.34
+object v0.40.0 (*)
+target-lexicon v0.13.5
+wasmparser v0.261.0 (*)
+wasmtime-environ v50.0.0 (*)
+wasmtime-internal-cranelift v50.0.0 (*)
+winch-codegen v50.0.0
+cranelift-assembler-x64 v0.137.0 (*)
+cranelift-codegen v0.137.0 (*)
+gimli v0.33.0 (*)
+regalloc2 v0.15.2 (*)
+smallvec v1.16.3 (*)
+target-lexicon v0.13.5
+thiserror v2.0.21 (*)
+wasmparser v0.261.0 (*)
+wasmtime-environ v50.0.0 (*)
+wasmtime-internal-core v50.0.0 (*)
+wasmtime-internal-cranelift v50.0.0 (*)
+cc v1.9.0 (*)
+wasmtime-internal-versioned-export-macros v50.0.0 (proc-macro) (*)

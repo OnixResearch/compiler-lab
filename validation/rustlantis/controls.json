@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "issue": 198,
+  "controls": {
+    "two-groups": true,
+    "one-group": true,
+    "empty": true,
+    "pass": true,
+    "timeout-text": true
+  },
+  "outcome": "pass"
+}

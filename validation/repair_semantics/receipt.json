@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "issue": 77,
+  "outcome": "pass",
+  "decision": "adopt",
+  "policy": "src/validation/repair_semantics/policy.json",
+  "task": "length-prefixed codec",
+  "task_blake3": "28509d03d2d27d3ea0309dfc11912039cabd70feec9c2fccd9a9399f314d401a",
+  "original_blake3": "afc1227b4b0cc952417aec107228415a48d8b4c243734bb781afcc4110243606",
+  "candidate_blake3": "af3a9d94476453ce2d06424cf318ea2abf9f0c8fb7e1de24aa6faa791cb24a1a",
+  "domain_inputs": 42,
+  "defect_region_inputs": 18,
+  "termination": "bounded",
+  "safety": "no-panic-in-enumerated-domain",
+  "cases": [
+    "repaired",
+    "reject_all",
+    "constant_empty",
+    "swallow_errors",
+    "truncate_output",
+    "refuse_defect",
+    "outside_change",
+    "panic_on_defect",
+    "loops_on_defect"
+  ],
+  "checks": [
+    "The positive repair preserves outside behavior and corrects the defect.",
+    "The reject-all control fails preservation.",
+    "The constant-empty control fails preservation.",
+    "The swallowed-errors control fails preservation.",
+    "The truncated-output control fails preservation.",
+    "The refused-defect control fails correction.",
+    "The outside-change control fails preservation.",
+    "The panic-on-defect control fails correction.",
+    "The loop-on-defect control exceeds the budget."
+  ],
+  "limits": [
+    "The finite codec domain covers 42 inputs.",
+    "The profile does not prove a universal contract.",
+    "The external consumer checks the report shape, not the codec."
+  ]
+}

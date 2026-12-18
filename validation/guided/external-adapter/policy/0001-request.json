@@ -1,0 +1,27 @@
+{
+  "allowed_actions": [
+    "fresh",
+    "mutate"
+  ],
+  "campaign_cases": 2,
+  "eligible": [
+    {
+      "new_regions": 11677,
+      "new_targets": 5,
+      "parent": 0,
+      "total_ns": 1685489667
+    }
+  ],
+  "exploration_every": 4,
+  "feature_version": "guided-parent-v3",
+  "kind": "guided-policy-request",
+  "policy": "external",
+  "policy_timeout_ms": 5000,
+  "schema": 1,
+  "seed": 1,
+  "storage_limits": {
+    "max_bytes": 2147483648,
+    "min_free_bytes": 67108864
+  },
+  "trial": 1
+}

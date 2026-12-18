@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "artifact": {
+    "record": "10.5281/zenodo.24193629",
+    "version": "v1",
+    "file": "kamot-artifact.zip",
+    "md5": "260182e4ca8d838ac19bc37691720476",
+    "sha256": "ef025bfbc08f6ed6cd275c2b44e3432f8ecf50dab094280f8b4d3cad0de42d16",
+    "bytes": 3986812,
+    "license": "MIT"
+  },
+  "compiler_lab_revision": "6afeb3f384d3763209a2b2b15d035f5293d41b1a",
+  "toolchains": {
+    "lean": {
+      "toolchain": "leanprover/lean4:v4.35.0",
+      "version": "Lean 4.35.0",
+      "commit": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+      "lake": "Lake 5.0.0-src+eb6cafb",
+      "path": "/workspace/git/compiler-lab/.tools/veil-issue276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake"
+    },
+    "ghc": {
+      "declared": "9.12.1",
+      "measured": "9.12.3",
+      "ghc": "/nix/store/4z91j9ldg1r9dqrf8dm21yj390z0ny1f-ghc-9.12.3/bin/ghc",
+      "runghc": "/nix/store/4z91j9ldg1r9dqrf8dm21yj390z0ny1f-ghc-9.12.3/bin/runghc",
+      "source": "nixpkgs#haskell.compiler.ghc912"
+    },
+    "ocaml": {
+      "host": "5.4.1",
+      "dune": "/nix/store/5rsg42i019cd6va8s2hfz4smg9czsqan-dune-3.21.1/bin/dune",
+      "dune_version": "3.21.1"
+    }
+  },
+  "outcomes": {
+    "lean_one_sort": {
+      "status": "pass",
+      "jobs": 25,
+      "elapsed_ms": 8140,
+      "rerun_elapsed_ms": 7280,
+      "sorry": false,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "theorems_printed": [
+        "b_move_bound_cert",
+        "b_trail_sum_cert",
+        "b_completeness_run",
+        "gen_b_move_bound_cert",
+        "gen_b_root_entry_bound",
+        "gen_b_completeness_run",
+        "INavigation.lift",
+        "selfEdge_iff",
+        "entry_fixpoint"
+      ]
+    },
+    "lean_infinite_counterexample": {
+      "status": "pass",
+      "theorems_printed": [
+        "b_moves_unbounded",
+        "gen_b_moves_unbounded"
+      ]
+    },
+    "haskell_typecheck": {
+      "status": "pass",
+      "command": "ghc -fno-code -Wall",
+      "ghc": "9.12.3",
+      "declared": "9.12.1"
+    },
+    "haskell_checkers": {
+      "status": "pass",
+      "harness_passed": 28,
+      "harness_skipped": 5,
+      "harness_failed": 0,
+      "notes": "The quick suite covers the analysis, contract, family, trace, certificate, service, lowering, editor, policy, and replay checks."
+    },
+    "run_checks": {
+      "status": "pass",
+      "mode": "--quick",
+      "listings": "9/11",
+      "notes": "The two unmatched listings are expected."
+    }
+  },
+  "claims": [
+    "The artifact zip matches the pinned SHA-256 and byte count.",
+    "The Lean mechanisation builds with 25 jobs, no sorry, and standard axioms.",
+    "The quick artifact suite passes 28 checks, skips five benchmark steps, and fails none.",
+    "GHC 9.12.3 typechecks the generated Haskell. The artifact declares GHC 9.12.1.",
+    "The OCaml compiler builds with dune 3.21.1 and OCaml 5.4.1.",
+    "The authors report 19 datatype models and 81 generated families.",
+    "The authors report 201 generated-Haskell trace or value comparisons on nine families.",
+    "The authors report prefetching and timing results.",
+    "The authors state families, container lowering, infinite-input bounds, and the printed-Haskell link remain unmechanised."
+  ],
+  "limitations": [
+    "The measured GHC patch release is 9.12.3, not the declared 9.12.1.",
+    "The quick suite skips five benchmark steps. Timing and prefetching claims stay untested.",
+    "The lab did not run the external Cabal baselines.",
+    "The authors' timing and prefetching claims are not acceptance gates.",
+    "The Lean development covers finite one-sort values and the forward infinite counterexample, not families or lowering."
+  ]
+}

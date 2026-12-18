@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-rtl-protocol-contract",
+  "profile": "fifo-v1",
+  "evidence_profile": "rtl-protocol-evidence-v1",
+  "top": "fursoy_fifo_formal",
+  "clock": {
+    "name": "clk",
+    "edge": "posedge",
+    "count": 1
+  },
+  "reset": {
+    "name": "rst",
+    "polarity": "active-high",
+    "timing": "synchronous",
+    "state": "flushes-pending-transactions"
+  },
+  "data": {
+    "width": 8
+  },
+  "capacity": 2,
+  "parameters": {
+    "WIDTH": 8,
+    "DEPTH": 2
+  },
+  "environment": [
+    "All inputs use two states.",
+    "The reset is asserted at formal step one.",
+    "The in_valid, in_data, out_ready, rst, and flush inputs are unconstrained after the first reset step.",
+    "A full FIFO can accept and deliver one item in the same step.",
+    "Reset and flush suppress transfers and clear the queue at the positive edge."
+  ],
+  "initial": {
+    "design": "arbitrary",
+    "monitors": [
+      "started",
+      "post_clear",
+      "previous_stall",
+      "previous_data",
+      "occupancy",
+      "epoch_pushes",
+      "epoch_pops",
+      "items",
+      "cover_assumptions",
+      "cover_full",
+      "cover_empty",
+      "cover_simultaneous",
+      "cover_replace",
+      "cover_wrap",
+      "cover_stalls",
+      "cover_reset_nonempty",
+      "cover_flush_nonempty"
+    ]
+  },
+  "evidence": {
+    "kind": "bounded-safety",
+    "bound": 16,
+    "induction": "not-supported"
+  },
+  "properties": [
+    {
+      "id": "occupancy-bound",
+      "kind": "safety",
+      "signal": "property_occupancy",
+      "description": "The public ready and valid signals match an occupancy from zero through capacity."
+    },
+    {
+      "id": "fifo-order",
+      "kind": "safety",
+      "signal": "property_order",
+      "description": "The valid output word is the oldest accepted item, even during a stall."
+    },
+    {
+      "id": "no-fabricated-transfer",
+      "kind": "safety",
+      "signal": "property_no_fabricated",
+      "description": "The FIFO cannot expose or deliver an item without an earlier acceptance."
+    },
+    {
+      "id": "no-duplicated-or-lost-transfer",
+      "kind": "safety",
+      "signal": "property_conservation",
+      "description": "Public availability matches the difference between accepted and delivered item totals in each epoch."
+    },
+    {
+      "id": "stable-stalled-output",
+      "kind": "safety",
+      "signal": "property_stable",
+      "description": "A stalled output retains its valid bit and data unless reset or flush asserts."
+    },
+    {
+      "id": "full-replacement",
+      "kind": "safety",
+      "signal": "property_full_replace",
+      "description": "A full queue accepts input when the consumer is ready."
+    },
+    {
+      "id": "reset-flush",
+      "kind": "safety",
+      "signal": "property_reset_flush",
+      "description": "Reset and flush suppress both handshakes and output data, then discard all pending items."
+    },
+    {
+      "id": "empty-behavior",
+      "kind": "safety",
+      "signal": "property_empty",
+      "description": "An empty queue presents no valid item and zero output data."
+    }
+  ],
+  "covers": [
+    {
+      "id": "assumptions-satisfiable",
+      "signal": "cover_assumptions",
+      "description": "A formal step completes with the initial reset."
+    },
+    {
+      "id": "full-state",
+      "signal": "cover_full",
+      "description": "The queue contains an item at each capacity position."
+    },
+    {
+      "id": "empty-after-drain",
+      "signal": "cover_empty",
+      "description": "The queue is empty after at least one item leaves the current epoch."
+    },
+    {
+      "id": "simultaneous-push-pop",
+      "signal": "cover_simultaneous",
+      "description": "The queue accepts and delivers an item in the same step."
+    },
+    {
+      "id": "full-replacement-reachable",
+      "signal": "cover_replace",
+      "description": "The full queue accepts a new item when its oldest item leaves."
+    },
+    {
+      "id": "wraparound",
+      "signal": "cover_wrap",
+      "description": "An epoch accepts more than twice the capacity and delivers at least the capacity."
+    },
+    {
+      "id": "repeated-stalls",
+      "signal": "cover_stalls",
+      "description": "A valid output stalls for two consecutive steps."
+    },
+    {
+      "id": "reset-nonempty",
+      "signal": "cover_reset_nonempty",
+      "description": "Reset discards a nonempty queue."
+    },
+    {
+      "id": "flush-nonempty",
+      "signal": "cover_flush_nonempty",
+      "description": "Flush discards a nonempty queue without reset."
+    }
+  ]
+}

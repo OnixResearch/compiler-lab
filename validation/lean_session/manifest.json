@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 218,
+  "lean": {
+    "path": ".tools/lean4331/lean-4.33.1-darwin_aarch64/bin/lean",
+    "version": "4.33.1"
+  },
+  "challenge": "challenge.lean",
+  "theorem": "add_zero",
+  "statement": "theorem add_zero (n : Nat) : n + 0 = n",
+  "proposal": "proposal.json",
+  "budget": {
+    "steps": 8,
+    "states": 16,
+    "wall_ms": 30000
+  },
+  "limits": [
+    "The adapter checks one root theorem without Mathlib.",
+    "Each tactic step runs a cold Lean file check.",
+    "No persistent REPL process or pickle is used.",
+    "The adapter is a bounded session, not a proof-search service."
+  ]
+}

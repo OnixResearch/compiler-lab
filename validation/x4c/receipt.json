@@ -1,0 +1,201 @@
+{
+  "outcome": "pass",
+  "pin": {
+    "commit": "89b725ca3d534089675ef59f1606882218b6a3c8",
+    "tool_sha256": "7888da6fe1fd4d72cf3cdf77eaa19d0467897388197bc5aa228043eecd51884b",
+    "ports": [
+      1,
+      2
+    ],
+    "width": 128
+  },
+  "oracle": {
+    "source": "Hand-derived from the shift.p4 bitmap table and the eager egress shift.",
+    "expected": [
+      [
+        1,
+        2,
+        1
+      ],
+      [
+        2,
+        4,
+        1
+      ]
+    ]
+  },
+  "prebuild": {
+    "outcome": "present"
+  },
+  "cohort": {
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "tests",
+      "shift"
+    ],
+    "exit_code": 0,
+    "wall_s": 0.09,
+    "tail": [
+      "test shift::counts::wide_variable_counts ... ok",
+      "",
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 56 filtered out; finished in 0.00s"
+    ]
+  },
+  "full_suite": {
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "tests",
+      ""
+    ],
+    "exit_code": 0,
+    "wall_s": 0.18,
+    "tail": [
+      "test vlan_trunk::vlan_trunk ... ok",
+      "",
+      "test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s"
+    ]
+  },
+  "coverage": {
+    "drop": {
+      "tests": [
+        "hub::drop_precedes_broadcast",
+        "hub::drop_precedes_unicast",
+        "mcast::drop_precedes_nonempty_bitmap"
+      ],
+      "present": true
+    },
+    "multicast": {
+      "tests": [
+        "mcast::bitmap_all_ports",
+        "mcast::bitmap_no_self_replication",
+        "mcast::bitmap_ports_beyond_radix_ignored",
+        "mcast::empty_bitmap_falls_back_to_broadcast"
+      ],
+      "present": true
+    },
+    "table_add": {
+      "tests": [
+        "double_instantiation::instance_tables_hold_separate_entries"
+      ],
+      "present": true
+    },
+    "table_clear": {
+      "tests": [
+        "table_clear::clear_table_entries"
+      ],
+      "present": true
+    },
+    "table_miss": {
+      "tests": [
+        "mcast::no_table_match_yields_no_egress"
+      ],
+      "present": true
+    },
+    "shifts": {
+      "tests": [
+        "shift::counts::wide_variable_counts",
+        "shift::counts::narrow_variable_counts"
+      ],
+      "present": true
+    },
+    "slices": {
+      "tests": [
+        "slice_read::slice_read_across_bytes",
+        "slice_assign_empty::cross_byte_egress_port"
+      ],
+      "present": true
+    },
+    "endianness": {
+      "tests": [
+        "headers::ipv6_header_read_write",
+        "vlan::test_vlan_parse"
+      ],
+      "present": true
+    }
+  },
+  "harness": {
+    "outcome": "pass",
+    "build_exit_code": 0,
+    "cases": {
+      "accepted": {
+        "exit_code": 0,
+        "first": "8:4",
+        "stderr_tail": []
+      },
+      "truncated": {
+        "exit_code": 101,
+        "first": "none",
+        "stderr_tail": [
+          "range end index 8 out of range for slice of length 7",
+          "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+        ]
+      },
+      "table_miss": {
+        "exit_code": 0,
+        "first": "8:0",
+        "stderr_tail": []
+      },
+      "table_removed": {
+        "exit_code": 0,
+        "first": "8:0",
+        "stderr_tail": []
+      }
+    },
+    "finding": {
+      "case": "truncated",
+      "expected": "drop",
+      "observed": "panic",
+      "exit_code": 101,
+      "detail": [
+        "range end index 8 out of range for slice of length 7",
+        "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+      ]
+    }
+  },
+  "output_mutant": {
+    "outcome": "rejected",
+    "detail": "The xor model must differ from the sum for the (1, 3) input.",
+    "first": "8:2",
+    "expected": "8:4"
+  },
+  "mutant": {
+    "outcome": "rejected",
+    "detail": "The wrong shift model must fail the pipeline comparison.",
+    "run": {
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "tests",
+        "shift::shift_by_egress_port"
+      ],
+      "exit_code": 101,
+      "wall_s": 28.56,
+      "tail": [
+        "    shift::shift_by_egress_port",
+        "",
+        "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 65 filtered out; finished in 0.00s"
+      ]
+    }
+  },
+  "front_end": {
+    "outcome": "pass",
+    "accepted": {
+      "exit_code": 0,
+      "input": "p4/examples/expressions.p4"
+    },
+    "rejected": {
+      "exit_code": 1,
+      "input": "p4/examples/bad/lexer/constants.p4",
+      "tail": []
+    }
+  },
+  "limit": "The cohort exercises the pinned upstream tests. Passing does not imply full P4, P4 Runtime, or hardware forwarding."
+}

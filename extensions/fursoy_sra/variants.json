@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "variants": [
+    {
+      "name": "original",
+      "edits": [],
+      "expected": {
+        "sra": "pass",
+        "sraw": "pass"
+      }
+    },
+    {
+      "name": "logical-shift",
+      "edits": [
+        {
+          "old": "sh_fill_bit  = (sub_op_i == ALU_SRA)  ? op_a_i[63] :\n                       (sub_op_i == ALU_SRAW) ? op_a_i[31] : 1'b0;",
+          "new": "sh_fill_bit  = 1'b0;",
+          "count": 1
+        }
+      ],
+      "expected": {
+        "sra": "fail",
+        "sraw": "pass"
+      }
+    },
+    {
+      "name": "sign-fill",
+      "edits": [
+        {
+          "old": "sh_data_base = {{32{op_a_i[31]}}, op_a_i[31:0]};",
+          "new": "sh_data_base = {{32{op_a_i[63]}}, op_a_i[31:0]};",
+          "count": 1
+        }
+      ],
+      "expected": {
+        "sra": "pass",
+        "sraw": "fail"
+      }
+    },
+    {
+      "name": "word-extension",
+      "edits": [
+        {
+          "old": "sh_res = sh_is_w ? {{32{sh_raw_out[31]}}, sh_raw_out[31:0]} : sh_raw_out;",
+          "new": "sh_res = sh_is_w ? {32'd0, sh_raw_out[31:0]} : sh_raw_out;",
+          "count": 1
+        }
+      ],
+      "expected": {
+        "sra": "pass",
+        "sraw": "fail"
+      }
+    },
+    {
+      "name": "shift-mask",
+      "edits": [
+        {
+          "old": "sh_amt       = sh_is_w ? {1'b0, op_b_i[4:0]} : op_b_i[5:0];",
+          "new": "sh_amt       = sh_is_w ? {1'b0, op_b_i[5], op_b_i[3:0]} : {op_b_i[6], op_b_i[4:0]};",
+          "count": 1
+        }
+      ],
+      "expected": {
+        "sra": "fail",
+        "sraw": "fail"
+      }
+    }
+  ]
+}

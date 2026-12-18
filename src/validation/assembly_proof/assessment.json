@@ -1,0 +1,467 @@
+{
+  "schema": 1,
+  "status": "selected_model_matrix_complete_42_proved",
+  "proof_accepted": true,
+  "scope_complete": true,
+  "acceptance_domain": "All 42 fixture and mode slots received selected-model results. Each slot binds one capsule identity, two fresh kernel runs, and all 32 rejection controls.",
+  "case_mode_results_complete": true,
+  "all_case_mode_artifacts_proved": true,
+  "scope_qualification": "The selected model proves every matrix slot, including the UDIV loop-none artifact. Prior-model results stay separate. The artifact claim is unchanged.",
+  "issue": "https://github.com/brittonr/compiler-lab/issues/1",
+  "native_api": {
+    "owner": "src/engine.rs",
+    "compile": "NativeProgram::compile(&Case, &str) -> anyhow::Result<NativeProgram>",
+    "execute": "NativeProgram::execute(&self, &[[u64; 2]]) -> Vec<u64>",
+    "capture": "NativeProgram::compile_with_artifact(&Case, &str) -> anyhow::Result<(NativeProgram, NativeArtifact)>",
+    "capture_boundary": "The capture copies the final function buffer after JIT finalization. It includes padding and constant pools. It rejects external relocations.",
+    "normal_execution": "Normal compilation and execution do not copy executable bytes.",
+    "domain": "Native execution checks selected inputs. Artifact capture does not prove any input."
+  },
+  "setup": {
+    "command": "python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared",
+    "requirements": ["Python 3 or the pinned Nix Python shell", "Nix with flakes and build access", "Network access for initial acquisition", "Storage for pinned sources and the checker closure"],
+    "build_tools": "The pinned Nix derivation supplies Bash, OCaml, camlp5, findlib, Zarith, make, and the C build environment.",
+    "nixpkgs": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
+    "observed_native_tools": ["OCaml 5.4.1", "camlp5 8.05.01", "findlib 1.9.8", "zarith 1.14"],
+    "observed_setup_result": "The selected-model setup passes source and recursive checker-closure authentication.",
+    "hol_revision": "d30e8239887b2348a063f82232a864de1cc2df15",
+    "hol_archive_sha256_sri": "sha256-WIUEOM9AtgZi14kRtE4ez0BsDgDv1xpxP7zpAgUx/6Q=",
+    "model_revision": "5e2c9de8192c93396847692f7626d8d8ecee958c",
+    "model_archive_sha256_sri": "sha256-i8lPYiG8qAJ2Rfs7/F2UNxUURfGvmb17xvUKxnJ9NiU=",
+    "note": "Tool setup is not proof acceptance. Schema 2 retains pristine source trees and a pinned Nix checker derivation. Mutable generated tools from older setups cannot authorize admission.",
+    "model_authorization": "The repository owner selects route A and authorizes the unmerged PR 277 head.",
+    "x86_model_revision": "330672965f9ee29eaa27df14c484806d7b8ef0bc",
+    "memory_proof_support": "The lane instantiates the upstream event-bound predicate on armevent. No ISA definition or model type receives an override."
+  },
+  "admission": {
+    "source_records": "Exactly two unique repository records must match their pinned revisions, archives, and canonical source roots.",
+    "source_inventory": "Every retained source file must match its pinned archive. Extra directories, files, links, generated launchers, and shadow libraries receive rejection.",
+    "checker": "The checker builds from the compiler-owned pinned Nix expression. Recursive Nix store NAR verification covers its complete runtime closure. Caller-supplied binary hashes do not authorize execution.",
+    "loader": "The launcher uses immutable model and HOL roots. It clears inherited environment data and uses an empty HOME directory.",
+    "retained_evidence": "The offline validator requires the bundle, artifact.bin, case-specification.txt, and canonical certificate. It rejects changed or absent retained files.",
+    "controls": "Every stale-byte, stale-specification, changed-claim, changed-statement, changed-file, and missing-file control submits its actual altered evidence directory to the offline validator.",
+    "process_evidence": "Truncated stdout or stderr cannot authorize admission.",
+    "permitted_axioms": ["Infinity", "Hilbert choice", "Function eta"],
+    "axiom_policy": "The actual kernel output lists exactly three initial axioms. Model and certificate loading must leave that set unchanged.",
+    "axiom_evidence": "runs/issues-assembly-current-proof-results/mul-none/initial-axiom-audit.stdout:6753-6756"
+  },
+  "proof_domain": {
+    "inputs": "Every pair of u64 inputs and every machine state under the retained valid-call preconditions. The stored finite input examples do not restrict this quantification.",
+    "registers": "X0 and X1 contain inputs. X30 contains the return address. C_RETURN reads X0.",
+    "code": "The exact final byte range is loaded at the captured code address. PC starts at that address.",
+    "stack": "SP is 16-byte aligned and at least one MiB. The one-MiB range below SP does not overlap code.",
+    "return": "The return address is four-byte aligned and its four-byte range does not overlap code.",
+    "memory": "New memory events may read code and stack, and may write only the declared stack range.",
+    "preserved_registers": "X18 through X30 and SP remain unchanged. The low 64 bits of V8 through V15 remain unchanged.",
+    "permitted_register_effects": "PC, X0 through X17, V0 through V7, V16 through V31, the upper halves of V8 through V15, NZCV, and the new event trace may change.",
+    "execution_bound": "The matrix retains a 4096-step bound. Acceptance needs a kernel proof that all reachable machine paths close within the declared bound. Source or Kani bounds do not establish that result.",
+    "isa": "Sequential little-endian AArch64 under the pinned s2n model and decoder. Artifact metadata retains compiler flags and ISA features.",
+    "non_claims": "No universal compiler, hardware, constant-time, operating-system, paging, interrupt, speculative-execution, or unmodeled architectural exception correctness claim.",
+    "abi_source": "https://github.com/awslabs/s2n-bignum/blob/5e2c9de8192c93396847692f7626d8d8ecee958c/arm/proofs/instruction.ml#L750-L817"
+  },
+  "infrastructure": [
+    {
+      "name": "Islaris",
+      "revision": "c978e10f50db5c40f0fdf113f5f76a779782c6f9",
+      "sources": [
+        "https://github.com/rems-project/islaris/blob/c978e10f50db5c40f0fdf113f5f76a779782c6f9/README.md",
+        "https://github.com/rems-project/islaris/blob/c978e10f50db5c40f0fdf113f5f76a779782c6f9/islaris.opam",
+        "https://github.com/rems-project/islaris/blob/c978e10f50db5c40f0fdf113f5f76a779782c6f9/theories/adequacy.v#L89-L109",
+        "https://github.com/rems-project/islaris/blob/c978e10f50db5c40f0fdf113f5f76a779782c6f9/theories/opsem.v#L440-L443",
+        "https://github.com/rems-project/isla/blob/b8e614bda4a20e42c37d8b216853653133d04322/isla-lib/src/executor.rs#L1293-L1344"
+      ],
+      "isla_revision": "b8e614bda4a20e42c37d8b216853653133d04322",
+      "snapshot_revision": "b58da9170470a422c9396983ac8f87f0a63ba6f8",
+      "requirements": ["Coq 8.19.0", "dune 3.9.1", "coq-lithium dev.2024-09-11.0.7945a29d", "isla-lang bda86c9f0bd28bbaa2481f50ddc986ede342805a", "Isla", "ISA snapshot", "GMP", "cross assemblers"],
+      "observed_gap": "The local checker image supplies Rocq 9.2, not the pinned Coq environment. Its opam index lacks coq-lithium and dune 3.9.1.",
+      "model_boundary": "isla_adequacy assumes an address-to-isla_trace map and proves safety of finite executions in that trace model. It does not bind the map to executable bytes or establish return termination.",
+      "smt_boundary": "The pinned Isla executor consumes Z3 satisfiability results to exclude symbolic branches. The inspected path does not retain kernel-checked certificates for those exclusions.",
+      "fit": "Native Coq proofs over emitted traces do not meet the final-byte and no-trusted-SMT-summary requirements without a checked decode/trace-completeness bridge.",
+      "remaining_obligation": "Supply checked byte-to-trace correspondence, checked path exclusions, and the artifact-specific total result, termination, trap, ABI, and memory theorem.",
+      "assessment_evidence": "Read-only pinned-source inspection. No Islaris setup, build, or kernel proof ran."
+    },
+    {
+      "name": "Sail",
+      "revision": "dea849055e636ac8cbf2a7bd3755313aafcdd3da",
+      "model_revision": "7d0581642d0e3aaca367bbc5650aca7c53057543",
+      "sources": [
+        "https://github.com/rems-project/sail/blob/dea849055e636ac8cbf2a7bd3755313aafcdd3da/README.md",
+        "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/coq-sail-arm.opam",
+        "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v8.5-a/README.md",
+        "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v9.4-a/snapshots/coq/_CoqProject",
+        "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v9.4-a/snapshots/coq/armv9.v#L598593-L598633",
+        "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v9.4-a/snapshots/coq/armv9_types.v#L23187-L23230",
+        "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v8.5-a/snapshots/coq/lib/Hoare.v#L13-L19"
+      ],
+      "model_boundary": "The package selects the Arm-v9.4-A Coq exports, not the legacy Arm-v8.5-A README environment. The modern model contains authoritative UDIV decode and execution definitions.",
+      "execution_interface": "__TopLevel fetches through the external memory interface and reaches __InstructionExecute, __FetchInstr, __DecodeExecute, and ExecuteA64. A concrete memory interpretation must bind fetched words to retained final bytes.",
+      "proof_boundary": "The legacy PrePost triple universally constrains returned outcomes but does not require outcome existence. It does not establish machine-code termination by itself.",
+      "assumption_boundary": "Modern exports declare six memory/sleep axioms. A target theorem needs a dependency-specific assumption audit. Their presence alone does not show that the target depends on them.",
+      "requirements": ["One explicitly selected pinned Arm model", "Compatible pinned Coq, coq-sail-stdpp, and stdpp revisions", "Concrete memory and exception interpretation", "A total proof for the exact artifact and the complete claim"],
+      "fit": "The ISA definitions include UDIV, but the inspected exports do not supply a ready universal final-artifact certificate checker. An emulator result is not a substitute.",
+      "remaining_obligation": "Construct and independently check the full artifact theorem. A mixed HOL/Coq proof also needs a checked semantic bridge. No compiler-lab proof generator exists for this model.",
+      "assessment_evidence": "Read-only pinned-source inspection. No Sail model build, emulator execution, or Coq kernel proof ran."
+    },
+    {
+      "name": "HOL Light with s2n-bignum",
+      "revision": "5e2c9de8192c93396847692f7626d8d8ecee958c",
+      "sources": [
+        "https://github.com/awslabs/s2n-bignum/blob/5e2c9de8192c93396847692f7626d8d8ecee958c/README.md",
+        "https://github.com/awslabs/s2n-bignum/blob/5e2c9de8192c93396847692f7626d8d8ecee958c/arm/proofs/decode.ml",
+        "https://github.com/awslabs/s2n-bignum/blob/5e2c9de8192c93396847692f7626d8d8ecee958c/arm/proofs/instruction.ml",
+        "https://github.com/awslabs/s2n-bignum/pull/277"
+      ],
+      "available_facilities": ["Kernel-checked instruction decode rules", "ARM_MK_EXEC_RULE", "ARM_SIM_TAC", "EventLoad", "EventStore", "EventJump", "Compiler-owned event-bound proof support"],
+      "source_coverage_gap": "The selected head defines UDIV. SDIV remains unsupported.",
+      "source_coverage_evidence": "cranelift-codegen 0.137.0 src/isa/aarch64/lower.isle lines 1244-1248. src/engine.rs emits urem for loop counts.",
+      "source_coverage_limit": "The selected model proves the universal loop-none artifact. Reachable unsupported instructions still prevent artifact admission.",
+      "memory_boundary": "The model has flat memory. Saved scalar theorems include transient memory-event bounds in addition to the final ABI and memory frame.",
+      "trap_boundary": "The model excludes system-level exceptions. Saved scalar theorems quantify over every model state under the retained valid-call preconditions. Hardware and operating-system fault behavior remain outside the claim.",
+      "independent_recheck": "A fresh kernel can replay a retained proof script without compiler execution. A theorem print cannot establish this result.",
+      "remaining_obligation": "Keep unsupported division unverified. The current matrix and independent certificate checks completed for every retained fixture/mode slot."
+    },
+    {
+      "name": "HOL4 L3 ARM8 via OpenTheory",
+      "revision": "9783a49979c94c401ff8c0e51b2eefae7ea95ae3",
+      "opentheory_revision": "7a51b621eacd1bfa75600dac3827f1a1f6a89978",
+      "reader": "Import.read_article from gilith/hol-light f3f131963f2298b4d65ee5fead6e986a4a14237a",
+      "logging_kernel_revision": "f3f131963f2298b4d65ee5fead6e986a4a14237a",
+      "artifact_kernel_revision": "d30e8239887b2348a063f82232a864de1cc2df15",
+      "import_attempt_model_revision": "330672965f9ee29eaa27df14c484806d7b8ef0bc",
+      "sources": [
+        "https://github.com/HOL-Theorem-Prover/HOL/blob/9783a49979c94c401ff8c0e51b2eefae7ea95ae3/examples/l3-machine-code/arm8/model/arm8Script.sml",
+        "https://github.com/gilith/hol-light/blob/f3f131963f2298b4d65ee5fead6e986a4a14237a/opentheory/src/import.ml",
+        "https://github.com/brittonr/compiler-lab/issues/51#issuecomment-6672939378"
+      ],
+      "model_coverage": ["UDIV", "SDIV", "BR", "LDRSW", "CSDB"],
+      "import_gates": "Each admitted theorem must have zero hypotheses. Primitive replay must leave the three permitted axioms unchanged.",
+      "permitted_axioms": ["Infinity", "Hilbert choice", "Function eta"],
+      "existing_evidence_boundary": "The BR, LDRSW, and CSDB imports use the logging fork. Those theorem values are not available in the artifact kernel.",
+      "udiv_native_export": "HOL4 derives the exact 0x9ace0822 decode and unsigned Division execution path. Both have zero hypotheses.",
+      "udiv_logging_import": "Required replay stops at article line 282212. The dimension dependency reaches solve_goal: Too deep. The three-axiom set stays unchanged.",
+      "udiv_artifact_import": "The stock reader and context compile. The induction repair passes. The prelude discharges 35 dependencies, then fails on the transitive-closure prerequisite.",
+      "udiv_artifact_prelude_failure": "closed-seeded-manifest-source-closure.art:16273 has no imported transitive_closure definition metadata. The context reports solve_goal: Too deep. The prelude gate prevents UDIV replay.",
+      "udiv_artifact_axioms": "The latest prelude attempt leaves the three axioms unchanged. No imported UDIV theorem passes admission.",
+      "stock_logical_prerequisites": "Separate stock-kernel checks prove the raw-zero induction sequent and the TC characteristic theorem. Both have zero hypotheses and preserve three axioms.",
+      "stock_closure_limit": "The small TC result does not import UDIV or establish the transitive_closure interpretation. The imported closure prerequisite remains unproved.",
+      "type_boundary": "Imported HOL4 FCP words and s2n words remain different types. No interpretation equates them. A register and PC correspondence requires a proof.",
+      "memory_boundary": "The ARM8 state has no event list. An earlier prefix import reaches the w2w-to-FCP memory limit. The current original-bound import reaches 8 GiB.",
+      "claim_boundary": "Imported facts do not extend the pinned arm step relation. Artifact-state, memory-event, ABI, return, and lab_eval connections remain unproved.",
+      "control_boundary": "The native HOL4 source gate rejects the four altered statements or open hypothesis. Imported controls remain blocked by the required import failure.",
+      "route_a": "The owner selects PR 277 head 5e2c9de8192c93396847692f7626d8d8ecee958c. Its exact UDIV decode passes in the stock kernel.",
+      "route_decision": "A. The owner authorizes the unmerged PR head. The selected AArch64 model changes. The step-relation name and artifact claim stay unchanged.",
+      "remaining_obligation": "Route B is not selected. Its imported UDIV baseline and register/PC correspondence remain unproved.",
+      "assessment_evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-udiv-20261105/result.json"
+    }
+  ],
+  "claims_established_for_admitted_artifacts": [
+    "Within the pinned model, every pair of u64 inputs and every valid initial state leads to termination without model traps.",
+    "The return value equals the independent mathematical case specification.",
+    "The function preserves the ABI and the declared memory-event bounds."
+  ],
+  "prior_model_scalar_surface": "All ten integer-operation fixtures passed in none, speed, and speed_and_size. Each proof also covers the final rotation/XOR. All three branch-condition fixtures passed in all three modes. The limit-one loop fixture passed in both optimized modes with universal inputs. Loop-none remains explicitly unverified.",
+  "prior_model_scalar_native_evidence": [
+    {
+      "optimization": "speed",
+      "report": "runs/issues-assembly-scalar-arithmetic/report.json",
+      "artifact": "runs/issues-assembly-scalar-arithmetic/artifact-0",
+      "identity": "3c82a578ab532e324344e5af1310ca9dd5282a5773ce2f44b1c0f9e62a424cc9",
+      "outcome": "pass",
+      "kernel_runs": 2,
+      "rejected_controls": 12
+    },
+    {
+      "optimization": "none",
+      "report": "runs/issues-assembly-scalar-other-modes/report.json",
+      "artifact": "runs/issues-assembly-scalar-other-modes/artifact-0",
+      "identity": "696ddbfa380a1160e2f84fd21053a6b6a6baf1727eda512bff99312f82e4b609",
+      "outcome": "pass",
+      "kernel_runs": 2,
+      "rejected_controls": 12
+    },
+    {
+      "optimization": "speed_and_size",
+      "report": "runs/issues-assembly-scalar-other-modes/report.json",
+      "artifact": "runs/issues-assembly-scalar-other-modes/artifact-1",
+      "identity": "30c382f81a4c260ed5b2649a3656ebff714a672dd44eacb90fbed11722692757",
+      "outcome": "pass",
+      "kernel_runs": 2,
+      "rejected_controls": 12
+    }
+  ],
+  "prior_model_controls_exercised_for_saved_scalar_artifacts": [
+    "stale-bytes",
+    "stale-specification",
+    "changed-claim",
+    "changed-statement",
+    "changed-retained-artifact",
+    "changed-retained-specification",
+    "missing-retained-artifact",
+    "missing-retained-specification",
+    "wrong-result",
+    "unexpected-axiom",
+    "incomplete-bound",
+    "unsupported-instruction"
+  ],
+  "prior_model_branch_native_evidence": {
+    "prior_report": "runs/issues-assembly-branch-arithmetic/report.json",
+    "prior_optimization_modes": ["none", "speed", "speed_and_size"],
+    "prior_outcome": "fail",
+    "prior_completed_controls": 0,
+    "prior_kernel_error": "Exception: Failure \"TAC_PROOF: Unsolved goals\".",
+    "diagnostic_report": "runs/issues-assembly-branch-diagnostic/report.json",
+    "diagnostic_stdout": "runs/issues-assembly-branch-diagnostic/artifact-0/initial/kernel.stdout",
+    "positive_guard": "val (word_sub x y) = 0",
+    "negative_guard": "~(val (word_sub x y) = 0)",
+    "resolved_goal": "The machine path selects Add or Sub under the subtraction-zero guard. The specification still tested if x = y, so the final XOR equality did not simplify.",
+    "source_correction": "Rewrite final-state assumptions with upstream VAL_WORD_SUB_EQ_0 and VAL_EQ. This derives x = y or its negation before case simplification.",
+    "correction_verification": "The corrected equality branch in speed mode completed two kernel runs and all 12 rejection controls.",
+    "accepted_equal_speed": {
+      "report": "runs/issues-assembly-branch-equality/report.json",
+      "artifact": "runs/issues-assembly-branch-equality/artifact-0",
+      "identity": "74c49203e83ae4910944e17a59b3dff6320f56e0d8df30db24500149d19a3803",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    "accepted_unsigned_speed": {
+      "report": "runs/issues-assembly-unsigned-probe/report.json",
+      "artifact": "runs/issues-assembly-unsigned-probe/artifact-0",
+      "identity": "a49adcfeeb7e75f2d36503e70c8fbf0a1a0717104f5355937744537bc780e3f9",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    "remaining_conditions": [],
+    "signed_speed_receipt": "runs/issues-assembly-signed-corrected/report.json",
+    "remaining_modes_for_each_condition": [],
+    "current_matrix": "runs/issues-assembly-current-proof-results/matrix.json"
+  },
+  "prior_model_loop_native_evidence": {
+    "root": "runs/issues-assembly-loop-arithmetic",
+    "campaign_complete": false,
+    "final_report_exists": false,
+    "shell_deadline_seconds": 2000,
+    "none": {
+      "outcome": "unverified",
+      "decoder_error": "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode (word 2597193762)"
+    },
+    "speed": {
+      "artifact": "runs/issues-assembly-loop-arithmetic/artifact-1",
+      "identity": "10fef0ba0cdb1376a36d64e3ebb27bfb444b8ea48442a36d2cec63f1b605e346",
+      "kernel_acceptance_markers": 2,
+      "completed_rejection_controls": 12,
+      "admitted_campaign_result": false
+    },
+    "speed_and_size": {
+      "artifact": "runs/issues-assembly-loop-arithmetic/artifact-2",
+      "identity": "0702ee65b3d6d486968554960b43707dfbf714920abe800af9f687cb1e4e9836",
+      "kernel_acceptance_markers": 2,
+      "completed_rejection_controls": 10,
+      "unfinished_controls": ["incomplete-bound", "unsupported-instruction"],
+      "admitted_campaign_result": false
+    },
+    "qualification": "Kernel theorem evidence is not a complete campaign admission. The shell deadline interrupted the final controls and report publication.",
+    "frozen_driver_runs": {
+      "none": {
+        "report": "runs/issues-assembly-final-loop-none/report.json",
+        "outcome": "unverified",
+        "proof_accepted": false,
+        "detail": "The established decoder did not provide an execution rule."
+      },
+      "speed": {
+        "report": "runs/issues-assembly-final-loop-speed/report.json",
+        "outcome": "storage_limit",
+        "initial_theorem_accepted": true,
+        "campaign_admitted": false,
+        "kernel_runs": 2,
+        "completed_controls": 0,
+        "available_bytes": 129613824,
+        "minimum_free_bytes": 134217728
+      }
+    }
+  },
+  "prior_model_semantic_probes": [
+    {
+      "operation": "rotate_left",
+      "report": "runs/issues-assembly-rotate-probe/report.json",
+      "optimization_modes": ["none", "speed", "speed_and_size"],
+      "outcome": "fail",
+      "remaining_goal": "word_jror x (word_sub (word 0) (word_and y (word 63))) must match the specification rotation by val y MOD 64.",
+      "source_correction": "Derive an unconditional 64-bit rotation rewrite from upstream WORD_JROL_JROR with a kernel-checked numeric divisibility premise. Normalize WORD_SUB_LZERO and word_jrol."
+    },
+    {
+      "operation": "shl",
+      "report": "runs/issues-assembly-shl-probe/report.json",
+      "optimization_modes": ["none"],
+      "outcome": "fail",
+      "remaining_goal": "word_shl x (val y MOD 64 MOD 64) = word_shl x (val y MOD 64)",
+      "source_correction": "Apply upstream MOD_MOD_REFL."
+    },
+    {
+      "operation": "shr",
+      "report": "runs/issues-assembly-shr-probe/report.json",
+      "optimization_modes": ["none"],
+      "outcome": "fail",
+      "remaining_goal": "word_ushr x (val y MOD 64 MOD 64) = word_ushr x (val y MOD 64)",
+      "source_correction": "Apply upstream MOD_MOD_REFL."
+    },
+    {
+      "operation": "signed_shr",
+      "report": "runs/issues-assembly-signed-shr-probe/report.json",
+      "optimization_modes": ["none"],
+      "outcome": "fail",
+      "remaining_goal": "word_ishr x (val y MOD 64 MOD 64) = word_ishr x (val y MOD 64)",
+      "source_correction": "Apply upstream MOD_MOD_REFL."
+    },
+    {
+      "condition": "signed_less",
+      "report": "runs/issues-assembly-signed-probe/report.json",
+      "optimization_modes": ["speed"],
+      "outcome": "fail",
+      "remaining_goal": "The model sign/overflow condition for word_sub must imply the specification comparison ival x < ival y or its negation.",
+      "source_correction": "Prove the 64-bit signed comparison equivalence with kernel-checked WORD_ARITH_TAC and rewrite final-state assumptions."
+    }
+  ],
+  "prior_model_semantic_correction_verification": "The frozen prior-model procedure completed 41 accepted artifact checks, 82 successful fresh kernels, and 492 rejected controls. The upstream ADD_CLAUSES, WORD_MUL, and WORD_VAL rewrites closed multiplication normalization. No claim, compiler input, model, or proof-search bound changed.",
+  "prior_model_corrected_semantic_evidence": [
+    {
+      "operation": "rotate_left",
+      "optimization": "none",
+      "report": "runs/issues-assembly-rotate-corrected/report.json",
+      "identity": "3a73eb8d47be1a850237816782a666670c214ff4ece0d3a6f61b0de1ee25a255",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    {
+      "condition": "signed_less",
+      "optimization": "speed",
+      "report": "runs/issues-assembly-signed-corrected/report.json",
+      "identity": "c5625c6c490fef262ef066b38f6aaae9276a7b0545f86116417fe2c5b1c06ac3",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    {
+      "operation": "shl",
+      "optimization": "none",
+      "report": "runs/issues-assembly-shl-corrected/report.json",
+      "identity": "68407b7df1e97e9b8ab4d29e279fde0633c745fa107f2c5c2910cc53f6196948",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    {
+      "operation": "shr",
+      "optimization": "none",
+      "report": "runs/issues-assembly-shr-corrected/report.json",
+      "identity": "b2d0c962cf6ae77425100066aa62804515fd31c977536986918092f5c20e89e3",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    {
+      "operation": "signed_shr",
+      "optimization": "none",
+      "report": "runs/issues-assembly-signed-shr-corrected/report.json",
+      "identity": "599f6bddcd89bcf9fe3ee2f9cebe627e1a8cfde3af2d1700a7e76e16e2678d7f",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    }
+  ],
+  "prior_model_standalone_recheck_evidence": {
+    "rotation_none": {
+      "source": "runs/issues-assembly-rotate-corrected/artifact-0",
+      "report": "runs/issues-assembly-final-rotate-none-recheck/report.json",
+      "artifact": "runs/issues-assembly-final-rotate-none-recheck/recheck",
+      "identity": "3a73eb8d47be1a850237816782a666670c214ff4ece0d3a6f61b0de1ee25a255",
+      "outcome": "pass",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "compiler_execution": false
+    },
+    "scalar": {
+      "roots": [
+        "runs/issues-assembly-scalar-recheck-speed",
+        "runs/issues-assembly-scalar-recheck-none",
+        "runs/issues-assembly-scalar-recheck-speed-and-size"
+      ],
+      "outcome": "storage_failure",
+      "error": "No space left on device (os error 28)",
+      "final_reports_complete": false
+    },
+    "loop": {
+      "reports": [
+        "runs/issues-assembly-loop-recheck-1/report.json",
+        "runs/issues-assembly-loop-recheck-2/report.json"
+      ],
+      "outcome": "storage_limit",
+      "proof_accepted": false
+    },
+    "qualification": "Every current accepted artifact completed an independent retained-certificate CLI check with two fresh kernels and all controls, without compiler execution. Earlier interrupted and short-budget capture reports remain unaccepted."
+  },
+  "prior_model_matrix": {
+    "candidate_commit": "a2b04674bb64c40a7d591a7a91adb4a1a64f59eb",
+    "model_revision": "330672965f9ee29eaa27df14c484806d7b8ef0bc",
+    "proof_cli_sha256": "35bda7074bb8b12a4c95232ef6192884ae5568522126b9e39e10ec8c1d1ff19f",
+    "driver_source_sha256": "bb81ee5a650eba7f16c1ff6168dac64001017a28b314c25ee8d9be9cc15338f6",
+    "driver_template_sha256": "90ce75b29b75cd4f92b95778830a1d4eb2634bc6fd9e4f80ca35967bcceeceee",
+    "inputs": "runs/issues-assembly-current-capsules/index.json",
+    "results": "runs/issues-assembly-current-proof-results/matrix.json",
+    "raw_integrity_audit": "runs/issues-assembly-current-proof-results/native-raw-integrity-audit.json",
+    "slots": 42,
+    "proved": 41,
+    "unverified": 1,
+    "successful_fresh_kernel_runs": 82,
+    "rejected_controls": 492,
+    "none": {"proved": 13, "unverified": 1},
+    "speed": {"proved": 14, "unverified": 0},
+    "speed_and_size": {"proved": 14, "unverified": 0},
+    "unsupported": "loop-none, UDIV encoding 0x9ace0822",
+    "compiler_execution_during_rechecks": false,
+    "identity_policy": "These results retain the actual a2b04674 proof procedure and binary identity. Later adapter-only revisions do not relabel this matrix."
+  },
+  "prior_model_cli_smokes": {
+    "index": "runs/issues-assembly-current-proof-results/current-cli-smokes.json",
+    "revisions": ["f90c9713a220baa4fa56975e8d973c4fd7e11c48", "4bdb00b3efda3c4be7c2bcb5d210bb2012c1c5fa", "65befae705468d43a2c560925b31e1289f7154d2", "edc236d387a289e68000f2dd6b8dd4e7870f99cb"],
+    "policy": "Each separate accepted-capsule smoke retains its actual revision and digest, two fresh kernels, all controls, and post-lock memory guard. None repeats or relabels the full matrix."
+  },
+  "current_matrix": {
+    "index": "runs/issue51-route-a-matrix-20261106/index.json",
+    "index_sha256": "5f201fc9ebb8e3df9e290b07113bfe777ffbab3400fe4f0766cb6238da1b2ee7",
+    "model_revision": "5e2c9de8192c93396847692f7626d8d8ecee958c",
+    "arithmetic_index": "runs/issue51-route-a-matrix-arithmetic-20261106/index.json",
+    "arithmetic_index_sha256": "d2bcc8792982a7f4dd7fa9e12fdc0d036f4fdea94815a459c2b579f2496b4f3b",
+    "branches_index": "runs/issue51-route-a-matrix-branches-20261106/index.json",
+    "branches_index_sha256": "3e36ec9bcc91528b41bbf93811ef38772789f686cabe02fc31f9635dc791fcfc",
+    "slots": 42,
+    "proved": 42,
+    "unverified": 0,
+    "none": {"proved": 14, "unverified": 0},
+    "speed": {"proved": 14, "unverified": 0},
+    "speed_and_size": {"proved": 14, "unverified": 0},
+    "successful_fresh_kernel_runs": 84,
+    "rejected_controls": 1344,
+    "identity_policy": "Each row binds its own capsule identity, report digest, and result index. An interrupted attempt without a CLI report does not count.",
+    "recovery_rows": [
+      {
+        "case": "src/validation/assembly_proof/operations/shr.json",
+        "mode": "none",
+        "report": "runs/issue51-route-a-shr-none-complete-20261106/report.json",
+        "capsule": "runs/issue51-route-a-matrix-branches-20261106/shr/artifact-0",
+        "reason": "The indexed CLI command hit the 3600-second shell deadline. The separate capsule check reuses that exact artifact without case compilation."
+      },
+      {
+        "case": "src/validation/assembly_proof/operations/shr.json",
+        "mode": "speed",
+        "report": "runs/issue51-route-a-shr-speed-complete-20261106/report.json",
+        "capsule": "runs/issue51-route-a-matrix-branches-20261106/shr/artifact-1",
+        "reason": "The indexed CLI command hit the 3600-second shell deadline. The separate capsule check reuses that exact artifact without case compilation."
+      }
+    ],
+    "compiler_execution_during_rechecks": false
+  },
+  "acceptance_boundary": "The assembly-proof command needs a canonical complete theorem, a fresh kernel recheck, and every rejection control. Native execution, setup success, source hashes, and this assessment cannot produce proof acceptance."
+}

@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "issue": 34,
+  "outcome": "current_sail_universal_exact_artifact_lane",
+  "capture": {
+    "method": "Cranelift Context::compile with the explicit riscv64 target and finalized internal labels",
+    "host_execution": false,
+    "host_architecture": "aarch64",
+    "complete_buffer": true,
+    "external_relocations": "Reject every external relocation before capture.",
+    "identity": "Retain complete bytes, code and CLIF hashes, target, compiler, flags, calling convention, traps, model address, bound, and source pins.",
+    "replay": "Fresh cross compilation must reproduce the capture except its host architecture field."
+  },
+  "current_model": {
+    "interface": "Sail ArchSem V2 with ArchSemSequential interpretation",
+    "generated_module": "LeanRV64DExecutable",
+    "sail_revision": "0f51056900af85d0b18928d6ea2d2271d18184e8",
+    "sail_version": "0.20.3",
+    "sail_riscv_revision": "a83603b6995428b9df2c464f98e18a7b0ae488fe",
+    "lean_sail_revision": "1e5b216bf881ef08da160db63b44ecda430802d6",
+    "lean_revision": "98dc76e3c0a9b856c9b98726b713fb04fab16740",
+    "toolchain": "leanprover/lean4:v4.29.0",
+    "canonical_model": "/nix/store/6q8psl5w5z2jljzp7b42ii7y0v2dzqhp-compiler-lab-riscv-current-canonical-a83603b6995428b9df2c464f98e18a7b0ae488fe",
+    "generated_sources": 174,
+    "compiled_root_closure_modules": 134,
+    "other_generated_sources": 40,
+    "compilation": "Compile the complete executable root import closure serially. Retain all generated sources without claiming that the unused modules compile.",
+    "kernel_only": "The supported Sail noncomputable-generation flag avoids executable-code constructor-tag limits. It does not replace instruction definitions.",
+    "nix_recipe": "nix/riscv-proof-current/default.nix",
+    "source_pins": "src/validation/riscv_proof/pins.json",
+    "receipt": "runs/issues-riscv-current-model/receipt.json",
+    "source_comparison": "All 174 generated source files and all three package metadata files match the proven current model.",
+    "compiled_comparison": "All 134 canonical model oleans match the admitted model binaries byte-for-byte.",
+    "compiled_comparison_receipt": "runs/issues-riscv-current-proof/canonical-olean-comparison.json"
+  },
+  "proof_path": {
+    "support": "src/validation/riscv_proof/current/",
+    "nix_recipe": "nix/riscv-proof-current/proof-library.nix",
+    "setup": "python3 nix/setup-riscv-proof.py --state .tools/riscv-proof-current --offline",
+    "setup_admits_artifact": false,
+    "profile": "leanprover/lean4:v4.29.0",
+    "root": "CompilerLabCurrent.captured_correct",
+    "upstream_definitions": [
+      "LeanRV64DExecutable.Functions.ext_decode",
+      "LeanRV64DExecutable.Functions.execute",
+      "LeanRV64DExecutable.Functions.try_step",
+      "Sail.ArchSem.interpretInstructionEffect",
+      "Sail.ArchSem.interpretSailEffects"
+    ],
+    "checked_support": [
+      "CompilerLabCurrent.FetchRun.sound",
+      "CompilerLabCurrent.captured_bytes",
+      "CompilerLabCurrent.captured_specification"
+    ],
+    "instruction_substitution": false,
+    "native_decide": false,
+    "model_axiom_admission": false,
+    "allowed_logical_axioms": ["propext", "Classical.choice", "Quot.sound"]
+  },
+  "required_theorem": {
+    "inputs": "Every pair of BitVec 64 input values, every ambient sequential state and stack pointer, and every return address with ra & 3 = 0.",
+    "entry": "An explicit entry-state constructor fixes bare-machine control registers and loads the exact captured code bytes.",
+    "result": "Return the independently specified Case result in a0.",
+    "return": "Final PC equals the initial aligned return address.",
+    "abi": "Preserve SP, psABI callee-saved integer and floating-point registers, fcsr, and vstart.",
+    "memory": "Preserve all entry memory, tags, and Sail output. Every read is an untagged instruction fetch inside the captured code interval. No data read, memory write, or memory-write announcement is allowed.",
+    "bound": "Exactly thirteen instructions retire, within the capture's declared execution bound.",
+    "kernels": "Require two fresh official and independent replay pairs, exported declaration-closure audits, and both invalid-kernel controls.",
+    "admission_manifest": "The final file gate binds the exact claim and capture to both fresh replay projects.",
+    "retained_files": "Retain source, compiled modules, exports, replay reports, model pins, model identities, and checker binary hashes.",
+    "claim_identity": "The capture identity includes source, bytes, address, flags, ABI assumptions, specification, bound, and model pins.",
+    "control_policy": "Every required control must block admission for its expected reason. An open obligation is not a kernel refutation.",
+    "instruction_framing": "The scalar gate rejects compressed and longer instruction encodings. It defines no instruction semantics."
+  },
+  "limits": {
+    "admitted_artifact": "The retained 52-byte, 13-instruction scalar artifact at 0x80000000.",
+    "branch": "The actual scalar artifact contains a constant-false BEQ. The theorem interprets that real instruction.",
+    "general_branch_or_loop_theorem": false,
+    "other_artifacts": "A different capture, specification, address, or bound must close the exact binding obligations. Unsupported shapes and unclosed proofs cannot pass.",
+    "data_buffers": "unsupported",
+    "attached_contracts": "unsupported",
+    "unused_module_attempt": "The extra unused-DeviceTree compilation sweep failed. The successful package compiles the executable root closure, not all 174 generated files."
+  },
+  "admission_controls": {
+    "required": [
+      "changed_bytes",
+      "wrong_result",
+      "changed_specification",
+      "wrong_evaluator_sample",
+      "missing_return",
+      "incomplete_bound",
+      "unsupported_instruction",
+      "unexpected_axiom",
+      "changed_claim",
+      "stale_evidence",
+      "altered_file",
+      "missing_file"
+    ],
+    "artifact_controls": "Retain actual altered capture files. Submit them through the same scalar claim gate as candidate artifacts.",
+    "bundle_controls": "Submit changed claim metadata, stale capture identities, altered source files, and absent source files through the final admission gate.",
+    "nonproof_outcomes": "Timeout, storage limit, unsupported, unavailable, and unverified outcomes cannot count as control rejection.",
+    "kernel_refutation": "Only explicit kernel rejection is a kernel refutation. Theorem elaboration failures and admission blocks are not kernel refutations.",
+    "execution_evidence": "The historical records below do not cover the new admission manifest controls. Fresh execution remains required.",
+    "checker_profile": "Use the exact Sail Lean 4.29.0 profile. A missing soundness fix or incomplete published control record blocks acceptance.",
+    "producer_and_replay": "Keep the Sail producer and model pins. A separate fixed kernel can replay compatible format 3.1.0 exports.",
+    "version_policy": "The producer version alone does not determine admission. The exact replay profile must satisfy the soundness and control requirements.",
+    "runtime_identity": "Bind the producer checker, fixed replay compiler, and both Lean shared-library lists. Retain the separate replay toolchain identity.",
+    "control_smoke": "./target/debug/compiler-lab validate riscv-proof --proofs-root .tools/riscv-proof-current/result --case src/validation/assembly_proof/scalar.json --optimization speed --timeout-ms 900000 --max-storage-mib 16384 --min-free-mib 128 --out runs/issue34-admission-controls",
+    "replay_smoke": "./target/debug/compiler-lab validate riscv-proof --proofs-root .tools/riscv-proof-current/result --recheck runs/issue34-admission-controls/case-0/capture.json --timeout-ms 900000 --max-storage-mib 16384 --min-free-mib 128 --out runs/issue34-admission-replay"
+  },
+  "observed_evidence": {
+    "admission": "runs/issues-riscv-current-admission/report.json",
+    "controls": "runs/issues-riscv-capture-controls/report.json",
+    "summary": "runs/issues-riscv-current-proof/proof-admission-summary.json",
+    "capture_reproduction": "runs/issues-riscv-current-proof/current-driver-recapture.json",
+    "capture_identity": "761b2ecec5ad9718b034ab1277e6c23c842647426975e950a445b1bc82460ba2",
+    "bytes_sha256": "5fc2f3fcc12a55b25bcd699c0dc1c5b5614eb538006a93e8f0b08b7960399a1c",
+    "clif_sha256": "2dbcf1645851b80d47d47010a97e7be7ebecd8dbf3b1d7d06e51983b3403eb1e",
+    "export_sha256": "afee56505cae244d11bffda24820d0acc7f0b03871cfe7f72a5171649a5d77fe",
+    "export_bytes": 125198833,
+    "fresh_official_replays_ms": [225280, 211023],
+    "fresh_independent_replays_ms": [24113, 22587],
+    "invalid_controls": ["changed_bytes", "wrong_result", "changed_specification", "wrong_evaluator_sample", "missing_return", "incomplete_bound", "unexpected_axiom"],
+    "all_controls_rejected": true,
+    "offline": "All fresh admission and final-root control subprocesses ran with network operations denied."
+  },
+  "historical_basis": {
+    "default_route": false,
+    "evidence": "Preserve original runs/issues-riscv-proof-* records and their retained tooling.",
+    "original_generator_revisions_identified": false,
+    "model_equivalence_claim": false,
+    "note": "Historical Basis metadata remains in pins.json to preserve recorded capture identities. The current model and proof support do not select that model."
+  },
+  "acceptance": {
+    "fresh_artifact_report_required": true,
+    "source_assessment_is_admission": false,
+    "hardware_claim": false,
+    "compiler_correctness_claim": false
+  }
+}

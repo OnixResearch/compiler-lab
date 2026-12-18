@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "seed": 47,
+  "inputs": [[1, 1], [18446744073709551615, 63], [123, 64]],
+  "steps": [{"kind": "scalar", "op": "shl", "immediate": 47}]
+}

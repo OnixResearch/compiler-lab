@@ -1,0 +1,16 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "termination": {
+    "schema": 1,
+    "state": {
+      "kind": "exit",
+      "code": 0
+    }
+  },
+  "stdout": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/cargo\n",
+  "stderr": "",
+  "stdout_utf8": true,
+  "stderr_utf8": true,
+  "elapsed_ms": 67
+}

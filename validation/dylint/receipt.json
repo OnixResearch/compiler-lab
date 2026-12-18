@@ -1,0 +1,499 @@
+{
+  "schema": "compiler-lab.dylint-receipt/v1",
+  "toolchain": {
+    "cargo": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/cargo",
+    "cargo_dylint_sha256": "283a1e6ceac5e782679a2f11b6231afef63f77fdc45d1e10df2abb64e15cd9b1",
+    "dylint_link_sha256": "d88d9388d62c072dae4679aae944656840ae11ab8e8a0958ed123e296862443f",
+    "rustc": "rustc 1.100.0-nightly (f7d782a3b 2026-08-19)",
+    "target": "aarch64-apple-darwin",
+    "components": [
+      "cargo-aarch64-apple-darwin",
+      "llvm-tools-aarch64-apple-darwin",
+      "rust-std-aarch64-apple-darwin",
+      "rustc-aarch64-apple-darwin",
+      "rustc-dev-aarch64-apple-darwin"
+    ],
+    "dylint": "6.4.0"
+  },
+  "profile": {
+    "path": "validation/dylint/profile.json",
+    "sha256": "8d6bb0d876f402fffcfaa260632bf972f432b2ed4049dbaaaae75b3eb70ce450",
+    "lints": {
+      "effect": "non_local_effect_before_unhandled_error",
+      "manual": "manual_answer",
+      "parts": "manual_parts"
+    },
+    "fixture_sha256": "ecdd648c399c3182996805ab400ed99c9854d38b9dc0b575466af736797aad06"
+  },
+  "main": {
+    "label": "main",
+    "outcome": "complete",
+    "exit": 0,
+    "findings": [
+      {
+        "level": "warning",
+        "code": "non_local_effect_before_unhandled_error",
+        "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
+        "file": "src/main.rs",
+        "line": 33,
+        "spans": 1,
+        "suggestions": []
+      },
+      {
+        "level": "warning",
+        "code": "non_local_effect_before_unhandled_error",
+        "message": "unhandled call to `non_local_effect_call_with_mut_ref`, which performs a non-local effect before returning an error",
+        "file": "src/main.rs",
+        "line": 38,
+        "spans": 1,
+        "suggestions": []
+      },
+      {
+        "level": "warning",
+        "code": "non_local_effect_before_unhandled_error",
+        "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
+        "file": "src/main.rs",
+        "line": 42,
+        "spans": 1,
+        "suggestions": []
+      },
+      {
+        "level": "warning",
+        "code": "non_local_effect_before_unhandled_error",
+        "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
+        "file": "src/main.rs",
+        "line": 98,
+        "spans": 1,
+        "suggestions": []
+      },
+      {
+        "level": "warning",
+        "code": "non_local_effect_before_unhandled_error",
+        "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
+        "file": "src/main.rs",
+        "line": 104,
+        "spans": 1,
+        "suggestions": []
+      },
+      {
+        "level": "warning",
+        "code": "manual_answer",
+        "message": "manual answer expression",
+        "file": "src/main.rs",
+        "line": 175,
+        "spans": 1,
+        "suggestions": [
+          {
+            "replacement": "42",
+            "applicability": "MachineApplicable",
+            "span": {
+              "byte_start": 4873,
+              "byte_end": 4879,
+              "line_start": 175,
+              "line_end": 175,
+              "file_name": "src/main.rs"
+            }
+          }
+        ]
+      },
+      {
+        "level": "warning",
+        "code": "manual_parts",
+        "message": "manual parts expression",
+        "file": "src/main.rs",
+        "line": 179,
+        "spans": 1,
+        "suggestions": [
+          {
+            "replacement": "2",
+            "applicability": "Unspecified",
+            "span": {
+              "byte_start": 4918,
+              "byte_end": 4923,
+              "line_start": 179,
+              "line_end": 179,
+              "file_name": "src/main.rs"
+            }
+          },
+          {
+            "replacement": "3",
+            "applicability": "Unspecified",
+            "span": {
+              "byte_start": 4918,
+              "byte_end": 4923,
+              "line_start": 179,
+              "line_end": 179,
+              "file_name": "src/main.rs"
+            }
+          }
+        ]
+      }
+    ],
+    "command": [
+      "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/cargo",
+      "dylint",
+      "--path",
+      "/workspace/git/compiler-lab/validation/dylint/lints",
+      "--pattern",
+      "*",
+      "--manifest-path",
+      "/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture/Cargo.toml",
+      "--",
+      "--message-format=json"
+    ],
+    "json": "runs/dylint/aarch64-apple-darwin/reports/main.json",
+    "json_sha256": "a8e54171912697f13b81a4415de3dba839ae1759e5ba5d072b85583f54710362",
+    "stderr": [
+      "Checking with toolchain `nightly-2026-08-20-aarch64-apple-darwin`",
+      "    Checking dylint-effect-fixture v0.1.0 (/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture)",
+      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.67s"
+    ]
+  },
+  "storage": {
+    "bytes": 172764299,
+    "limit_mib": 4096,
+    "within": true
+  },
+  "controls": {
+    "empty": {
+      "label": "empty",
+      "outcome": "complete",
+      "exit": 0,
+      "findings": [],
+      "command": [
+        "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/cargo",
+        "dylint",
+        "--path",
+        "/workspace/git/compiler-lab/validation/dylint/lints/empty_lint",
+        "--manifest-path",
+        "/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture/Cargo.toml",
+        "--",
+        "--message-format=json"
+      ],
+      "json": "runs/dylint/aarch64-apple-darwin/reports/empty.json",
+      "json_sha256": "ea9a1d5ccce1bb6af11fd5e62d574a599993ae277eaeb15b7f53dcca720d9688",
+      "stderr": [
+        "Checking with toolchain `nightly-2026-08-20-aarch64-apple-darwin`",
+        "    Checking dylint-effect-fixture v0.1.0 (/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture)",
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.12s"
+      ]
+    },
+    "compile": {
+      "label": "compile",
+      "outcome": "nonzero",
+      "exit": 1,
+      "findings": [
+        {
+          "level": "error",
+          "code": null,
+          "message": "expected expression, found `}`",
+          "file": "src/main.rs",
+          "line": 176,
+          "spans": 1,
+          "suggestions": []
+        }
+      ],
+      "command": [
+        "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/cargo",
+        "dylint",
+        "--path",
+        "/workspace/git/compiler-lab/validation/dylint/lints",
+        "--pattern",
+        "*",
+        "--manifest-path",
+        "/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixtures/compile/Cargo.toml",
+        "--",
+        "--message-format=json"
+      ],
+      "json": "runs/dylint/aarch64-apple-darwin/reports/compile.json",
+      "json_sha256": "01474faa629e2f37929396ab6eb84a148732b6ef840f6e7aa4fb3e0a31b9800e",
+      "stderr": [
+        "    ::group::Full command",
+        "    env -u CARGO -u RUSTC CLIPPY_DISABLE_DOCS_LINKS=\"null\" DYLINT_LIBS=\"[\\\"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libeffect_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libempty_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libmanual_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libparts_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\"]\" DYLINT_METADATA=\"null\" DYLINT_NO_DEPS=\"0\" DYLINT_TOML_DIGEST=\"eaa87db9d14143b4\" RUSTC_WORKSPACE_WRAPPER=\"/workspace/.dylint_drivers/nightly-2026-08-20-aarch64-apple-darwin/dylint-driver\" RUSTUP_TOOLCHAIN=\"nightly-2026-08-20-aarch64-apple-darwin\" \"cargo\" \"check\" \"--target-dir\" \"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/target/nightly-2026-08-20-aarch64-apple-darwin\" \"--manifest-path\" \"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixtures/compile/Cargo.toml\" \"--message-format=json\"",
+        "    ::endgroup::"
+      ]
+    },
+    "deny": {
+      "label": "deny",
+      "outcome": "nonzero",
+      "exit": 1,
+      "findings": [
+        {
+          "level": "error",
+          "code": "non_local_effect_before_unhandled_error",
+          "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
+          "file": "src/main.rs",
+          "line": 34,
+          "spans": 1,
+          "suggestions": []
+        },
+        {
+          "level": "error",
+          "code": "non_local_effect_before_unhandled_error",
+          "message": "unhandled call to `non_local_effect_call_with_mut_ref`, which performs a non-local effect before returning an error",
+          "file": "src/main.rs",
+          "line": 39,
+          "spans": 1,
+          "suggestions": []
+        },
+        {
+          "level": "error",
+          "code": "non_local_effect_before_unhandled_error",
+          "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
+          "file": "src/main.rs",
+          "line": 43,
+          "spans": 1,
+          "suggestions": []
+        },
+        {
+          "level": "error",
+          "code": "non_local_effect_before_unhandled_error",
+          "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
+          "file": "src/main.rs",
+          "line": 99,
+          "spans": 1,
+          "suggestions": []
+        },
+        {
+          "level": "error",
+          "code": "non_local_effect_before_unhandled_error",
+          "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
+          "file": "src/main.rs",
+          "line": 105,
+          "spans": 1,
+          "suggestions": []
+        },
+        {
+          "level": "warning",
+          "code": "manual_answer",
+          "message": "manual answer expression",
+          "file": "src/main.rs",
+          "line": 176,
+          "spans": 1,
+          "suggestions": [
+            {
+              "replacement": "42",
+              "applicability": "MachineApplicable",
+              "span": {
+                "byte_start": 4923,
+                "byte_end": 4929,
+                "line_start": 176,
+                "line_end": 176,
+                "file_name": "src/main.rs"
+              }
+            }
+          ]
+        },
+        {
+          "level": "warning",
+          "code": "manual_parts",
+          "message": "manual parts expression",
+          "file": "src/main.rs",
+          "line": 180,
+          "spans": 1,
+          "suggestions": [
+            {
+              "replacement": "2",
+              "applicability": "Unspecified",
+              "span": {
+                "byte_start": 4968,
+                "byte_end": 4973,
+                "line_start": 180,
+                "line_end": 180,
+                "file_name": "src/main.rs"
+              }
+            },
+            {
+              "replacement": "3",
+              "applicability": "Unspecified",
+              "span": {
+                "byte_start": 4968,
+                "byte_end": 4973,
+                "line_start": 180,
+                "line_end": 180,
+                "file_name": "src/main.rs"
+              }
+            }
+          ]
+        }
+      ],
+      "command": [
+        "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/cargo",
+        "dylint",
+        "--path",
+        "/workspace/git/compiler-lab/validation/dylint/lints",
+        "--pattern",
+        "*",
+        "--manifest-path",
+        "/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixtures/deny/Cargo.toml",
+        "--",
+        "--message-format=json"
+      ],
+      "json": "runs/dylint/aarch64-apple-darwin/reports/deny.json",
+      "json_sha256": "40f2aa5caa857006d38be9f020eca461fc9109db4090b44058f261cf9634c5f6",
+      "stderr": [
+        "    ::group::Full command",
+        "    env -u CARGO -u RUSTC CLIPPY_DISABLE_DOCS_LINKS=\"null\" DYLINT_LIBS=\"[\\\"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libeffect_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libempty_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libmanual_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libparts_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\"]\" DYLINT_METADATA=\"null\" DYLINT_NO_DEPS=\"0\" DYLINT_TOML_DIGEST=\"eaa87db9d14143b4\" RUSTC_WORKSPACE_WRAPPER=\"/workspace/.dylint_drivers/nightly-2026-08-20-aarch64-apple-darwin/dylint-driver\" RUSTUP_TOOLCHAIN=\"nightly-2026-08-20-aarch64-apple-darwin\" \"cargo\" \"check\" \"--target-dir\" \"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/target/nightly-2026-08-20-aarch64-apple-darwin\" \"--manifest-path\" \"/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixtures/deny/Cargo.toml\" \"--message-format=json\"",
+        "    ::endgroup::"
+      ]
+    },
+    "timeout": {
+      "label": "timeout",
+      "outcome": "timeout",
+      "exit": null,
+      "findings": [],
+      "command": [
+        "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/cargo",
+        "dylint",
+        "--path",
+        "/workspace/git/compiler-lab/validation/dylint/lints",
+        "--pattern",
+        "*",
+        "--manifest-path",
+        "/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture/Cargo.toml",
+        "--",
+        "--message-format=json"
+      ]
+    },
+    "stable": {
+      "label": "stable",
+      "outcome": "nonzero",
+      "exit": 1,
+      "findings": [],
+      "command": [
+        "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/cargo",
+        "dylint",
+        "--path",
+        "/workspace/git/compiler-lab/validation/dylint/lints",
+        "--pattern",
+        "*",
+        "--manifest-path",
+        "/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixtures/stable/Cargo.toml",
+        "--",
+        "--message-format=json"
+      ],
+      "json": "runs/dylint/aarch64-apple-darwin/reports/stable.json",
+      "json_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": [
+        "error: toolchain 'nightly-2020-01-01-aarch64-apple-darwin' is not installed",
+        "help: run `rustup toolchain install` to install it"
+      ]
+    },
+    "missing": {
+      "label": "missing",
+      "outcome": "nonzero",
+      "exit": 1,
+      "findings": [],
+      "command": [
+        "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/cargo",
+        "dylint",
+        "--path",
+        "/workspace/git/compiler-lab/validation/dylint/lints/missing",
+        "--manifest-path",
+        "/workspace/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture/Cargo.toml",
+        "--",
+        "--message-format=json"
+      ],
+      "json": "runs/dylint/aarch64-apple-darwin/reports/missing.json",
+      "json_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": [
+        "",
+        "Caused by:",
+        "    No library packages found in `/workspace/git/compiler-lab/validation/dylint/lints/missing`"
+      ]
+    },
+    "malformed": true,
+    "crash": true,
+    "storage": {
+      "limit_mib": 1,
+      "bytes": 172764299,
+      "outcome": "storage-limit"
+    }
+  },
+  "proposal_gate": {
+    "source_sha256": "ecdd648c399c3182996805ab400ed99c9854d38b9dc0b575466af736797aad06",
+    "original_exit": 0,
+    "original_output": "42",
+    "suggestion": "42",
+    "suggestion_error": null,
+    "suggested_exit": 0,
+    "suggested_output": "42",
+    "suggested_accepted": true,
+    "wrong_output": "43",
+    "wrong_rejected": true,
+    "source_fuzz": {
+      "exit": 0,
+      "outcome": "pass",
+      "eligible": true
+    },
+    "source_fuzz_accepted": true,
+    "stale_error": "stale-source",
+    "stale_sha256": "5ecb6334df1a3c922115640f5ddfb703c39095ab3d3efcad3010533ff625ec96",
+    "stale_rejected": true,
+    "ambiguous_rejected": true,
+    "unicode_source": true,
+    "status": "pass"
+  },
+  "rustc_gate": {
+    "status": "pass",
+    "command": [
+      "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustup",
+      "run",
+      "nightly-2026-08-20",
+      "rustc",
+      "--error-format=json",
+      "e0384.rs",
+      "-o",
+      "answer"
+    ],
+    "source_sha256": "c8abb7c735fbdff0b875d3e6e3629e45b7fbe9f71329f00a8e6a150b1ad3de71",
+    "source": "fn main() {\n    /* caf\u00e9 */ let n = 41;\n    n += 1;\n    println!(\"{n}\");\n}\n",
+    "original_exit": 1,
+    "diagnostic": "{\"$message_type\":\"diagnostic\",\"message\":\"cannot assign twice to immutable variable `n`\",\"code\":{\"code\":\"E0384\",\"explanation\":\"An immutable variable was reassigned.\\n\\nErroneous code example:\\n\\n```compile_fail,E0384\\nfn main() {\\n    let x = 3;\\n    x = 5; // error, reassignment of immutable variable\\n}\\n```\\n\\nBy default, variables in Rust are immutable. To fix this error, add the keyword\\n`mut` after the keyword `let` when declaring the variable. For example:\\n\\n```\\nfn main() {\\n    let mut x = 3;\\n    x = 5;\\n}\\n```\\n\\nAlternatively, you might consider initializing a new variable: either with a new\\nbound name or (by [shadowing]) with the bound name of your existing variable.\\nFor example:\\n\\n[shadowing]: https://doc.rust-lang.org/book/ch03-01-variables-and-mutability.html#shadowing\\n\\n```\\nfn main() {\\n    let x = 3;\\n    let x = 5;\\n}\\n```\\n\"},\"level\":\"error\",\"spans\":[{\"file_name\":\"e0384.rs\",\"byte_start\":32,\"byte_end\":33,\"line_start\":2,\"line_end\":2,\"column_start\":20,\"column_end\":21,\"is_primary\":false,\"text\":[{\"text\":\"    /* caf\u00e9 */ let n = 41;\",\"highlight_start\":20,\"highlight_end\":21}],\"label\":\"first assignment to `n`\",\"suggested_replacement\":null,\"suggestion_applicability\":null,\"expansion\":null},{\"file_name\":\"e0384.rs\",\"byte_start\":44,\"byte_end\":50,\"line_start\":3,\"line_end\":3,\"column_start\":5,\"column_end\":11,\"is_primary\":true,\"text\":[{\"text\":\"    n += 1;\",\"highlight_start\":5,\"highlight_end\":11}],\"label\":\"cannot assign twice to immutable variable\",\"suggested_replacement\":null,\"suggestion_applicability\":null,\"expansion\":null}],\"children\":[{\"message\":\"consider making this binding mutable\",\"code\":null,\"level\":\"help\",\"spans\":[{\"file_name\":\"e0384.rs\",\"byte_start\":32,\"byte_end\":32,\"line_start\":2,\"line_end\":2,\"column_start\":20,\"column_end\":20,\"is_primary\":true,\"text\":[{\"text\":\"    /* caf\u00e9 */ let n = 41;\",\"highlight_start\":20,\"highlight_end\":20}],\"label\":null,\"suggested_replacement\":\"mut \",\"suggestion_applicability\":\"MachineApplicable\",\"expansion\":null}],\"children\":[],\"rendered\":null}],\"rendered\":\"error[E0384]: cannot assign twice to immutable variable `n`\\n --> e0384.rs:3:5\\n  |\\n2 |     /* caf\u00e9 */ let n = 41;\\n  |                    - first assignment to `n`\\n3 |     n += 1;\\n  |     ^^^^^^ cannot assign twice to immutable variable\\n  |\\nhelp: consider making this binding mutable\\n  |\\n2 |     /* caf\u00e9 */ let mut n = 41;\\n  |                    +++\\n\\n\"}\n{\"$message_type\":\"diagnostic\",\"message\":\"aborting due to 1 previous error\",\"code\":null,\"level\":\"error\",\"spans\":[],\"children\":[],\"rendered\":\"error: aborting due to 1 previous error\\n\\n\"}\n{\"$message_type\":\"diagnostic\",\"message\":\"For more information about this error, try `rustc --explain E0384`.\",\"code\":null,\"level\":\"failure-note\",\"spans\":[],\"children\":[],\"rendered\":\"For more information about this error, try `rustc --explain E0384`.\\n\"}\n",
+    "diagnostic_sha256": "6d4350151320f9c07b6b495416e6e5e65097396e2b3c8c8232ed8e4a73b2c4bf",
+    "selected_edit": {
+      "replacement": "mut ",
+      "applicability": "MachineApplicable",
+      "span": {
+        "byte_start": 32,
+        "byte_end": 32,
+        "line_start": 2,
+        "line_end": 2,
+        "file_name": "e0384.rs"
+      }
+    },
+    "stale_sha256": "558375791fe9e0ccd3b4506ceefa508f43c7a5b3146aca6eb35675241a5bc776",
+    "stale_error": "stale-source",
+    "stale_rejected": true,
+    "edited_sha256": "db2b187e181ecc227d08320b68f51494e09a2cab6b23d1f4b0157362d3c093b7",
+    "edited_exit": 0,
+    "program_exit": 0,
+    "stdout_hex": "34320a",
+    "stdout_sha256": "084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0"
+  },
+  "summary": {
+    "main_accepted": true,
+    "empty_rejected": true,
+    "compile_rejected": true,
+    "deny_accepted": true,
+    "timeout_rejected": true,
+    "stable_rejected": true,
+    "missing_rejected": true,
+    "malformed_rejected": true,
+    "crash_rejected": true,
+    "storage_rejected": true,
+    "gate": "pass",
+    "rustc_gate": "pass",
+    "status": "pass"
+  },
+  "limits": [
+    "The pilot covers one pinned toolchain and its diagnostic libraries.",
+    "The manual-answer lint emits one suggestion. The parts lint emits two.",
+    "The Unicode prefix exercises byte-offset suggestions.",
+    "The replay and storage modes cover recorded identities and the work size.",
+    "The effect lint loop, cross-crate, and work-limit gaps stay outside the completeness claim.",
+    "The proposal gate is this lane's behavior check, not the lab repair contract.",
+    "The lane does not run a bulk fix on a user workspace.",
+    "The source is the Dylint v6.4.0 example under Apache-2.0 or MIT."
+  ]
+}

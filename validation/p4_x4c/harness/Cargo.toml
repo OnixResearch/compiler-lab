@@ -1,0 +1,12 @@
+[package]
+name = "x4c-oracle"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+p4rs = { path = "../../../.tools/x4c/src/lang/p4rs" }
+colored = "3"
+bitvec = "1.0"
+usdt = "0.5.0"
+
+[workspace]

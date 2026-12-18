@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 218,
+  "repl": {
+    "tag": "v4.33.0",
+    "revision": "bbeedf38e0898869fc3b7c009e1ea877b46204e4",
+    "binary": ".tools/lean-repl/bin/repl",
+    "sha256": "ded22dce7c9bec41996f5ed210be7652e28b827f9867f82f54214ed9b814890e"
+  },
+  "lean": {
+    "path": ".tools/lean-repl/elan/toolchains/leanprover--lean4---v4.33.0/bin/lean",
+    "version": "4.33.0"
+  },
+  "challenge": "challenge.lean",
+  "theorem": "add_zero",
+  "statement": "theorem add_zero (n : Nat) : n + 0 = n",
+  "proposal": "proposal.json",
+  "budget": {
+    "steps": 8,
+    "wall_ms": 30000
+  },
+  "limits": [
+    "The adapter solves one root theorem without Mathlib.",
+    "The REPL is the community server at the pinned tag.",
+    "The accepted tactic sequence is materialized and cold-checked.",
+    "A pass is one checked theorem, not a proof-search service."
+  ]
+}

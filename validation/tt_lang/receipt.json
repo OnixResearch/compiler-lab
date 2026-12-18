@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "issue": 232,
+  "checks": {
+    "tt_lang": false,
+    "tt_lang_sim": false,
+    "tt_emule": false,
+    "p150": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No TT-Lang or tt-lang-sim binary is available.",
+    "No tt-emule build exists.",
+    "No P150 device is attached.",
+    "No kernel ran at any of the five stages.",
+    "The default lanes stay unchanged."
+  ]
+}

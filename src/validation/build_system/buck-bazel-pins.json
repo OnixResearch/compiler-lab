@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "rust": "1.99.0",
+  "buck2": {
+    "revision": "9a1876786f32806f6b65fc51f4c1c3077efc38a5",
+    "release": "2026-10-15",
+    "assets": {
+      "aarch64-apple-darwin": "62e20927aae73b5350f767d10c96d344ac96d361b8d05925f59a0fcd3c7b5cdf",
+      "x86_64-apple-darwin": "f5e2ffa36be231a4a0cf22200453428eae2b2f89d36d3fc8b8c6f15ff034a52f",
+      "aarch64-unknown-linux-musl": "ffcbf57818ce465781742bfce14e42cc0ab3e738a56e655bf28aa7050afaa34d",
+      "x86_64-unknown-linux-musl": "dc39a4702492333b46dcfa17129481b41f4820bb415e4efd437f70ef33ba451d"
+    },
+    "prelude": "89ca42710fc1fe398633c2bd625078098c6d6e5b"
+  },
+  "reindeer": {
+    "repository": "https://github.com/facebookincubator/reindeer",
+    "revision": "f5f72fb48cdad0a3814d26fca0930144e658cf0b"
+  },
+  "bazel": {
+    "version": "9.3.1",
+    "assets": {
+      "darwin-arm64": "19c4958626e0e3a564a61c2e85eeaab97b550a30632b82341191aa61ed0ccc1b",
+      "darwin-x86_64": "01eb4368a9c331391448bc1f11b1bec4e57793a0cee0581579ee786cd26baf37",
+      "linux-arm64": "10ba9cb76d4ee748d274dcc2981992bb12b74a203dc41a9c2eceeb8f29359366",
+      "linux-x86_64": "7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c"
+    }
+  },
+  "rules_rust": {
+    "version": "0.75.0",
+    "archive_sha256": "109ea63292f92eb1d278163ca77a80afe553e89a9a65d1df282a1a4a59e9ad5e",
+    "cargo_bazel": {
+      "aarch64-apple-darwin": "e1d5e1176c99e150a804144cc8aa9875fc1b152b4827d56b7a5b70f54f1eacb2",
+      "x86_64-apple-darwin": "4de19253e8f8a0df985fed7f2393d0230c910d260df4c8388a9cf214e5318d3d",
+      "aarch64-unknown-linux-gnu": "457e046f513372d83bc070c14d851fa83633932e5058c0fbb71a379710392de4",
+      "x86_64-unknown-linux-gnu": "a09bd026e85674f47349b17a9bd6e34f9ca1db47b1248af4896f23722b1c21a6"
+    }
+  },
+  "sources": [
+    "https://buck2.build/docs/users/commands/build/",
+    "https://buck2.build/docs/users/commands/test/",
+    "https://github.com/facebookincubator/reindeer/blob/f5f72fb48cdad0a3814d26fca0930144e658cf0b/docs/MANUAL.md",
+    "https://bazelbuild.github.io/rules_rust/crate_universe_bzlmod.html",
+    "https://bazel.build/reference/command-line-reference"
+  ],
+  "rules_rs": {
+    "version": "0.2.4",
+    "revision": "31551f214972aee5a0dc88a9dc129e6146235618",
+    "archive_sha256": "01a2382f84742b7dbdcc4ca12750b073cd1e568e6e896b361f81bda33ac492df",
+    "archive_url": "https://github.com/hermeticbuild/rules_rs/releases/download/v0.2.4/rules_rs-v0.2.4.tar.gz"
+  }
+}

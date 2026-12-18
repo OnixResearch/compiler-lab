@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "checked_at": "2026-10-31",
+  "binary": "/Volumes/CompilerLabBuild-251031/lean-recheck-target/release/compiler-lab",
+  "toolchain": "compiler-lab-llvm21",
+  "tool_closure": ".tools/llvm-translation",
+  "checks": [
+    {
+      "name": "scalar",
+      "command": "validate llvm-translation --out runs/issue47-scalar-registered --toolchain compiler-lab-llvm21 --case src/validation/llvm_translation/scalar.json --clang .tools/llvm-translation/bin/clang --alive-tv .tools/llvm-translation/bin/alive-tv --timeout-ms 120000",
+      "report": "runs/issue47-scalar-registered/report.json",
+      "exit_code": 0,
+      "outcome": "pass",
+      "lanes": [{"lane": "rustc", "verdict": "correct", "universal": true}, {"lane": "c", "verdict": "correct", "universal": true}],
+      "rust_trust_boundary": "Concrete-u64 ABI precondition and official LLVM always-inline and mem2reg helper expansion. Raw and prepared inputs remain in the report."
+    },
+    {
+      "name": "masked_shift_fault",
+      "command": "validate llvm-translation --out runs/issue47-fault-registered --toolchain compiler-lab-llvm21 --case src/validation/llvm_translation/scalar.json --clang .tools/llvm-translation/bin/clang --alive-tv .tools/llvm-translation/bin/alive-tv --inject-masked-shift --timeout-ms 120000",
+      "report": "runs/issue47-fault-registered/report.json",
+      "exit_code": 0,
+      "outcome": "pass",
+      "lanes": [
+        {"lane": "rustc", "verdict": "incorrect", "finding": false, "replay": "reproduced", "inputs": [4, 0], "reference": 562949953421312, "native_O0": 562949953421312, "native_O2": 0},
+        {"lane": "c", "verdict": "incorrect", "finding": false, "replay": "reproduced", "inputs": [4, 0], "reference": 562949953421312, "native_O0": 562949953421312, "native_O2": 0}
+      ]
+    },
+    {
+      "name": "loop",
+      "command": "validate llvm-translation --out runs/issue47-loop-registered --toolchain compiler-lab-llvm21 --case src/validation/llvm_translation/loop.json --clang .tools/llvm-translation/bin/clang --alive-tv .tools/llvm-translation/bin/alive-tv --timeout-ms 120000",
+      "report": "runs/issue47-loop-registered/report.json",
+      "exit_code": 1,
+      "outcome": "unverified",
+      "lanes": [
+        {"lane": "rustc", "verdict": "counterexample_unreproduced", "universal": false, "inputs": [3, 0], "reference": 3, "native_O0": 3, "native_O2": 3, "finding": false},
+        {"lane": "c", "verdict": "bounded_only", "universal": false}
+      ],
+      "phase_two": "Unavailable. The pinned LLVM language has no branch, phi, or backedge operational definition. See phase-two-evidence.json."
+    },
+    {
+      "name": "timeout",
+      "command": "validate llvm-translation --out runs/issue47-timeout-control --toolchain compiler-lab-llvm21 --case src/validation/llvm_translation/scalar.json --clang .tools/llvm-translation/bin/clang --alive-tv .tools/llvm-translation/bin/alive-tv --timeout-ms 1",
+      "report": "runs/issue47-timeout-control/report.json",
+      "exit_code": 1,
+      "outcome": "timeout",
+      "lanes": [{"lane": "rustc", "verdict": "timeout", "universal": false}, {"lane": "c", "verdict": "timeout", "universal": false}]
+    },
+    {
+      "name": "unsupported_llvm_version",
+      "command": "validate llvm-translation --out runs/issue47-unsupported-control --toolchain 1.99.0 --case src/validation/llvm_translation/scalar.json --clang .tools/llvm-translation/bin/clang --alive-tv .tools/llvm-translation/bin/alive-tv --timeout-ms 120000",
+      "report": "runs/issue47-unsupported-control/report.json",
+      "exit_code": 1,
+      "outcome": "unsupported",
+      "lanes": [{"lane": "rustc", "verdict": "unsupported", "universal": false}, {"lane": "c", "verdict": "correct", "universal": true}]
+    }
+  ],
+  "preserved_setup_failure": {
+    "report": "runs/issue47-scalar-acceptance/report.json",
+    "outcome": "unavailable",
+    "reason": "The compatible rustup registration was absent. A new rustup link restored it before the successful acceptance run."
+  },
+  "shared_cargo_checks_run": false
+}

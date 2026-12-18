@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/OnixResearch/mantle",
+  "revision": "db98fd8bcf2d96614b8fe7f49ec131408b43018d",
+  "source_nar_hash": "sha256-I1DYQE9kI1yVbI86sEYFglU/+lDRZEzOFrXtLnjY3hs=",
+  "report_contract_profile": {
+    "id": "compiler-lab-mantle-report-contracts-v1",
+    "patch": "nix/mantle-report-contracts.patch",
+    "patch_sha256": "e3a4c8720193892db7883a4545a5425bb093e45b9d52b791167ba68a2f43ec66",
+    "compact_negative_fixtures": "schemas/machine-contracts/fixtures/report-contract-profile.negatives.json",
+    "compact_negative_fixtures_sha256": "bd811709e4561c3fc6906c4443bd62cbb1edaf0607b7a6a46086bf132a7a47ce",
+    "reports": ["doctor-report", "build-plan-report", "build-json-report"],
+    "controlled_reports": ["build-plan-report", "build-json-report"],
+    "upstream_generator_entry": "scripts/check-machine-schema-contracts.rs",
+    "generator_entry": "scripts/generate-report-contract-profile.rs",
+    "generator_modules": "scripts/machine_schema_contracts",
+    "generator_command": ["cargo", "+nightly-2026-10-19", "-Zscript", "scripts/generate-report-contract-profile.rs"],
+    "generator_entry_sha256": "472aecd7ea67b3edb73d6c4f946967dd2354771bf1a5d1a506f2e20aef17e1d7",
+    "positive_fixtures": {
+      "build-plan-report": ["schemas/machine-contracts/fixtures/build-plan-report.valid.json"],
+      "build-json-report": ["schemas/machine-contracts/fixtures/build-json-report.valid.json"]
+    }
+  },
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "native_report": "crunch-build-report-v1",
+  "request_schema": "mantle.build-request.v1",
+  "observation_schema": "mantle.build-observation.v1",
+  "report_schema_path": "schemas/machine-contracts/build-json-report.schema.json",
+  "contract_path": "crates/mantle-build-contract",
+  "nickel_revision": "1320a983e6c3d1e2fb53dd2464b084b4903b1426",
+  "bootstrap_rust_overlay_revision": "d98b91b1feae7ef07fa2ccb3aa3f83f11abfae54",
+  "bootstrap_toolchain": "nightly-2026-04-08",
+  "bootstrap_rust_version": "1.96.0-nightly",
+  "nixpkgs_revision": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
+  "platforms": ["x86_64-linux"],
+  "source_bytes": 658934620,
+  "source_files": 11972,
+  "local_source_pins": {
+    "artifact": {
+      "source_root": "onix-artifact",
+      "revision": "e41340bec587b6d049b5cc518ec7db925dde84be",
+      "narHash": "sha256-2cM912L2YXVnVX9LquwhAPKyjPP/z/oFQRe7Qq9bHHE="
+    },
+    "artifactAuthSource": {
+      "source_root": "onix-artifact",
+      "revision": "5f3962d7471d1547e044f57daeda72f56621fd52",
+      "narHash": "sha256-Xr7ocFkPN15XYb6NA4bv3I9Q42NvoSYtXWfsrj7I3WY="
+    },
+    "cairn": {
+      "source_root": "cairn",
+      "revision": "007ba5193dd8fec9067a1c0e0f8ef487807af872",
+      "narHash": "sha256-Kgx8JgsC/+26ETbL3lRaxXAYfzv2cmtG/i9OywPOz0c="
+    },
+    "cairn_2": {
+      "source_root": "cairn",
+      "revision": "a22ea2bff65f16abec4f0f7ba2d7ddc14dc35871",
+      "narHash": "sha256-KrCOV4I/R7ET3Se9uN9lLv1XmfnGWYBMTMMEgs5Ey64="
+    },
+    "cairn_3": {
+      "source_root": "cairn",
+      "revision": "3c470b9478072fed00234000d5abee07c20eda1c",
+      "narHash": "sha256-tnsP7kS55Druw+k+/ZD+4hd5f0JsLgW8komD6LSCWJ4="
+    },
+    "cairn_4": {
+      "source_root": "cairn",
+      "revision": "3c470b9478072fed00234000d5abee07c20eda1c",
+      "narHash": "sha256-tnsP7kS55Druw+k+/ZD+4hd5f0JsLgW8komD6LSCWJ4="
+    },
+    "cairn_5": {
+      "source_root": "cairn",
+      "revision": "fb1a7403a7897f7fa161e0b3c5d86b4cf19e52f8",
+      "narHash": "sha256-peDt26MipCBaq6sAu90DsjfJywZu8KTF4WEv1nzR7sI="
+    },
+    "cairn_6": {
+      "source_root": "cairn",
+      "revision": "3c470b9478072fed00234000d5abee07c20eda1c",
+      "narHash": "sha256-tnsP7kS55Druw+k+/ZD+4hd5f0JsLgW8komD6LSCWJ4="
+    },
+    "mantle-build-contract": {
+      "source_root": "mantle",
+      "revision": "0bbab77e23ab95caa4e4184b9945cfaa5c8040e2",
+      "narHash": "sha256-wbxOOf78rb1fN/gxifOF0Me/XwndgNVsStaz9IZyOck="
+    },
+    "octet": {
+      "source_root": "octet",
+      "revision": "2f8213a88781d9d38bb81319d06a50805d48ccd3",
+      "narHash": "sha256-OvqB00mDIsGDOcuK5jvPJUModVz9WbIBuM/l06TABHc="
+    },
+    "octet_2": {
+      "source_root": "octet",
+      "revision": "86ee46b3b9257b145d2dbeb6ce9d9897607db99c",
+      "narHash": "sha256-+flXjhF9qVrXzPngauVj40t/nEF6927/qzgjRzfvzRw="
+    },
+    "slotcar": {
+      "source_root": "octet",
+      "revision": "2f8213a88781d9d38bb81319d06a50805d48ccd3",
+      "narHash": "sha256-OvqB00mDIsGDOcuK5jvPJUModVz9WbIBuM/l06TABHc="
+    },
+    "slotcar_2": {
+      "source_root": "octet",
+      "revision": "b18a547801dfebaa5ee3e748e3ebefed1a66cb17",
+      "narHash": "sha256-8F7g650MFMXm5zyOBadWg0pOHxXccDgwbOVUZYLwwkQ="
+    },
+    "slotcar_3": {
+      "source_root": "octet",
+      "revision": "b18a547801dfebaa5ee3e748e3ebefed1a66cb17",
+      "narHash": "sha256-8F7g650MFMXm5zyOBadWg0pOHxXccDgwbOVUZYLwwkQ="
+    },
+    "slotcar_4": {
+      "source_root": "octet",
+      "revision": "2f8213a88781d9d38bb81319d06a50805d48ccd3",
+      "narHash": "sha256-OvqB00mDIsGDOcuK5jvPJUModVz9WbIBuM/l06TABHc="
+    },
+    "slotcar_5": {
+      "source_root": "octet",
+      "revision": "b18a547801dfebaa5ee3e748e3ebefed1a66cb17",
+      "narHash": "sha256-8F7g650MFMXm5zyOBadWg0pOHxXccDgwbOVUZYLwwkQ="
+    },
+    "tigerstyle": {
+      "source_root": "tigerstyle-rs",
+      "revision": "bbf5fbb60679668ca8c42593fd617db2d0f89b43",
+      "narHash": "sha256-Dvt2C0WZBrZf4RWEXCDX17UAsFmJ1EzlL9GffWi7aG0="
+    },
+    "valence": {
+      "source_root": "valence",
+      "revision": "1f4f6fe903a34c22d2cda53cd534ce58bbf84147",
+      "narHash": "sha256-uZi+t9vXECcGahD9l8Hsfq3ssNVLqhU5+D+9ZGG67uc="
+    }
+  },
+  "cargo_source_pins": {
+    "basalt": {
+      "source_root": "basalt",
+      "repository": "ssh://git@github.com/OnixResearch/basalt.git",
+      "revision": "4c5c9e919b4573a7865559db2dc98a99c0c58144",
+      "narHash": "sha256-qEFONaRZs5aCFiUsD551DawQHxivLvu9dn53NBzGUrA="
+    },
+    "valence": {
+      "source_root": "valence",
+      "repository": "ssh://git@github.com/OnixResearch/valence.git",
+      "revision": "15e72b5a330b08139ac7c809ac31e7e87f825b22",
+      "narHash": "sha256-o2ZGDdSRwyStF0oe+aRM7flDr/vs8ydjG4y7mDaxmQg="
+    }
+  },
+  "source_prerequisites": [
+    "git+ssh://git@github.com/brittonr/tigerstyle-rs.git?rev=bbf5fbb60679668ca8c42593fd617db2d0f89b43",
+    "git+ssh://git@github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52",
+    "git+ssh://git@github.com/OnixResearch/onix-artifact.git?rev=e41340bec587b6d049b5cc518ec7db925dde84be",
+    "git+ssh://git@github.com/OnixResearch/mantle.git?rev=0bbab77e23ab95caa4e4184b9945cfaa5c8040e2",
+    "git+ssh://git@github.com/OnixResearch/basalt.git?rev=4c5c9e919b4573a7865559db2dc98a99c0c58144",
+    "git+ssh://git@github.com/OnixResearch/valence.git?rev=15e72b5a330b08139ac7c809ac31e7e87f825b22",
+    "git+https://github.com/OnixResearch/cairn.git?rev=007ba5193dd8fec9067a1c0e0f8ef487807af872",
+    "git+https://github.com/OnixResearch/cairn.git?rev=a22ea2bff65f16abec4f0f7ba2d7ddc14dc35871",
+    "git+https://github.com/OnixResearch/cairn.git?rev=3c470b9478072fed00234000d5abee07c20eda1c",
+    "git+https://github.com/OnixResearch/cairn.git?rev=fb1a7403a7897f7fa161e0b3c5d86b4cf19e52f8",
+    "git+https://github.com/OnixResearch/slotcar.git?rev=b18a547801dfebaa5ee3e748e3ebefed1a66cb17",
+    "git+https://github.com/OnixResearch/valence.git?rev=1f4f6fe903a34c22d2cda53cd534ce58bbf84147",
+    "git+https://github.com/OnixResearch/octet.git?rev=2f8213a88781d9d38bb81319d06a50805d48ccd3",
+    "git+https://github.com/OnixResearch/octet.git?rev=86ee46b3b9257b145d2dbeb6ce9d9897607db99c",
+    "git+https://github.com/OnixResearch/durable-file-publication.git?rev=951c27f59003cea9bfdb40ed4d89653d50fada1f",
+    "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=cc9e0fb611e75bb2d7f662435d1918653c93ce07",
+    "git+https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git?rev=606489b5f40298181214bb76bc3457b607f225d9"
+  ]
+}

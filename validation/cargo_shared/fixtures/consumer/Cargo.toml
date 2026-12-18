@@ -1,0 +1,11 @@
+[package]
+name = "shared-consumer"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+shared-answer = { path = "../answer" }
+lab-macro = { path = "../lab-macro" }
+
+[features]
+extra = []

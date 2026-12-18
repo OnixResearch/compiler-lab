@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "issue": 220,
+  "profile": "mm0-c-parser-v1",
+  "obligation_profile": "ngraph-i64-wrapping-v1",
+  "claim_admitted": true,
+  "scope": "One fixed frozen fixture, Noble issue 127's FoldAddConstants pilot. These measurements compare proof generation with fresh checking. They are not a matched Lean or Rust comparison.",
+  "fixture": {
+    "source": "OnixResearch/noble-lang verification/ngraph/mm0 at 6248573077ea647372918b493ff20ef7b9d685b3",
+    "theory_sha256": "66dab1e31835d93fe4e9ac44aabfad084655d643dbdfa80f736b56b1c288d8f9",
+    "proof_source_sha256": "7b9094c0d3fd005d8d6e8c56fed77b021abc41e2ed09e81f4a081140bd4f6876",
+    "flattened_sha256": "87391df344f8d8ca4be2f9ede31ae3dfaf00926721491f3f7d7bae820c13a53d",
+    "retained_proof_sha256": "2ced26177614e3af86ed74fb92c4ad3ef43d3d249512a357652f9b2111a56860",
+    "subjects": ["small: 3 + 5 folds to 8", "boundary: i64::MAX + 1 folds to i64::MIN"],
+    "obligations": ["endpoint_small", "endpoint_boundary", "ufold_small", "ufold_boundary", "fold_small", "fold_boundary"],
+    "approved_axioms": 49
+  },
+  "commands": [
+    "python3 nix/setup-mm0-certificate.py --producer --out <setup>",
+    "python3 nix/measure-mm0-certificate.py --setup <setup> --fixture <noble lane> --retained-proof <noble lane>/retained/proof.mmb --repeat 10 --out <measurement>"
+  ],
+  "host": {
+    "system": "x86_64-linux",
+    "cpus": 32,
+    "load_average_during_measurement": 36.6,
+    "note": "Other jobs shared the host, so wall times are upper-side samples."
+  },
+  "identities": {
+    "checker_sha256": "7b00b9c1373098567fcefda96ef4cffbea8fb7fe65ff729400ba9ab2cc06babb",
+    "producer_sha256": "2af6a5a235529871c138529df45398c127c110f12ffb2dafa6f011f154b7534f",
+    "measurement_record_sha256": "9e378404d56b8ac83e13cfd01d745d4f437532444578e2139dff2164a0e7f65b"
+  },
+  "limits": {
+    "checker_address_space_bytes": 1073741824,
+    "producer_address_space_bytes": 17179869184,
+    "cpu_seconds": 20,
+    "producer_note": "The producer starts one thread per CPU. Under a 1 GiB address-space limit it cannot start its thread pool on this 32-CPU host."
+  },
+  "generation": {
+    "runs": 10,
+    "flatten_wall_ms": 12.1,
+    "flatten_peak_rss_kib": 2392,
+    "wall_ms": {"min": 783.7, "median": 1284.6, "max": 1815.1},
+    "peak_rss_kib": {"min": 95228, "median": 95942, "max": 96736},
+    "deterministic": true,
+    "proof_sha256": "2e2c208a07bea17815cb2fa20b45619998edfc33324acfc276a607bf32c87901",
+    "proof_bytes": 1242656,
+    "difference_from_retained": "The retained Noble proof has 1242704 bytes from a nightly default-feature producer build. Both proofs check against the same specification."
+  },
+  "checking": {
+    "runs": 10,
+    "generated_proof": {"wall_ms": {"min": 14.7, "median": 19.5, "max": 25.5}, "peak_rss_kib": {"min": 1100, "median": 1344, "max": 1668}},
+    "retained_proof": {"wall_ms": {"min": 14.8, "median": 17.9, "max": 23.4}, "peak_rss_kib": {"min": 840, "median": 1378, "max": 1664}},
+    "startup": {"fixture": "controls/different.mmb", "wall_ms": {"min": 4.5, "median": 7.9, "max": 10.2}, "peak_rss_kib": {"median": 834}},
+    "admission_wall_seconds": 18,
+    "admission_note": "Most admission time authenticates the Nix closure and runs 23 controls. One control waits for its 1 s wall-clock limit."
+  },
+  "bytes": {
+    "specification": 34499,
+    "caller_theory": 1531,
+    "proof_source": 1467,
+    "retained_proof": 1242704,
+    "proof_to_specification_ratio": 36
+  },
+  "effort": {
+    "encoding": "The caller theory has 23 lines: five definitions and six theorems over the pinned Peano and hexadecimal library. The MM1 proof source has 20 lines and uses the library norm_num tactic.",
+    "implementation": "The adapter has about 5400 lines of Rust outside its tests: an MM0 statement and math parser, flattening, the subject decoder and fold replay, claim reconstruction, the checker runner, and 23 controls."
+  },
+  "recommendation": {
+    "decision": "continue-experimental-stop-expansion",
+    "continue": "Keep this opt-in profile for bounded wrapping-I64 folds. Fresh checking costs about 20 ms and 1.4 MiB per certificate, and the producer stays outside admission.",
+    "stop": "Do not expand to other rewrite families, and do not promote MM0 results into Lean, deployment, or other evidence families, until a checked representation argument links this model to the Noble Lean denotation and a second independent checker profile can agree on the same specification.",
+    "cost": "No speed advantage is assumed. Generation takes about 66 times the checking time, and the proof is 36 times the specification size."
+  }
+}

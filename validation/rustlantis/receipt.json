@@ -1,0 +1,755 @@
+{
+  "schema": 1,
+  "issue": 198,
+  "checkout": "cbeuw/rustlantis",
+  "toolchain": "nightly-2026-10-26",
+  "patches": {
+    "box_patterns_removed": true,
+    "toolchain": "nightly-2026-10-26",
+    "backends": [
+      "miri",
+      "miri-opt",
+      "miri-unchecked",
+      "llvm",
+      "llvm-opt",
+      "cranelift"
+    ],
+    "env_preserved": [
+      "RUSTUP_HOME",
+      "MIRI_SYSROOT",
+      "HOME"
+    ]
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
+  ],
+  "results": [
+    {
+      "seed": 1,
+      "outcome": "disagreement",
+      "bytes": 290636,
+      "source_sha256": "55fa54ee9eb808ece57e1c4e34df4db28c9f93d7148ead2c7a59aa5e59382bd4",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "8122821822624743295",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 2
+    },
+    {
+      "seed": 2,
+      "outcome": "unsupported",
+      "bytes": 289148,
+      "source_sha256": "f0a7add35613e7b1eb873ca2097d58986f5d083fa70cf958031a2e83a19c1a99",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 3,
+      "outcome": "disagreement",
+      "bytes": 320936,
+      "source_sha256": "30502c3dcd61b6c9977891d4cbbb2d83f348a036c8865295813f75f9e60e141e",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "16467710139255443134",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 3
+    },
+    {
+      "seed": 4,
+      "outcome": "unsupported",
+      "bytes": 270087,
+      "source_sha256": "9717767d6a6efc6b1b78305bd906ff310accd47a91e301bdd4cde9fe03f93a65",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 5,
+      "outcome": "unsupported",
+      "bytes": 635335,
+      "source_sha256": "9db0cc114a82b35a6be0ef471aaa31f2bc3b32106355372ef67e91027a390ef7",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 6,
+      "outcome": "unsupported",
+      "bytes": 381824,
+      "source_sha256": "955b85532148026c3e34a9f23222ff643041b065da8fba8e7636fa99aca80e5e",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 7,
+      "outcome": "unsupported",
+      "bytes": 283582,
+      "source_sha256": "eb581c68725c6593d6c01aa227b657f6a389029c4d3947a4e52c3cf7557528dd",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 8,
+      "outcome": "unsupported",
+      "bytes": 324003,
+      "source_sha256": "548dd2f94c11c6f6ec7391aacc326f3551f21582bc9f142b60bb93ae9ed87b4b",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 9,
+      "outcome": "unsupported",
+      "bytes": 324279,
+      "source_sha256": "e2115b5948ea8a3e39c0ffa31cced4e103a0afc3c45eccc7cafff0ed608d7103",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 10,
+      "outcome": "unsupported",
+      "bytes": 350049,
+      "source_sha256": "3cb9fe5a7895b3c4c50eee1371e5d4a65136b5708bcedc6c215fb9da0fd0ff75",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 11,
+      "outcome": "unsupported",
+      "bytes": 399100,
+      "source_sha256": "a223750ea3e5c1180200ae3ba034dc0ef8817419c1bd3514ae343cf7cbfc1b01",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 12,
+      "outcome": "unsupported",
+      "bytes": 342763,
+      "source_sha256": "cbd08e4c2fa39a57b0171ffa97a25ffc4d86825973c85986a2ab324b9cb5b301",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 13,
+      "outcome": "unsupported",
+      "bytes": 391755,
+      "source_sha256": "14e640789a7a6ebc5fac10fb31dcc7fe27a64ef9a06552fed58a470dbf1f826d",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 14,
+      "outcome": "unsupported",
+      "bytes": 315770,
+      "source_sha256": "7a489983f21824f0cb2072d538ce8dbdfe3b7315a6da4c3e788bd1971efef4a0",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 15,
+      "outcome": "unsupported",
+      "bytes": 426842,
+      "source_sha256": "3996b2f460db1096a318d387c53473c47fc4ef0bde211ef3ee74c5aef0e4e41a",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 16,
+      "outcome": "unsupported",
+      "bytes": 485572,
+      "source_sha256": "f9ac86df293c8bc87b6a60073d29d3db508b89895ba758582ff2f7e8151283f5",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 17,
+      "outcome": "unsupported",
+      "bytes": 330844,
+      "source_sha256": "ea42aa9c4a5335882a6f3a5a64f704035f1b5aa268cce2403d0ac52c8ab5f995",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 18,
+      "outcome": "unsupported",
+      "bytes": 382861,
+      "source_sha256": "2994808b0670cc4adc959f53dbf5ca31ad5080d6f97a08075b641e4255283d46",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 19,
+      "outcome": "unsupported",
+      "bytes": 322758,
+      "source_sha256": "20fa7a1e0bc7a388c6fb50a2777a949ecaa10c60a75d470a2e8ab41d7236bdea",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 20,
+      "outcome": "disagreement",
+      "bytes": 189095,
+      "source_sha256": "d9256afc4fa54afdc0471937db2a666ec3ae1b5931e8ecbe29e93a7849ba8922",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "18008961095433566627",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 3
+    },
+    {
+      "seed": 21,
+      "outcome": "unsupported",
+      "bytes": 412423,
+      "source_sha256": "6ce6a7c5630e17501b806e216838aa252372cfa064fedf3d8abd6c2db4d69510",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 22,
+      "outcome": "disagreement",
+      "bytes": 379711,
+      "source_sha256": "72532d25ced93c4514dd4a252db1bb50a14ccc584270801fc97e6fd87db9c4f3",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "5508279405933321342",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 3
+    },
+    {
+      "seed": 23,
+      "outcome": "unsupported",
+      "bytes": 259203,
+      "source_sha256": "004d6ab9e55493393aa2eca301ee489024a08a74c5c18153ffc04965b0ae95fb",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 24,
+      "outcome": "disagreement",
+      "bytes": 279060,
+      "source_sha256": "276c22edac0a3235f18feabd4cf232dd885903ae24156c9ac8067237d5d48676",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "16621918188167519634",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 3
+    },
+    {
+      "seed": 25,
+      "outcome": "pass",
+      "bytes": 4571,
+      "source_sha256": "dbf50950656ba9f5c903790d9a96bc5c8aa50eff16837a4845cf0aafffa7a23c",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": false,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null
+    },
+    {
+      "seed": 26,
+      "outcome": "unsupported",
+      "bytes": 336775,
+      "source_sha256": "df31b7513f4dc170561904fb5f6cc0352a9083eb47591e7e784a0b27f765b9ef",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 27,
+      "outcome": "disagreement",
+      "bytes": 245262,
+      "source_sha256": "d4e2866045aed36a35d93e5f61a51a7aa25e0e2bda797d12a0329eb837944466",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "10837384056123906571",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 2
+    },
+    {
+      "seed": 28,
+      "outcome": "unsupported",
+      "bytes": 313066,
+      "source_sha256": "29fde26659b6719917ad2fdea1dee286c99ecd5c5e2d47b31425e9cb2bf486e5",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 29,
+      "outcome": "disagreement",
+      "bytes": 327059,
+      "source_sha256": "432f2245865ae502440478ff8fd741e387004b5276c87cb8eeabd1294fb9a90e",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "17672786806685599369",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 3
+    },
+    {
+      "seed": 30,
+      "outcome": "disagreement",
+      "bytes": 369752,
+      "source_sha256": "aae1fb8b9fc7228b5fe5c821aa4db93c81f683ba9e7bf549b86e2b2377fc7dcf",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "1416278185397591489",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 3
+    },
+    {
+      "seed": 31,
+      "outcome": "disagreement",
+      "bytes": 292393,
+      "source_sha256": "5389a4f87ac743d698759654a4bd69c3e372998d06b475d5c55175bc316a5c40",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "8412020309705515533",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 2
+    },
+    {
+      "seed": 32,
+      "outcome": "pass",
+      "bytes": 5852,
+      "source_sha256": "5a5c7eed12982a82f295a9e9492ab13528bfc9a4a4a44b1f04cd81bf8fd5bff4",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null
+    },
+    {
+      "seed": 33,
+      "outcome": "unsupported",
+      "bytes": 432835,
+      "source_sha256": "174cd92e2e805cf48353f6b1e154e92870cafb86b0ea4c91f76bf2996955baff",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 34,
+      "outcome": "pass",
+      "bytes": 268792,
+      "source_sha256": "8ad5e940824c7ca154ab00898bd796b793eb51514359bca871ebb42e5b0082ba",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null
+    },
+    {
+      "seed": 35,
+      "outcome": "unsupported",
+      "bytes": 312142,
+      "source_sha256": "d02f57591094b2b51c85e68c7c1dd2cf89950025b42065996b94bfe3d640a4fa",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 36,
+      "outcome": "disagreement",
+      "bytes": 340107,
+      "source_sha256": "ed813686c4d1de5d5db40620d78efb14146e7389f76a6c9eb0a571c3ff72f20e",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "6773839970217789128",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 3
+    },
+    {
+      "seed": 37,
+      "outcome": "unsupported",
+      "bytes": 388743,
+      "source_sha256": "40d493dc34091efdfed18a8aa8219564b6ec9973024df54bea1b1e1029c4c098",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 38,
+      "outcome": "unsupported",
+      "bytes": 436194,
+      "source_sha256": "39db684d08632349470feeecd5d28dd14c73cb503525a8d7cca6a69795a7ede2",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 39,
+      "outcome": "disagreement",
+      "bytes": 341266,
+      "source_sha256": "789b6c60392cdf1079d8315ca65481dcd26fa6e22921aff8414b470f6ab1ec8e",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": "13079081291983746075",
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 3
+    },
+    {
+      "seed": 40,
+      "outcome": "unsupported",
+      "bytes": 246405,
+      "source_sha256": "6229ef733e3cbb9c98a9fe12573caa0b6dd48527c9a9e226771021e66069017d",
+      "features": {
+        "scalar": true,
+        "aggregate": true,
+        "control_flow": true,
+        "pointer": true,
+        "call": true
+      },
+      "agreement_hash": null,
+      "missing": [
+        "fmaf64"
+      ]
+    }
+  ],
+  "controls": {
+    "outcome": "pass",
+    "tests": [
+      "invalid_mir",
+      "ub",
+      "correct_mir"
+    ],
+    "tail": [
+      "     Running unittests src/main.rs (target/debug/build/difftest/9f7faa761d21f596/out/difftest-9f7faa761d21f596)",
+      "     Running tests/test.rs (target/debug/build/difftest/c718a1238f41d4c2/out/test-c718a1238f41d4c2)",
+      "   Doc-tests difftest"
+    ]
+  },
+  "summary": {
+    "disagreement": 11,
+    "unsupported": 26,
+    "pass": 3
+  },
+  "coverage": {
+    "scalar": 40,
+    "aggregate": 40,
+    "control_flow": 39,
+    "pointer": 40,
+    "call": 40
+  },
+  "replay": null,
+  "outcome": "pass",
+  "limit": "Backend agreement is not a compiler-defect claim. Tree-borrows stays experimental. An unsupported intrinsic is not a program defect."
+}

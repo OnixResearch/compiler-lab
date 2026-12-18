@@ -1,0 +1,60 @@
+{
+  "binding_sha256": "50bb47a7d5d97306cbad45b22345369522d87f81698c962f4f6363bb38886911",
+  "checker": {
+    "directions": [
+      {
+        "counterexample": null,
+        "direction": "target-to-source",
+        "process": {
+          "elapsed_ms": 18,
+          "exit_code": 0,
+          "status": "success",
+          "stderr": "",
+          "stderr_utf8": true,
+          "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  ret i64 1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %divided = sdiv i64 %b, %b\n  ret i64 %divided\n}\nTransformation doesn't verify!\n\nERROR: Source is more defined than target\n\nExample:\ni64 %a = poison\ni64 %b = #x0000000000000000 (0)\n\nSource:\n\nTarget:\ni64 %divided = UB triggered!\n\n\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+          "stdout_utf8": true,
+          "termination": {
+            "schema": 1,
+            "state": {
+              "code": 0,
+              "kind": "exit"
+            }
+          }
+        },
+        "verdict": "counterexample_unreproduced",
+        "witness_kind": "symbolic"
+      }
+    ],
+    "outcome": "refuted",
+    "tool": ".tools/llvm-translation/bin/alive-tv"
+  },
+  "detail": "The checker refuted the relation with a symbolic input witness, and this lane keeps it symbolic.",
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "kind": "compiler-lab-llvm-pair-request",
+  "modules": [
+    {
+      "blake3": "c608f1e2cc66718f09896148d64ab710727768d406f80a55b036e9eaa59ce95e",
+      "entry": "probe",
+      "path": "source/probe.ll",
+      "side": "source"
+    },
+    {
+      "blake3": "b9864b6c994f13bb77db5bdc1fdfeb52f9d71f532401342b0ee1bd460563bd11",
+      "entry": "probe",
+      "path": "target/probe.ll",
+      "side": "target"
+    }
+  ],
+  "obligation": "target to source on 16 boundary pairs of one two-i64-to-i64 function",
+  "outcome": "fail",
+  "passed": false,
+  "profile": "llvm-pair-v1",
+  "reasons": [],
+  "replay": {
+    "outcome": "symbolic",
+    "reason": "The poison policy preserves symbolic witnesses, and this profile runs no native replay."
+  },
+  "schema": 1,
+  "trust_boundary": "The caller supplies both modules and the relation. The caller owns their correctness."
+}

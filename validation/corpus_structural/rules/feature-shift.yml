@@ -1,0 +1,8 @@
+id: feature-shift
+language: Rust
+severity: hint
+message: Find a shift expression.
+rule:
+  any:
+    - pattern: $A << $B
+    - pattern: $A >> $B

@@ -1,0 +1,16 @@
+{
+  "program": "/opt/rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/bin/rustc",
+  "arguments": [
+    {
+      "Unix": [
+        45,
+        118,
+        86
+      ]
+    }
+  ],
+  "directory": null,
+  "environment_blake3": {
+    "LC_ALL": "fc42a5a555aa7b01572f67aa5fca3e096055e62b818baf3ecd00e4f820cfe6b2"
+  }
+}

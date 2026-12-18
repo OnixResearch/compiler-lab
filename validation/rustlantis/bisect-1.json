@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 198,
+  "seed": 1,
+  "primary": {
+    "class": "disagreement",
+    "groups": 2
+  },
+  "rejecting_toolchain": {
+    "toolchain": "1.99.0",
+    "class": "unsupported",
+    "groups": 1
+  },
+  "outcome": "pass",
+  "limit": "The stable toolchain rejects the nightly feature and the -Z flag. That is a syntax rejection, not a miscompilation."
+}

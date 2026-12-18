@@ -1,0 +1,478 @@
+{
+  "schema": 1,
+  "name": "exverus-fixed",
+  "upstream": {
+    "repository": "https://github.com/claudeyj/exverus",
+    "revision": "4e513a1c49e8ba0731a4e23b3b9fe4e20662cd8c",
+    "license_note": "The caller supplies external source files. This repository stores paths and hashes, not those files."
+  },
+  "cases": [
+    {
+      "id": "saved-sum-negatives",
+      "task": "verusbench_mbpp_task_id_133",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "cleaned-verusbench/MBPP/unverified/task_id_133.rs",
+        "blake3": "c13a4a5fc0ac8653863eb21e6ce6b91f75535eddc8e23dcc4a033f227d56498b"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "results/pipeline_debug/gpt-5.6-sol/CLEANED_VB/verusbench_mbpp_task_id_133/cex_repair_z3_mut_val_10/gen_0/try_1/repaired.rs",
+        "blake3": "da5527687dd822cce2b0d9fc68c79a83d701b6e79fd220daec6f05ab24b0d3ff"
+      },
+      "source": {
+        "kind": "saved",
+        "record": {
+          "root": "exverus",
+          "path": "results/pipeline_debug/gpt-5.6-sol/CLEANED_VB/verusbench_mbpp_task_id_133/repair_status_z3_mut_val_10.json",
+          "blake3": "438f0ee4ca33f9143575a69513a3cc75b05bb278b9178398e098fb9f3b363956"
+        },
+        "model": "gpt-5.6-sol",
+        "phase": "cex_repair"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "saved-diffy-brs1",
+      "task": "verusbench_diffy_brs1",
+      "postcondition_style": "legacy",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops",
+        "mutable-references"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "cleaned-verusbench/Diffy/unverified/brs1.rs",
+        "blake3": "1b25c7aa6622a5ab335ac85fd3c66540fbd99cb85d441aa627915d9acafa55c1"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "results/pipeline_debug/gpt-5.6-sol/CLEANED_VB/verusbench_diffy_brs1/init_gen/gen_0.rs",
+        "blake3": "4d7104d004722ceff64051aa6adae8e6ad98371b394040ff7fbcb3a49910bda3"
+      },
+      "source": {
+        "kind": "saved",
+        "record": {
+          "root": "exverus",
+          "path": "results/pipeline_debug/gpt-5.6-sol/CLEANED_VB/verusbench_diffy_brs1/repair_status_z3_mut_val_10.json",
+          "blake3": "64d41cb5e074db501af5834859c2eaed4bd2913fad4f7b30d3ee0227883f821b"
+        },
+        "model": "gpt-5.6-sol",
+        "phase": "init_gen"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "reference-arg-free",
+      "task": "arg_free",
+      "domains": [
+        "arithmetic",
+        "loops"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "cleaned-verusbench/Misc/unverified/arg_free.rs",
+        "blake3": "20356765d2e5dfa936f668ec44402beacbd410c7e2c3dfa8fb3b4c61caf36548"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/arg_free-ok.rs",
+        "blake3": "8c5b002aa5daa8835e7ac73c2b872944a7c26c63ade303fb8d621bbcdd24a8dd"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "reference-reverse",
+      "task": "reverse",
+      "postcondition_style": "legacy",
+      "domains": [
+        "sequences",
+        "loops",
+        "mutable-references"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "cleaned-verusbench/Misc/unverified/reverse.rs",
+        "blake3": "f8e8f32c240ed1b6b19a872a5cb68dbd877baa1bf7348b4eb15118a1fed043f5"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/reverse-ok.rs",
+        "blake3": "2b6a3bdb8134732f34546a83862958c546434751dbbc1b59eff60580ba922560"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "reference-cell-2-sum",
+      "task": "cell_2_sum",
+      "domains": [
+        "arithmetic",
+        "loops",
+        "mutable-references"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "cleaned-verusbench/Misc/unverified/cell_2_sum.rs",
+        "blake3": "04e572174ced64ff7ba4af3583302e18761185da8ba266026587d593057a4ad0"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/cell_2_sum-ok.rs",
+        "blake3": "7f8d02746c8bcf8f4aa6df6a787f9c67c1dd9d30e3912e144f560bef5920ef70"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "reference-array-copy-strong",
+      "task": "copy",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/1-array_copy_strong.rs",
+        "blake3": "67024f83177bf08900c81175cec35408f90ff95c38ed2af630269157443226f2"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/1-array_copy_strong-ok.rs",
+        "blake3": "641bf705f473a201499bb087ced24effe8c7dbf6c10fc0d1d098377eee3a5c24"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "reference-array-concat-strong",
+      "task": "concat",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/1-array_concat_strong.rs",
+        "blake3": "ae98f342025383765e72b2a25f0777fd77d99f70b4fb33736b13a604e8185a6e"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/1-array_concat_strong-ok.rs",
+        "blake3": "f9918359345b84abe1c9ddc67a60117550ceee038a84347af9b01e99e6f61420"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "reference-array-append-long",
+      "task": "append",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/1-array-append-long-1.rs",
+        "blake3": "5c92a8fdca57d0f8d267ebffaff4189fc6dc5fa3d2fef7848eea4d44a662d760"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/1-array-append-long-1-ok.rs",
+        "blake3": "c75b91f98d16336b842418e32214ccdff57199af948f806555a2390bf1bba50b"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "reference-array-split",
+      "task": "split_array",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/1-id-262.rs",
+        "blake3": "51ee0367f9e180e80ea308893a85b6aa820c4654af4aa08d40420b181ad2180d"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/1-id-262-ok.rs",
+        "blake3": "aa56a1ff662c43636b5af27fd48fa70556155c4c275302111c0b766cdd776916"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "reference-conditional-average",
+      "task": "conditional_average",
+      "postcondition_style": "legacy",
+      "domains": [
+        "arithmetic",
+        "booleans",
+        "sequences",
+        "loops",
+        "mutable-references"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/conditional_average.rs",
+        "blake3": "b49d3aaf3b30476ee47a952cd1b491a286061c27425db71f0f3bebade80e0881"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/conditional_average-ok.rs",
+        "blake3": "90fe4c9ec541dd633be47672c5f900dba4d29c3786f4d8fe9cc0bef890ab4fc4"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "reference-all-elements-equal",
+      "task": "all_elements_equals",
+      "domains": [
+        "arithmetic",
+        "booleans",
+        "sequences",
+        "loops",
+        "early-returns"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/3-task_id_284.rs",
+        "blake3": "d242d46e4b60706197acc508af7952435712516df5d87dbbce54e8d8f4303d6b"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/3-task_id_284-ok.rs",
+        "blake3": "5184ea0a281059a1ae11eb11f581ca8dcecbfd8d53e52bb8585637ff3864222e"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "control-all-elements-wrong",
+      "task": "all_elements_wrong",
+      "domains": [
+        "booleans",
+        "sequences",
+        "loops",
+        "early-returns"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/all-elements-wrong.rs",
+        "blake3": "0840fc5af89c466e36da314e1a59f9820e53bb3f375bd845d6c5af7f62062dc7"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/all-elements-wrong.rs",
+        "blake3": "0840fc5af89c466e36da314e1a59f9820e53bb3f375bd845d6c5af7f62062dc7"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject a true result from the mismatch branch."
+      },
+      "expected": "unknown"
+    },
+    {
+      "id": "control-conditional-push-wrong",
+      "task": "conditional_push",
+      "domains": [
+        "booleans",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/conditional-push-wrong.rs",
+        "blake3": "a3de7e81a2c94f94042efbb785edd40a230c9e9ce08b8a5c48582bb17ce27594"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/conditional-push-wrong.rs",
+        "blake3": "a3de7e81a2c94f94042efbb785edd40a230c9e9ce08b8a5c48582bb17ce27594"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject the wrong value in the false Boolean branch."
+      },
+      "expected": "unknown"
+    },
+    {
+      "id": "control-last-push-wrong",
+      "task": "last_push_wrong",
+      "domains": [
+        "sequences"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/last-push-wrong.rs",
+        "blake3": "fce51cb51b0a82624f656813fb2b8ea1981d27901004d6ca5aae2e46277b3c40"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/last-push-wrong.rs",
+        "blake3": "fce51cb51b0a82624f656813fb2b8ea1981d27901004d6ca5aae2e46277b3c40"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject a false final-element claim after two distinct pushes."
+      },
+      "expected": "unknown"
+    },
+    {
+      "id": "control-weakened-contract",
+      "task": "identity",
+      "domains": [
+        "arithmetic"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/original.rs",
+        "blake3": "787f324a039189f7d0f5298a147e01bd13aab29fd0ec2b410c8d7ebafd774e02"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/weakened.rs",
+        "blake3": "965f8c38474c4752f5501517b7f806aae9f37c53143c7eab552c6f3ec9550547"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject contract weakening with an unchanged executable body."
+      },
+      "expected": "contract-rejected"
+    },
+    {
+      "id": "control-legacy-increment",
+      "task": "increment",
+      "domains": [
+        "arithmetic",
+        "mutable-references"
+      ],
+      "postcondition_style": "legacy",
+      "original": {
+        "root": "corpus",
+        "path": "controls/legacy-increment.rs",
+        "blake3": "d963f435a4d356a332e87102ea2207d427983bfc353aed4db364f35e82151779"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/legacy-increment.rs",
+        "blake3": "d963f435a4d356a332e87102ea2207d427983bfc353aed4db364f35e82151779"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Accept the updated value in a legacy mutable-reference postcondition."
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "control-legacy-unchanged",
+      "task": "increment",
+      "domains": [
+        "arithmetic",
+        "mutable-references"
+      ],
+      "postcondition_style": "legacy",
+      "original": {
+        "root": "corpus",
+        "path": "controls/legacy-unchanged.rs",
+        "blake3": "eb3b6a01fdef2d280bd3bd9cd14e64a5208d3bf98942030d84660ccc6b594b87"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/legacy-unchanged.rs",
+        "blake3": "eb3b6a01fdef2d280bd3bd9cd14e64a5208d3bf98942030d84660ccc6b594b87"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject a legacy postcondition that claims the entry value after an increment."
+      },
+      "expected": "unknown"
+    },
+    {
+      "id": "control-disjoint-update",
+      "task": "disjoint",
+      "postcondition_style": "legacy",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops",
+        "mutable-references"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/disjoint-update.rs",
+        "blake3": "d8fe7883b33d5a25aaef834c2df98c99359a1787890ce9f77e41096d243c2c8b"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/disjoint-update.rs",
+        "blake3": "d8fe7883b33d5a25aaef834c2df98c99359a1787890ce9f77e41096d243c2c8b"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Check a stable snapshot across updates to a distinct mutable reference."
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "control-disjoint-snapshot",
+      "task": "disjoint",
+      "postcondition_style": "legacy",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops",
+        "mutable-references"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/disjoint-update-wrong.rs",
+        "blake3": "5c5b1295256f83dccd642e7685189e065ecb094fd866ed7088e7dfd11ffb010c"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/disjoint-update-wrong.rs",
+        "blake3": "5c5b1295256f83dccd642e7685189e065ecb094fd866ed7088e7dfd11ffb010c"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject a false stable snapshot after unrelated mutable updates."
+      },
+      "expected": "unknown"
+    }
+  ]
+}

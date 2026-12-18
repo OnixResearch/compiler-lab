@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "policy": "novelty-per-cost",
+  "feature_version": "guided-parent-v3",
+  "policy_blake3": "cae90a4050e111e30e25602d14ba0b53d4940fc185ccf399dac9556098b20ed9",
+  "decisions": [
+    {
+      "trial": 0,
+      "action": "fresh",
+      "parent": null,
+      "reason": "exploration",
+      "observation_blake3": "4d861f43f2e47becc3ac04d2f7dd4dbe9e0b37086632adc9ab87ea6a5e3c74a5"
+    },
+    {
+      "trial": 1,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "f7eab675793112e84c5ed17196022106ca36ffcffae78b6916fd234a53a79948"
+    },
+    {
+      "trial": 2,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "521c6e8eb54e4144080d50ffca7f764a46c7a0a27d7e7f612f49d45f9b1ead9d"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "policy": "round-robin",
+  "feature_version": "guided-parent-v3",
+  "policy_blake3": "430793398f8869532df140bbb5a0ed90de24a2ee07fa2a663c7f1ed3048ff187",
+  "decisions": [
+    {
+      "trial": 0,
+      "action": "fresh",
+      "parent": null,
+      "reason": "exploration",
+      "observation_blake3": "fcb620983a91c28e577c39491cc04c0b40c99b3b4cfe1993ed971c7a0df9f932"
+    },
+    {
+      "trial": 1,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "e7e32753d3d348c4883256ed8eab44d6d770511c99118cd86bcb3dbaaf7c0667"
+    },
+    {
+      "trial": 2,
+      "action": "mutate",
+      "parent": 1,
+      "reason": "eligible-parent",
+      "observation_blake3": "507540a82d5b469d24d71182d89f7d9f5b61fd0d739c8fee2f9139c747a82c4c"
+    }
+  ]
+}

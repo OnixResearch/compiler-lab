@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "task": "length-prefixed codec",
+  "task_blake3": "28509d03d2d27d3ea0309dfc11912039cabd70feec9c2fccd9a9399f314d401a",
+  "original_blake3": "afc1227b4b0cc952417aec107228415a48d8b4c243734bb781afcc4110243606",
+  "candidate_blake3": "af3a9d94476453ce2d06424cf318ea2abf9f0c8fb7e1de24aa6faa791cb24a1a",
+  "domain": {
+    "tags": [
+      0,
+      1,
+      2
+    ],
+    "lengths": [
+      0,
+      1,
+      2,
+      127,
+      128,
+      200,
+      255
+    ],
+    "extra_bytes": [
+      0,
+      1
+    ],
+    "fill": 90,
+    "max_size": 300
+  },
+  "defect": {
+    "kind": "length-at-least",
+    "threshold": 128
+  },
+  "permitted_changes": "Remove the 7-bit length restriction.",
+  "checker": "finite-enumeration-v1",
+  "dependencies": [],
+  "requires_termination": true,
+  "step_budget": 100000
+}

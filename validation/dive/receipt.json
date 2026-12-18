@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 264,
+  "tool": {
+    "name": "dive",
+    "version": "0.1.0",
+    "tag": "v0.1.0",
+    "commit": "94cbbed9ae02ad3d30bbe2191bd2619a839b8795",
+    "archive": "dive-v0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+    "sha256": "cf0a0e2ac8fdccc2c7c73ca563ee567703a64b9ebd7f418eca6a4102263ab65d"
+  },
+  "host": {
+    "platform": "Linux",
+    "architecture": "x86_64",
+    "host": "build-host"
+  },
+  "checks": {
+    "binary": true,
+    "tla_transcription": true,
+    "dive_check": true
+  },
+  "result": {
+    "command": "dive check RepairAcceptance.tla --config RepairAcceptance.cfg --workers 1 --compat=tlc --output json",
+    "exit_code": 0,
+    "elapsed_ms": 16,
+    "exact_states": 0,
+    "liveness": "present",
+    "property": null
+  },
+  "concurrent": {
+    "command": "dive check ConcurrentBuildCache.tla --config ConcurrentBuildCache.cfg --workers 1 --compat=tlc --output json",
+    "exit_code": 0,
+    "elapsed_ms": 163,
+    "counterexample": null,
+    "exact_states": 0,
+    "generated_states": null
+  },
+  "cache_decision": {
+    "command": "dive check CacheDecision.tla --config CacheDecision.cfg --workers 1 --compat=tlc --output json",
+    "exit_code": 13,
+    "elapsed_ms": 14,
+    "ending": "lasso",
+    "back_to": 2,
+    "graph_states": 1033,
+    "retained_rows": 1033
+  },
+  "outcome": "partial",
+  "limitations": [
+    "The release archive digest and binary version match the pin.",
+    "The repair acceptance TLA+ check exits 0 in 16 ms.",
+    "The concurrent BuildCache check exits 0 in 163 ms with no counterexample.",
+    "The cache decision check keeps a lasso counterexample after Begin and NextRequest fairness.",
+    "The lasso returns to state 2.",
+    "The exact_states metric is 0 for the completed checks, so use the retained JSON for counts.",
+    "The lane is default off.",
+    "The default lanes stay unchanged."
+  ]
+}

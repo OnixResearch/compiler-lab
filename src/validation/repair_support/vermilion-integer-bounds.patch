@@ -1,0 +1,248 @@
+diff --git a/crates/vermilion_direct/src/lower.rs b/crates/vermilion_direct/src/lower.rs
+--- a/crates/vermilion_direct/src/lower.rs
++++ b/crates/vermilion_direct/src/lower.rs
+@@ -15,8 +15,8 @@
+     FunctionView, InvariantPhase, Span, SpecFnView, Statement, Ty, VariantView,
+ };
+ use vir::ast::{
+-    ArithOp, AssertQueryMode, BinaryOp, Constant, CrateId, InequalityOp, IntRange, Typ, TypX,
+-    UnaryOp, UnaryOpr, VarIdent,
++    ArchWordBits, ArithOp, AssertQueryMode, BinaryOp, Constant, CrateId, InequalityOp, IntRange,
++    IntegerTypeBoundKind, Typ, TypX, UnaryOp, UnaryOpr, VarIdent,
+ };
+ use vir::sst::{CallTarget, Exp, ExpX, FunctionSst, Stm, StmX};
+ 
+@@ -314,6 +314,7 @@
+ /// applications per the no-inlining/no-fuel design (plans/execution-plan.md,
+ /// .claude/memory/spec-fns-no-inlining-no-fuel.md).
+ pub struct SpecRegistry {
++    architecture: ArchWordBits,
+     /// Per-function lowering work counter (reset on function entry): a
+     /// fail-closed fuse against pathological expression duplication in
+     /// the substitution-based lowering (dalek-lite DL8: from_bytes died
+@@ -381,8 +382,9 @@
+ }
+ 
+ impl SpecRegistry {
+-    pub fn new() -> Self {
++    pub fn new(architecture: ArchWordBits) -> Self {
+         Self {
++            architecture,
+             work: std::cell::Cell::new(0),
+             spec_fns: std::cell::RefCell::new(Vec::new()),
+             in_flight: std::cell::RefCell::new(Vec::new()),
+@@ -414,12 +416,6 @@
+                 .map(|(_, view)| view)
+                 .collect(),
+         )
+-    }
+-}
+-
+-impl Default for SpecRegistry {
+-    fn default() -> Self {
+-        Self::new()
+     }
+ }
+ 
+@@ -1552,7 +1548,40 @@
+         IntRange::I(bits) => Ok(Expr::SignedClip(*bits, Box::new(operand))),
+         IntRange::ISize => Ok(Expr::SignedClip(64, Box::new(operand))),
+         IntRange::Char => Err("unsupported `char` clipping (Unicode scalar-value gap)".to_owned()),
++    }
++}
++
++/// Compute supported integer bounds in the existing 64-bit model.
++fn lower_integer_bound(
++    kind: &IntegerTypeBoundKind,
++    operand: Expr,
++    architecture: ArchWordBits,
++) -> Result<Expr, String> {
++    if matches!(kind, IntegerTypeBoundKind::ArchWordBits) {
++        return match architecture {
++            ArchWordBits::Either32Or64 | ArchWordBits::Exactly(64) => {
++                Ok(Expr::Int("64".to_owned()))
++            }
++            ArchWordBits::Exactly(bits) => {
++                Err(format!("unsupported {bits}-bit integer-bound architecture"))
++            }
++        };
+     }
++    let Expr::Int(width) = operand else {
++        return Err("unsupported symbolic integer-bound width".to_owned());
++    };
++    let width = width
++        .parse::<u32>()
++        .ok()
++        .filter(|width| matches!(width, 8 | 16 | 32 | 64 | 128))
++        .ok_or_else(|| "unsupported integer-bound width".to_owned())?;
++    let value = match kind {
++        IntegerTypeBoundKind::UnsignedMax => (BigInt::from(1u8) << width) - 1u8,
++        IntegerTypeBoundKind::SignedMin => -(BigInt::from(1u8) << (width - 1)),
++        IntegerTypeBoundKind::SignedMax => (BigInt::from(1u8) << (width - 1)) - 1u8,
++        IntegerTypeBoundKind::ArchWordBits => unreachable!(),
++    };
++    Ok(Expr::Int(value.to_string()))
+ }
+ 
+ fn lower_exp_impl(ctx: ExpCtx<'_>, env: &Env, exp: &Exp) -> Result<Expr, String> {
+@@ -2475,6 +2504,9 @@
+                 UnaryOpr::HasResolved(_) => {
+                     Err("unsupported SST resolution marker outside an assume".to_owned())
+                 }
++                UnaryOpr::IntegerTypeBound(kind, _) => {
++                    lower_integer_bound(kind, operand_lowered, ctx.registry.architecture)
++                }
+                 // Explicit identities: boxing coercions are no-ops in the
+                 // natively-typed embedding, and diagnostic/marker wrappers
+                 // carry no semantics.
+@@ -2482,9 +2514,7 @@
+                 | UnaryOpr::Unbox(_)
+                 | UnaryOpr::CustomErr(_)
+                 | UnaryOpr::ProofNote(_) => Ok(operand_lowered),
+-                // Everything else fails closed — never treat an unknown
+-                // operator as the identity (e.g. `IntegerTypeBound`
+-                // computes a value).
++                // All other operators cause refusal.
+                 other => Err(format!("unsupported SST unary operator {other:?}")),
+             }
+         }
+@@ -6207,3 +6237,27 @@
+         body: lowering.statements,
+     })
+ }
++
++#[cfg(test)]
++mod integer_bound_tests {
++    use super::{lower_integer_bound, ArchWordBits, Expr, IntegerTypeBoundKind};
++
++    #[test]
++    fn word_bounds_follow_the_recorded_architecture() {
++        for architecture in [ArchWordBits::Either32Or64, ArchWordBits::Exactly(64)] {
++            let bound = lower_integer_bound(
++                &IntegerTypeBoundKind::ArchWordBits,
++                Expr::Int("128".to_owned()),
++                architecture,
++            )
++            .unwrap();
++            assert!(matches!(bound, Expr::Int(value) if value == "64"));
++        }
++        assert!(lower_integer_bound(
++            &IntegerTypeBoundKind::ArchWordBits,
++            Expr::Int("0".to_owned()),
++            ArchWordBits::Exactly(32),
++        )
++        .is_err());
++    }
++}
+diff --git a/crates/vermilion_direct/src/main.rs b/crates/vermilion_direct/src/main.rs
+--- a/crates/vermilion_direct/src/main.rs
++++ b/crates/vermilion_direct/src/main.rs
+@@ -64,7 +64,7 @@
+ 
+     let export = middle::read_export(&export_path)?;
+     let middle_output = middle::function_ssts(&export)?;
+-    let registry = lower::SpecRegistry::new();
++    let registry = lower::SpecRegistry::new(export.krate.arch.word_bits);
+     let mut views = Vec::new();
+     let mut refused = Vec::new();
+     for function in &middle_output.checked {
+diff --git a/docs/ir.md b/docs/ir.md
+--- a/docs/ir.md
++++ b/docs/ir.md
+@@ -225,9 +225,18 @@
+   `[-2^(w-1), 2^(w-1))`). The dedicated forms exist because the inline
+   conditional expansions restate their operand, and nested `nat`
+   arithmetic then grows exponentially in the clip depth (dalek-lite DL8,
+-  `from_bytes`). `usize`/`isize` use the project's architecture-neutral
+-  64-bit convention. `char` clipping fails closed because Unicode scalar
+-  values are not one contiguous range.
++  `from_bytes`). `usize`/`isize` use the existing fixed 64-bit model.
++  `char` clipping fails closed because Unicode scalar values are not one contiguous range.
++- Integer-bound operators use existing `(int INT)` literals at widths 8, 16, 32, 64, and 128.
++  The unsigned maximum is `2^w - 1`.
++  The signed minimum is `-2^(w-1)`.
++  The signed maximum is `2^(w-1) - 1`.
++  Other widths and symbolic widths cause refusal.
++
++  `ArchWordBits` returns 64 for the default symbolic architecture or an explicit 64-bit architecture.
++  It ignores its operand.
++  It rejects explicit 32-bit architectures.
++  This selects the 64-bit specialization, not a proof for both architectures.
+ - vstd collections keep their vstd operation names structurally: `Seq` is a
+   Lean `List`, `Set` a `Finset`, `Multiset` a Mathlib `Multiset`, and `Map`
+   a finite key set plus a total lookup function (indexing off the domain is
+diff --git a/tests/differential/compiler_lab_integer_bounds_ok.rs b/tests/differential/compiler_lab_integer_bounds_ok.rs
+--- /dev/null
++++ b/tests/differential/compiler_lab_integer_bounds_ok.rs
+@@ -0,0 +1,34 @@
++use vstd::prelude::*;
++verus! {
++fn fixed_bounds() {
++    assert(u8::MAX as int == 255);
++    assert(i8::MIN as int == -128);
++    assert(i8::MAX as int == 127);
++    assert(u16::MAX as int == 65_535);
++    assert(i16::MIN as int == -32_768);
++    assert(i16::MAX as int == 32_767);
++    assert(u32::MAX as int == 4_294_967_295);
++    assert(i32::MIN as int == -2_147_483_648);
++    assert(i32::MAX as int == 2_147_483_647);
++    assert(u64::MAX as int == 18_446_744_073_709_551_615);
++    assert(i64::MIN as int == -9_223_372_036_854_775_808);
++    assert(i64::MAX as int == 9_223_372_036_854_775_807);
++    assert(u128::MAX as int == 340282366920938463463374607431768211455);
++    assert(i128::MIN as int == -170141183460469231731687303715884105728);
++    assert(i128::MAX as int == 170141183460469231731687303715884105727);
++}
++fn word_bounds()
++    requires usize::BITS == 64,
++{
++    assert(usize::BITS == 64);
++    assert(isize::BITS == 64);
++    assert(usize::MAX as int == 18_446_744_073_709_551_615);
++    assert(isize::MIN as int == -9_223_372_036_854_775_808);
++    assert(isize::MAX as int == 9_223_372_036_854_775_807);
++}
++fn spec_bounds() {
++    assert(unsigned_max(8) == 255);
++    assert(signed_min(8) == -128);
++    assert(signed_max(8) == 127);
++}
++}
+diff --git a/tests/differential/compiler_lab_integer_bounds_wrong.rs b/tests/differential/compiler_lab_integer_bounds_wrong.rs
+--- /dev/null
++++ b/tests/differential/compiler_lab_integer_bounds_wrong.rs
+@@ -0,0 +1,17 @@
++use vstd::prelude::*;
++verus! {
++fn wrong_unsigned_bound() {
++    assert(u8::MAX as int == 8);
++}
++fn wrong_signed_minimum() {
++    assert(i8::MIN as int == -127);
++}
++fn wrong_signed_maximum() {
++    assert(i8::MAX as int == 128);
++}
++fn wrong_word_width()
++    requires usize::BITS == 64,
++{
++    assert(usize::BITS == 32);
++}
++}
+diff --git a/tests/differential/compiler_lab_integer_bounds_unsupported.rs b/tests/differential/compiler_lab_integer_bounds_unsupported.rs
+--- /dev/null
++++ b/tests/differential/compiler_lab_integer_bounds_unsupported.rs
+@@ -0,0 +1,12 @@
++use vstd::prelude::*;
++verus! {
++fn symbolic_width(bits: u32) {
++    assert(unsigned_max(bits as nat) >= 0);
++}
++fn zero_width() {
++    assert(unsigned_max(0) >= 0);
++}
++fn other_width() {
++    assert(unsigned_max(3) >= 0);
++}
++}

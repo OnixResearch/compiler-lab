@@ -1,0 +1,94 @@
+{
+  "schema": 6,
+  "requested_cases": 1,
+  "completed_cases": 1,
+  "passed_cases": 0,
+  "failed_cases": 1,
+  "coverage_failures": 1,
+  "baseline_region_entries": 0,
+  "covered_region_entries": 0,
+  "baseline_semantic_targets": 0,
+  "covered_semantic_targets": 0,
+  "corpus_size": 0,
+  "complete": true,
+  "passed": false,
+  "outcome": "unverified",
+  "storage_limits": {
+    "max_bytes": 2147483648,
+    "min_free_bytes": 67108864
+  },
+  "storage_usage": {
+    "used_bytes": 204965517,
+    "free_bytes": 8777641984
+  },
+  "storage_limited": false,
+  "stop_reason": null,
+  "detail": "The guided campaign ended with coverage failure, and 1 of 1 cases did not pass.",
+  "results": [
+    {
+      "index": 0,
+      "seed": 1,
+      "parent": null,
+      "passed": false,
+      "outcome": "coverage failure",
+      "retained": false,
+      "new_region_entries": 0,
+      "total_region_entries": 0,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 0,
+      "bundle": "/private/tmp/guided-adapter.NC6XAI/fault4-seeded-random/failures/case-000000",
+      "failure": "/private/tmp/guided-adapter.NC6XAI/fault4-seeded-random/failures/case-000000",
+      "coverage_error": "Decode direct compiler counter feedback: EOF while parsing a value at line 1 column 0",
+      "report_error": "The guided replay needs report.json at /private/tmp/guided-adapter.NC6XAI/fault4-seeded-random/trials/case-000000/result/report.json: No such file or directory (os error 2)",
+      "reduction": null,
+      "artifacts_removed": false,
+      "timing": {
+        "generation_ns": 2695916,
+        "semantic_ns": 0,
+        "replay_ns": 8220250,
+        "feedback": null,
+        "report_ns": 116417,
+        "total_ns": 12795250
+      }
+    }
+  ],
+  "build_cache": {
+    "key": "92b5b778169f0688f8001ef3cedd047c53f17c8cf0738f636a18e077ddee2ee9",
+    "status": "hit",
+    "directory": "/private/tmp/guided-adapter.NC6XAI/cache2",
+    "binary_blake3": "44d443833685857fa7727f58b6f2cf5192c7fa8baf4c4b396282557859cd3a68",
+    "publication": "reused",
+    "corruption": null
+  },
+  "preparation": {
+    "input_scan_ns": 14392946375,
+    "lookup_ns": 6876732417,
+    "build_ns": 0,
+    "mapping_ns": 445857084,
+    "install_ns": 1959652416,
+    "total_ns": 23677503584
+  },
+  "decisions": "/private/tmp/guided-adapter.NC6XAI/fault4-seeded-random/decisions.json",
+  "compiler_fault": "/tmp/guided-adapter.NC6XAI/fault.sh",
+  "compiler_fault_blake3": "de9e1f1edac1bdcd6f3dbfc9d953c3cc8a2ee6fef72406f5b8c5fccb20a2a718",
+  "timing": {
+    "total_ns": 23692137875,
+    "generation_ns": 2695916,
+    "semantic_ns": 0,
+    "replay_ns": 8220250,
+    "decode_ns": 0,
+    "evaluate_ns": 0,
+    "feedback_write_ns": 0,
+    "report_ns": 221625,
+    "counters": {
+      "worker_engine_ns": 0,
+      "worker_capture_ns": 0,
+      "worker_encode_ns": 0,
+      "worker_decode_ns": 0,
+      "merge_ns": 0,
+      "parent_capture_ns": 0,
+      "parent_encode_ns": 0,
+      "worker_payload_bytes": 0
+    }
+  }
+}

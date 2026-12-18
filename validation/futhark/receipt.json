@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "issue": [93, 94, 95, 96, 97, 98],
+  "checks": {
+    "futhark": false,
+    "backend": false,
+    "autotuning": false,
+    "derivatives": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Futhark compiler or runtime is available.",
+    "No I32 array backend or pass experiment ran.",
+    "No autotuning or persistent-call measurement ran.",
+    "No derivative or floating-point campaign ran.",
+    "The default lanes stay unchanged."
+  ]
+}

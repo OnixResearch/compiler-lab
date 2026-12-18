@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "reviews": [
+    {
+      "identity": "OpenAI Codex, openai-codex/gpt-6.1-sol",
+      "role": "independent automated static reviewer",
+      "human_review": false,
+      "scope": "All fifteen conditional obligation declarations and their named mappings for reference-arg-free.",
+      "result": "The reviewer found no defect in the source-to-reference map.",
+      "proof_check": false,
+      "original": {
+        "path": "cleaned-verusbench/Misc/unverified/arg_free.rs",
+        "blake3": "20356765d2e5dfa936f668ec44402beacbd410c7e2c3dfa8fb3b4c61caf36548"
+      },
+      "reference": {
+        "path": "tests/fixtures/statement-audit/ArgFree.lean",
+        "sha256": "ef1357d77b1d87a6b0e5c614c615ec769d2bf0e028a6f20e3a8157a508ca7df9"
+      },
+      "obligation_map": {
+        "path": "tests/fixtures/statement-audit/corpus.json",
+        "sha256": "acc45f88ebf3e922d6525103239e00be6430154feb3c393556b7fab284269c8d"
+      },
+      "generated_module": {
+        "sha256": "56a20f95329683957d8154f93e4ec023403e905d916898cd985b52a6637d2a9b"
+      },
+      "limits": [
+        "This review does not establish that source execution supplies the loop premises.",
+        "This review does not establish translator correctness.",
+        "No fresh proof or human approval forms part of this record.",
+        "The Lean 4.33 checker remains incompatible with the Lean 4.30.0-rc1 auditor."
+      ]
+    }
+  ]
+}

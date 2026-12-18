@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "revision": "1",
+  "inputs": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "outputs": [
+    "y0",
+    "y1",
+    "y2",
+    "y3"
+  ],
+  "nodes": [
+    {
+      "kind": "constant",
+      "id": "one",
+      "value": 1
+    },
+    {
+      "kind": "gate",
+      "id": "not0",
+      "op": 3,
+      "a": "a0",
+      "b": "one"
+    },
+    {
+      "kind": "gate",
+      "id": "x1",
+      "op": 6,
+      "a": "a1",
+      "b": "a0"
+    },
+    {
+      "kind": "gate",
+      "id": "c01",
+      "op": 8,
+      "a": "a0",
+      "b": "a1"
+    },
+    {
+      "kind": "gate",
+      "id": "x2",
+      "op": 6,
+      "a": "a2",
+      "b": "c01"
+    },
+    {
+      "kind": "gate",
+      "id": "c12",
+      "op": 8,
+      "a": "a1",
+      "b": "a2"
+    },
+    {
+      "kind": "gate",
+      "id": "c012",
+      "op": 8,
+      "a": "a0",
+      "b": "c12"
+    },
+    {
+      "kind": "gate",
+      "id": "x3",
+      "op": 6,
+      "a": "a3",
+      "b": "c012"
+    }
+  ],
+  "bindings": {
+    "y0": "not0",
+    "y1": "x1",
+    "y2": "x2",
+    "y3": "x3"
+  },
+  "interface": {
+    "input_encoding": "bit 0 is the least significant input bit",
+    "output_encoding": "bit i is the i-th output"
+  }
+}

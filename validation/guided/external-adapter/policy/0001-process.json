@@ -1,0 +1,10 @@
+{
+  "elapsed_ms": 8,
+  "exit_code": 0,
+  "program": "/tmp/guided-adapter.NC6XAI/adapter.sh",
+  "request": "/private/tmp/guided-adapter.NC6XAI/guided3/policy/0001-request.json",
+  "response": "/private/tmp/guided-adapter.NC6XAI/guided3/policy/0001-response.json",
+  "status": "success",
+  "stderr": "",
+  "stdout": ""
+}

@@ -1,0 +1,2986 @@
+{
+  "schema": "compiler-lab.wasm-fuzz-receipt/v2",
+  "tools": {
+    "wasm_tools": {
+      "version": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
+      "sha256": "b89204b6c3b3e909b2d40003347307c98a6c23c3ff828a6ee669d872f903f3cb"
+    },
+    "wasmtime": {
+      "version": "wasmtime 51.0.0 (32656dc48 2026-11-20)",
+      "sha256": "e14e404d8238ae24edad2955ea3cf978537fa34427ec764762414975a9872917"
+    },
+    "wasmi": {
+      "version": "wasmi 2.0.2",
+      "sha256": "f0b38aee5889234a4258171cee3d9daa454d379e3a86c14e9b5cda40da4d6190"
+    }
+  },
+  "fuel_per_call": 10000,
+  "exports_sha256": "7b97235969c26a17bd826fc63fdec149b1941853823fcf5fd80c390352aeb7bc",
+  "corpora": {
+    "legacy": {
+      "profile": [
+        "--min-memories",
+        "0",
+        "--max-memories",
+        "0",
+        "--min-imports",
+        "0",
+        "--max-imports",
+        "0",
+        "--min-funcs",
+        "2",
+        "--max-funcs",
+        "2",
+        "--gc-enabled",
+        "false",
+        "--reference-types-enabled",
+        "false",
+        "--simd-enabled",
+        "false",
+        "--threads-enabled",
+        "false",
+        "--exceptions-enabled",
+        "false",
+        "--tail-call-enabled",
+        "false",
+        "--memory64-enabled",
+        "false",
+        "--bulk-memory-enabled",
+        "false"
+      ],
+      "seed_input": "UTF-8 seed",
+      "cases": [
+        {
+          "seed": "wasm-seed-0",
+          "input_sha256": "b86079bc2aa3e1e9183a952a46657f676bbf8047bac4e54f10c4684de7bdb1fa",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-0.wasm",
+          "module_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-0.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-0.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-0.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-0.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-0.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-0.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-1",
+          "input_sha256": "83197fb885254e7bab1a210c6db3a5244168975150331425b0760a78f8e6ed80",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-1.wasm",
+          "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-1.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-1.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-1.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-1.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-1.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-1.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-2",
+          "input_sha256": "12ca7d0b4a879f13f237ec769a14917b41a9d266013db94c75564ccec25cb256",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-2.wasm",
+          "module_sha256": "015cc917da22c86a384c0e924de2e6ebea5df95a0e04e06a55ed4335a19034bd",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-2.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-2.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-2.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-2.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-2.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-2.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-3",
+          "input_sha256": "2c13f53dfb43cd0c38defbf3f91abd672930f38e70ae3c65b3e0f6f4c08574b0",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-3.wasm",
+          "module_sha256": "90def1745a81b57359132fd1c13578a2cedf8ad0a5d5dad6dcee67eeb93da099",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-3.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-3.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-3.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-3.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-3.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-3.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-4",
+          "input_sha256": "f4c262c866865bf3fb8dbf6001a1a980ee1a84821607f0d4644042048196eee1",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-4.wasm",
+          "module_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-4.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-4.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-4.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-4.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-4.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-4.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-5",
+          "input_sha256": "90e283bcc68c2eee2a014ed78af9d0c7b2de63be6e95ffa32a88588900a6aa50",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-5.wasm",
+          "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-6",
+          "input_sha256": "616bea42b244cd1db94abd24127fbc7c7b37bb2740e624528318de45c1246b47",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-6.wasm",
+          "module_sha256": "015cc917da22c86a384c0e924de2e6ebea5df95a0e04e06a55ed4335a19034bd",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-7",
+          "input_sha256": "371f0ab2736b6107995bcc9f7b794c35d7571b77f30beaf556e0e29acbd6d244",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-7.wasm",
+          "module_sha256": "90def1745a81b57359132fd1c13578a2cedf8ad0a5d5dad6dcee67eeb93da099",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-8",
+          "input_sha256": "c966f4f2ddc598063e45eaf5619897ff28862539b60a9eff19d96321e5da3293",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-8.wasm",
+          "module_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-8.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-8.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-8.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-8.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-8.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-8.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-9",
+          "input_sha256": "b44faefefe52ca5e2fdf77cea68c49ef8d43d8d8fd56bea60238e5ec0ba0c2d7",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-9.wasm",
+          "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-10",
+          "input_sha256": "7f52aaf8e0f9e6cf789eb8849c7e0acae416e4360e0be0eb962be7fbfc7fcbbd",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-10.wasm",
+          "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3b - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x3f - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-11",
+          "input_sha256": "7afd10a422bb876a1519a27279a9b34fceaa9a4a5423fbe5509345c2844a5ba6",
+          "module": "runs/wasm-fuzz/legacy-wasm-seed-11.wasm",
+          "module_sha256": "fba84fe34185bc3a8e9d4c412ea7de14dc4ae0799b5afc198b1ef82baa0b257c",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3c - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3c - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3c - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x3c - <unknown>!<wasm function 2>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x40 - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/legacy-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:     0x40 - <unknown>!<wasm function 3>\n    2: wasm trap: wasm `unreachable` instruction executed\n\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: wasm `unreachable` instruction executed\n",
+                  "kind": "trap",
+                  "trap": "unreachable"
+                }
+              },
+              "verdict": "matched-trap"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        }
+      ],
+      "summary": {
+        "distinct_modules": 5,
+        "rows": {
+          "matched-trap": 36
+        },
+        "accepted": true
+      }
+    },
+    "numeric": {
+      "profile": [
+        "--min-memories",
+        "0",
+        "--max-memories",
+        "0",
+        "--min-imports",
+        "0",
+        "--max-imports",
+        "0",
+        "--min-funcs",
+        "2",
+        "--max-funcs",
+        "2",
+        "--gc-enabled",
+        "false",
+        "--reference-types-enabled",
+        "false",
+        "--simd-enabled",
+        "false",
+        "--threads-enabled",
+        "false",
+        "--exceptions-enabled",
+        "false",
+        "--tail-call-enabled",
+        "false",
+        "--memory64-enabled",
+        "false",
+        "--bulk-memory-enabled",
+        "false",
+        "--disallow-traps",
+        "true"
+      ],
+      "seed_input": "SHAKE256(seed, 512 bytes)",
+      "cases": [
+        {
+          "seed": "wasm-seed-0",
+          "input_sha256": "55c08b53aa0827a97ef4853632638019ac8eef81f1f511c2b2999bcdda0a4674",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-0.wasm",
+          "module_sha256": "da6f718b64ae2cdafe590b24fcd193f548042d4ace8d3550f70ddf26c767f8bd",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 3277, fuel remaining: 6723\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 3277, fuel remaining: 6723\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 2212, fuel remaining: 7788\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            }
+          ],
+          "coverage": {
+            "br": 6,
+            "br_if": 2,
+            "br_table": 1,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-1",
+          "input_sha256": "5dabc58f7af772ede27d77d0c2cbe3060fee8edf038957c09794c9a6579f85be",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-1.wasm",
+          "module_sha256": "a3bdf83ae05105b0413efb437ea5ff3ec7fd22bea569323c176323e1323d1ef8",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 240, fuel remaining: 9760\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 240, fuel remaining: 9760\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 30, fuel remaining: 9970\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            }
+          ],
+          "coverage": {
+            "br": 5,
+            "br_if": 0,
+            "br_table": 1,
+            "call": 2
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-2",
+          "input_sha256": "03c6cdba5ce2608c10eab0f5b8fd1c9d19f177348287370b2af3101b1e2c23fa",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-2.wasm",
+          "module_sha256": "04277af54c2cfd99b2ba92ad8545e8ba7bd3b2ee1797f064ec872b912b2a587e",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 30, fuel remaining: 9970\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 30, fuel remaining: 9970\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 30, fuel remaining: 9970\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 3
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-3",
+          "input_sha256": "1ec00b3363c6c20cf5437fab4027f65633bdba79141d330131cf13c16d4b4d56",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-3.wasm",
+          "module_sha256": "06c501d6877774b8adb680c146b691277c87e1b747e877f6d7bf0d59f945d859",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 2630, fuel remaining: 7370\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 2630, fuel remaining: 7370\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 2209, fuel remaining: 7791\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            }
+          ],
+          "coverage": {
+            "br": 7,
+            "br_if": 5,
+            "br_table": 2,
+            "call": 7
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-4",
+          "input_sha256": "4eb97e2ba15b8bf6102e2c26cdc273ea430eca99ec29b3195d1e9634012b2453",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-4.wasm",
+          "module_sha256": "40f5e437e742f1898f56b2d3ccbcfcb86665648b06e7547db9723f29b285b8b7",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "-1105953631\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 3189013665
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "-1105953631\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 3189013665
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 2575, fuel remaining: 7425\n-1105953631\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 3189013665
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "-1105953631\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 3189013665
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "-1105953631\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 3189013665
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 2575, fuel remaining: 7425\n-1105953631\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 3189013665
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "624849794972002827\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 624849794972002827
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "624849794972002827\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 624849794972002827
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 433, fuel remaining: 9567\n624849794972002827\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 624849794972002827
+                }
+              },
+              "verdict": "matched-word"
+            }
+          ],
+          "coverage": {
+            "br": 0,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-5",
+          "input_sha256": "6b2a1e04f91272287bfd250818819d1bab7b0eb2564e241c80b3f2a7fa3b38e3",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-5.wasm",
+          "module_sha256": "c28a9149d22164a5446a50d1a868214030bff013ab81c4595e02c3d41e5416ac",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:    0x27d - <unknown>!<wasm function 1>\n    1:    0x284 - <unknown>!<wasm function 1>\n    2:    0x284 - <unknown>!<wasm function 1>\n    3:    0x284 - <unknown>!<wasm function 1>\n    4:    0x284 - <unknown>!<wasm function 1>\n    5:    0x284 - <unknown>!<wasm function 1>\n    6:    0x284 - <unknown>!<wasm function 1>\n    7:    0x284 - <unknown>!<wasm function 1>\n    8:    0x284 - <unknown>!<wasm function 1>\n    9:    0x284 - <unknown>!<wasm function 1>\n   10:    0x284 - <unknown>!<wasm function 1>\n   11:    0x284 - <unknown>!<wasm function 1>\n   12:    0x284 - <unknown>!<wasm function 1>\n   13:    0x284 - <unknown>!<wasm function 1>\n   14:    0x284 - <unknown>!<wasm function 1>\n   15:    0x284 - <unknown>!<wasm function 1>\n   16:    0x284 - <unknown>!<wasm function 1>\n   17:    0x284 - <unknown>!<wasm function 1>\n   18:    0x284 - <unknown>!<wasm function 1>\n   19:    0x284 - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0: <unknown>!<wasm function 1>\n    1:    0x284 - <unknown>!<wasm function 1>\n    2:    0x284 - <unknown>!<wasm function 1>\n    3:    0x284 - <unknown>!<wasm function 1>\n    4:    0x284 - <unknown>!<wasm function 1>\n    5:    0x284 - <unknown>!<wasm function 1>\n    6:    0x284 - <unknown>!<wasm function 1>\n    7:    0x284 - <unknown>!<wasm function 1>\n    8:    0x284 - <unknown>!<wasm function 1>\n    9:    0x284 - <unknown>!<wasm function 1>\n   10:    0x284 - <unknown>!<wasm function 1>\n   11:    0x284 - <unknown>!<wasm function 1>\n   12:    0x284 - <unknown>!<wasm function 1>\n   13:    0x284 - <unknown>!<wasm function 1>\n   14:    0x284 - <unknown>!<wasm function 1>\n   15:    0x284 - <unknown>!<wasm function 1>\n   16:    0x284 - <unknown>!<wasm function 1>\n   17:    0x284 - <unknown>!<wasm function 1>\n   18:    0x284 - <unknown>!<wasm function 1>\n   19:    0x284 - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:    0x27d - <unknown>!<wasm function 1>\n    1:    0x284 - <unknown>!<wasm function 1>\n    2:    0x284 - <unknown>!<wasm function 1>\n    3:    0x284 - <unknown>!<wasm function 1>\n    4:    0x284 - <unknown>!<wasm function 1>\n    5:    0x284 - <unknown>!<wasm function 1>\n    6:    0x284 - <unknown>!<wasm function 1>\n    7:    0x284 - <unknown>!<wasm function 1>\n    8:    0x284 - <unknown>!<wasm function 1>\n    9:    0x284 - <unknown>!<wasm function 1>\n   10:    0x284 - <unknown>!<wasm function 1>\n   11:    0x284 - <unknown>!<wasm function 1>\n   12:    0x284 - <unknown>!<wasm function 1>\n   13:    0x284 - <unknown>!<wasm function 1>\n   14:    0x284 - <unknown>!<wasm function 1>\n   15:    0x284 - <unknown>!<wasm function 1>\n   16:    0x284 - <unknown>!<wasm function 1>\n   17:    0x284 - <unknown>!<wasm function 1>\n   18:    0x284 - <unknown>!<wasm function 1>\n   19:    0x284 - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0: <unknown>!<wasm function 1>\n    1:    0x284 - <unknown>!<wasm function 1>\n    2:    0x284 - <unknown>!<wasm function 1>\n    3:    0x284 - <unknown>!<wasm function 1>\n    4:    0x284 - <unknown>!<wasm function 1>\n    5:    0x284 - <unknown>!<wasm function 1>\n    6:    0x284 - <unknown>!<wasm function 1>\n    7:    0x284 - <unknown>!<wasm function 1>\n    8:    0x284 - <unknown>!<wasm function 1>\n    9:    0x284 - <unknown>!<wasm function 1>\n   10:    0x284 - <unknown>!<wasm function 1>\n   11:    0x284 - <unknown>!<wasm function 1>\n   12:    0x284 - <unknown>!<wasm function 1>\n   13:    0x284 - <unknown>!<wasm function 1>\n   14:    0x284 - <unknown>!<wasm function 1>\n   15:    0x284 - <unknown>!<wasm function 1>\n   16:    0x284 - <unknown>!<wasm function 1>\n   17:    0x284 - <unknown>!<wasm function 1>\n   18:    0x284 - <unknown>!<wasm function 1>\n   19:    0x284 - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0:    0x27d - <unknown>!<wasm function 1>\n    1:    0x284 - <unknown>!<wasm function 1>\n    2:    0x284 - <unknown>!<wasm function 1>\n    3:    0x284 - <unknown>!<wasm function 1>\n    4:    0x284 - <unknown>!<wasm function 1>\n    5:    0x284 - <unknown>!<wasm function 1>\n    6:    0x284 - <unknown>!<wasm function 1>\n    7:    0x284 - <unknown>!<wasm function 1>\n    8:    0x284 - <unknown>!<wasm function 1>\n    9:    0x284 - <unknown>!<wasm function 1>\n   10:    0x284 - <unknown>!<wasm function 1>\n   11:    0x284 - <unknown>!<wasm function 1>\n   12:    0x284 - <unknown>!<wasm function 1>\n   13:    0x284 - <unknown>!<wasm function 1>\n   14:    0x284 - <unknown>!<wasm function 1>\n   15:    0x284 - <unknown>!<wasm function 1>\n   16:    0x284 - <unknown>!<wasm function 1>\n   17:    0x284 - <unknown>!<wasm function 1>\n   18:    0x284 - <unknown>!<wasm function 1>\n   19:    0x284 - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-5.wasm`\n\nCaused by:\n    0: failed to invoke `g`\n    1: error while executing at wasm backtrace:\n    0: <unknown>!<wasm function 1>\n    1:    0x284 - <unknown>!<wasm function 1>\n    2:    0x284 - <unknown>!<wasm function 1>\n    3:    0x284 - <unknown>!<wasm function 1>\n    4:    0x284 - <unknown>!<wasm function 1>\n    5:    0x284 - <unknown>!<wasm function 1>\n    6:    0x284 - <unknown>!<wasm function 1>\n    7:    0x284 - <unknown>!<wasm function 1>\n    8:    0x284 - <unknown>!<wasm function 1>\n    9:    0x284 - <unknown>!<wasm function 1>\n   10:    0x284 - <unknown>!<wasm function 1>\n   11:    0x284 - <unknown>!<wasm function 1>\n   12:    0x284 - <unknown>!<wasm function 1>\n   13:    0x284 - <unknown>!<wasm function 1>\n   14:    0x284 - <unknown>!<wasm function 1>\n   15:    0x284 - <unknown>!<wasm function 1>\n   16:    0x284 - <unknown>!<wasm function 1>\n   17:    0x284 - <unknown>!<wasm function 1>\n   18:    0x284 - <unknown>!<wasm function 1>\n   19:    0x284 - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of g: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            }
+          ],
+          "coverage": {
+            "br": 3,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 2
+          },
+          "outcome": "inconclusive"
+        },
+        {
+          "seed": "wasm-seed-6",
+          "input_sha256": "4191359bbd65d525c1591330f5e4e98c512e7648864ae2d99420180b2c2e7208",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-6.wasm",
+          "module_sha256": "af10a241a0f3e4ca2fdc7465fd2e320063579e3420d3a2f3e373d824a68c8c74",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:    0x10b - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:    0x10b - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:    0x10b - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-6.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:    0x10b - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "-1099511627776\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 18446742974197923840
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "-1099511627776\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 18446742974197923840
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 2845, fuel remaining: 7155\n-1099511627776\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 18446742974197923840
+                }
+              },
+              "verdict": "matched-word"
+            }
+          ],
+          "coverage": {
+            "br": 1,
+            "br_if": 0,
+            "br_table": 0,
+            "call": 0
+          },
+          "outcome": "inconclusive"
+        },
+        {
+          "seed": "wasm-seed-7",
+          "input_sha256": "0852b4477ef2cf85bebc57078ad9d68ff3e69a79bdea4a3b594f402c9f635642",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-7.wasm",
+          "module_sha256": "5877c84b515f42d98146f5b42922a28566fc27d93ee17be0bce12bd9fcd71859",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x5f - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x5f - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x5f - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-7.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x5f - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "6761645893535221259\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 6761645893535221259
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "6761645893535221259\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 6761645893535221259
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 2651, fuel remaining: 7349\n6761645893535221259\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 6761645893535221259
+                }
+              },
+              "verdict": "matched-word"
+            }
+          ],
+          "coverage": {
+            "br": 5,
+            "br_if": 1,
+            "br_table": 0,
+            "call": 1
+          },
+          "outcome": "inconclusive"
+        },
+        {
+          "seed": "wasm-seed-8",
+          "input_sha256": "3d52d13445c0200a831388499a45eff07d8669bc689f81a98c3fbc3d5b4e9c19",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-8.wasm",
+          "module_sha256": "6d3a26e6a955b12a30969dc63d79aeb1e54ea2777d8e6fd50335d1aab59d445c",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 1827, fuel remaining: 8173\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 1827, fuel remaining: 8173\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "0\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 0
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 30, fuel remaining: 9970\n0\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 0
+                }
+              },
+              "verdict": "matched-word"
+            }
+          ],
+          "coverage": {
+            "br": 6,
+            "br_if": 1,
+            "br_table": 0,
+            "call": 3
+          },
+          "outcome": "compared"
+        },
+        {
+          "seed": "wasm-seed-9",
+          "input_sha256": "177cfd32c36bd58dec436e2e86bba7d287066b722aed84c009bdcabb4a828790",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-9.wasm",
+          "module_sha256": "3bd12502fd6b0590e78892571dddf857b95476d7060ef7475885b442bb4bb81c",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-9.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0x56 - <unknown>!<wasm function 0>\n    1:    0x17a - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-9.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0x56 - <unknown>!<wasm function 0>\n    1:    0x17a - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed to instantiate and start the Wasm module: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-9.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0x56 - <unknown>!<wasm function 0>\n    1:    0x17a - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-9.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0x56 - <unknown>!<wasm function 0>\n    1:    0x17a - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed to instantiate and start the Wasm module: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-9.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0x56 - <unknown>!<wasm function 0>\n    1:    0x17a - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-9.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-9.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0x56 - <unknown>!<wasm function 0>\n    1:    0x17a - <unknown>!<wasm function 1>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed to instantiate and start the Wasm module: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            }
+          ],
+          "coverage": {
+            "br": 9,
+            "br_if": 2,
+            "br_table": 4,
+            "call": 10
+          },
+          "outcome": "inconclusive"
+        },
+        {
+          "seed": "wasm-seed-10",
+          "input_sha256": "29ad956a3a434745d6166bcb4beec6583992decf729402b812e9d2a50d5f7bef",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-10.wasm",
+          "module_sha256": "3d5bc77caf31b24e45d025e9916e039d806e30b473c39bac1526d47a91791777",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x5b - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x5b - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x5b - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-10.wasm`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x5b - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed during execution of f: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 0,
+                  "stdout": "-4114903391516386248\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 14331840682193165368
+                },
+                "winch": {
+                  "exit": 0,
+                  "stdout": "-4114903391516386248\n",
+                  "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+                  "kind": "word",
+                  "value": 14331840682193165368
+                },
+                "wasmi": {
+                  "exit": 0,
+                  "stdout": "fuel consumed: 794, fuel remaining: 9206\n-4114903391516386248\n",
+                  "stderr": "",
+                  "kind": "word",
+                  "value": 14331840682193165368
+                }
+              },
+              "verdict": "matched-word"
+            }
+          ],
+          "coverage": {
+            "br": 3,
+            "br_if": 0,
+            "br_table": 1,
+            "call": 0
+          },
+          "outcome": "inconclusive"
+        },
+        {
+          "seed": "wasm-seed-11",
+          "input_sha256": "965410e5b41f84f5269a5fa42c9d80c3e266c705d34f58037ea51b3bb0cfd889",
+          "module": "runs/wasm-fuzz/numeric-wasm-seed-11.wasm",
+          "module_sha256": "a10db14b201d2b03deeadf6fc576aa687edeaab324c57a0131b7d840e5b0df17",
+          "rows": [
+            {
+              "export": "f",
+              "args": [
+                3,
+                5
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-11.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0xd0 - <unknown>!<wasm function 0>\n    1:     0xe5 - <unknown>!<wasm function 0>\n    2:     0xe5 - <unknown>!<wasm function 0>\n    3:     0xe5 - <unknown>!<wasm function 0>\n    4:     0xe5 - <unknown>!<wasm function 0>\n    5:     0xe5 - <unknown>!<wasm function 0>\n    6:     0xe5 - <unknown>!<wasm function 0>\n    7:     0xe5 - <unknown>!<wasm function 0>\n    8:     0xe5 - <unknown>!<wasm function 0>\n    9:     0xe5 - <unknown>!<wasm function 0>\n   10:     0xe5 - <unknown>!<wasm function 0>\n   11:     0xe5 - <unknown>!<wasm function 0>\n   12:     0xe5 - <unknown>!<wasm function 0>\n   13:     0xe5 - <unknown>!<wasm function 0>\n   14:     0xe5 - <unknown>!<wasm function 0>\n   15:     0xe5 - <unknown>!<wasm function 0>\n   16:     0xe5 - <unknown>!<wasm function 0>\n   17:     0xe5 - <unknown>!<wasm function 0>\n   18:     0xe5 - <unknown>!<wasm function 0>\n   19:     0xe5 - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-11.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0xd0 - <unknown>!<wasm function 0>\n    1:     0xe5 - <unknown>!<wasm function 0>\n    2:     0xe5 - <unknown>!<wasm function 0>\n    3:     0xe5 - <unknown>!<wasm function 0>\n    4:     0xe5 - <unknown>!<wasm function 0>\n    5:     0xe5 - <unknown>!<wasm function 0>\n    6:     0xe5 - <unknown>!<wasm function 0>\n    7:     0xe5 - <unknown>!<wasm function 0>\n    8:     0xe5 - <unknown>!<wasm function 0>\n    9:     0xe5 - <unknown>!<wasm function 0>\n   10:     0xe5 - <unknown>!<wasm function 0>\n   11:     0xe5 - <unknown>!<wasm function 0>\n   12:     0xe5 - <unknown>!<wasm function 0>\n   13:     0xe5 - <unknown>!<wasm function 0>\n   14:     0xe5 - <unknown>!<wasm function 0>\n   15:     0xe5 - <unknown>!<wasm function 0>\n   16:     0xe5 - <unknown>!<wasm function 0>\n   17:     0xe5 - <unknown>!<wasm function 0>\n   18:     0xe5 - <unknown>!<wasm function 0>\n   19:     0xe5 - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed to instantiate and start the Wasm module: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "f",
+              "args": [
+                0,
+                0
+              ],
+              "bits": 32,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-11.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0xd0 - <unknown>!<wasm function 0>\n    1:     0xe5 - <unknown>!<wasm function 0>\n    2:     0xe5 - <unknown>!<wasm function 0>\n    3:     0xe5 - <unknown>!<wasm function 0>\n    4:     0xe5 - <unknown>!<wasm function 0>\n    5:     0xe5 - <unknown>!<wasm function 0>\n    6:     0xe5 - <unknown>!<wasm function 0>\n    7:     0xe5 - <unknown>!<wasm function 0>\n    8:     0xe5 - <unknown>!<wasm function 0>\n    9:     0xe5 - <unknown>!<wasm function 0>\n   10:     0xe5 - <unknown>!<wasm function 0>\n   11:     0xe5 - <unknown>!<wasm function 0>\n   12:     0xe5 - <unknown>!<wasm function 0>\n   13:     0xe5 - <unknown>!<wasm function 0>\n   14:     0xe5 - <unknown>!<wasm function 0>\n   15:     0xe5 - <unknown>!<wasm function 0>\n   16:     0xe5 - <unknown>!<wasm function 0>\n   17:     0xe5 - <unknown>!<wasm function 0>\n   18:     0xe5 - <unknown>!<wasm function 0>\n   19:     0xe5 - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-11.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0xd0 - <unknown>!<wasm function 0>\n    1:     0xe5 - <unknown>!<wasm function 0>\n    2:     0xe5 - <unknown>!<wasm function 0>\n    3:     0xe5 - <unknown>!<wasm function 0>\n    4:     0xe5 - <unknown>!<wasm function 0>\n    5:     0xe5 - <unknown>!<wasm function 0>\n    6:     0xe5 - <unknown>!<wasm function 0>\n    7:     0xe5 - <unknown>!<wasm function 0>\n    8:     0xe5 - <unknown>!<wasm function 0>\n    9:     0xe5 - <unknown>!<wasm function 0>\n   10:     0xe5 - <unknown>!<wasm function 0>\n   11:     0xe5 - <unknown>!<wasm function 0>\n   12:     0xe5 - <unknown>!<wasm function 0>\n   13:     0xe5 - <unknown>!<wasm function 0>\n   14:     0xe5 - <unknown>!<wasm function 0>\n   15:     0xe5 - <unknown>!<wasm function 0>\n   16:     0xe5 - <unknown>!<wasm function 0>\n   17:     0xe5 - <unknown>!<wasm function 0>\n   18:     0xe5 - <unknown>!<wasm function 0>\n   19:     0xe5 - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed to instantiate and start the Wasm module: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            },
+            {
+              "export": "g",
+              "args": [
+                7
+              ],
+              "bits": 64,
+              "engines": {
+                "cranelift": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-11.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0xd0 - <unknown>!<wasm function 0>\n    1:     0xe5 - <unknown>!<wasm function 0>\n    2:     0xe5 - <unknown>!<wasm function 0>\n    3:     0xe5 - <unknown>!<wasm function 0>\n    4:     0xe5 - <unknown>!<wasm function 0>\n    5:     0xe5 - <unknown>!<wasm function 0>\n    6:     0xe5 - <unknown>!<wasm function 0>\n    7:     0xe5 - <unknown>!<wasm function 0>\n    8:     0xe5 - <unknown>!<wasm function 0>\n    9:     0xe5 - <unknown>!<wasm function 0>\n   10:     0xe5 - <unknown>!<wasm function 0>\n   11:     0xe5 - <unknown>!<wasm function 0>\n   12:     0xe5 - <unknown>!<wasm function 0>\n   13:     0xe5 - <unknown>!<wasm function 0>\n   14:     0xe5 - <unknown>!<wasm function 0>\n   15:     0xe5 - <unknown>!<wasm function 0>\n   16:     0xe5 - <unknown>!<wasm function 0>\n   17:     0xe5 - <unknown>!<wasm function 0>\n   18:     0xe5 - <unknown>!<wasm function 0>\n   19:     0xe5 - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "winch": {
+                  "exit": 134,
+                  "stdout": "",
+                  "stderr": "Error: failed to run main module `runs/wasm-fuzz/numeric-wasm-seed-11.wasm`\n\nCaused by:\n    0: failed to instantiate \"runs/wasm-fuzz/numeric-wasm-seed-11.wasm\"\n    1: error while executing at wasm backtrace:\n    0:     0xd0 - <unknown>!<wasm function 0>\n    1:     0xe5 - <unknown>!<wasm function 0>\n    2:     0xe5 - <unknown>!<wasm function 0>\n    3:     0xe5 - <unknown>!<wasm function 0>\n    4:     0xe5 - <unknown>!<wasm function 0>\n    5:     0xe5 - <unknown>!<wasm function 0>\n    6:     0xe5 - <unknown>!<wasm function 0>\n    7:     0xe5 - <unknown>!<wasm function 0>\n    8:     0xe5 - <unknown>!<wasm function 0>\n    9:     0xe5 - <unknown>!<wasm function 0>\n   10:     0xe5 - <unknown>!<wasm function 0>\n   11:     0xe5 - <unknown>!<wasm function 0>\n   12:     0xe5 - <unknown>!<wasm function 0>\n   13:     0xe5 - <unknown>!<wasm function 0>\n   14:     0xe5 - <unknown>!<wasm function 0>\n   15:     0xe5 - <unknown>!<wasm function 0>\n   16:     0xe5 - <unknown>!<wasm function 0>\n   17:     0xe5 - <unknown>!<wasm function 0>\n   18:     0xe5 - <unknown>!<wasm function 0>\n   19:     0xe5 - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+                  "kind": "fuel"
+                },
+                "wasmi": {
+                  "exit": 1,
+                  "stdout": "",
+                  "stderr": "Error: failed to instantiate and start the Wasm module: all fuel consumed by WebAssembly\n",
+                  "kind": "fuel"
+                }
+              },
+              "verdict": "inconclusive-fuel"
+            }
+          ],
+          "coverage": {
+            "br": 4,
+            "br_if": 1,
+            "br_table": 1,
+            "call": 7
+          },
+          "outcome": "inconclusive"
+        }
+      ],
+      "summary": {
+        "distinct_modules": 12,
+        "rows": {
+          "matched-word": 21,
+          "inconclusive-fuel": 15
+        },
+        "accepted": true
+      }
+    }
+  },
+  "fault": {
+    "predicate": {
+      "kind": "winch-plus-one-i32/v2",
+      "export": "f",
+      "args": [
+        3,
+        5
+      ],
+      "bits": 32,
+      "fuel": 10000,
+      "caller_sha256": "49b7131a507fe9ee109669e552208b3f7991309336474c260e14cbae637f0114"
+    },
+    "outcome": "shrunk",
+    "seed": "wasm-seed-0",
+    "original": {
+      "sha256": "da6f718b64ae2cdafe590b24fcd193f548042d4ace8d3550f70ddf26c767f8bd",
+      "wasm_hex": "0061736d01000000010c0260027f7f017f60017e017e030302000104050170008f1a0639087d0143f05655ac0b7c0044603e079bbed29fbe0b7d0143564fa4790b7d00433092ffa00b7f0141000b7e0142000b7f0141000b7e0142000b070902016600000167000109110300410c0b000041180b000041940f0b000af30502be0304017c017c017d017c4177450c0044b41e9624b6881741fc02b79c4180012200ac440000000004000000027c230041807e41ff3fc0b89903400c0044f49a4cd88a571a7f22029a2203200362200344000000000000f07f61200344000000000000f0ff617272044044000000000000000021030b200344000000000000000063044044000000000000000021030b2003440000c0ffffffdf41640440440000c0ffffffdf4121030b2003ab200299419f8a9eb979be220420045c2004430000807f5b200443000080ff5b72720440430000000021040b200443000000005d0440430000000021040b200443ffffff4e5e044043ffffff4e21040b2004a9220120004455fc609cfa1a22ef2205200562200544000000000000f07f61200544000000000000f0ff617272044044000000000000000021050b200544ffffffffffffdfc363044044ffffffffffffdfc321050b200544ffffffffffffdf4364044044ffffffffffffdf4321050b2005b01a23047324042304732404bd230585240523047324040bbd23058524052304732404bc230673240644ffffffffff7f00000bbd2305852405bd23058524052307852407bd230585240541f1e98be4070bb00203017f017c017c2301b62400037d4181bca46d2201b3fc01210142dc9688ef86c2eaa5f200210041c2dae3cb01be23020340024043cb10704fbc20007a017b0201b4027d024020016744cf25c643efeb1dbf220221020e0400030405030240430000e0ff200042ffffffff5f89bf2203200362200344000000000000f07f61200344000000000000f0ff617272044044000000000000000021030b200344000000000000000063044044000000000000000021030b2003440000c0ffffffdf41640440440000c0ffffffdf4121030b2003ab0d028cbb21020c04024002400b0b42b0a3e2f9faa591ae8e7fa70d05428080808080808040c40c0542d18df2a2f3b4a49cc1000c067b59b8fc060c030b4400000000000000f0011a0b43000000000b1a1a42000b1a1a0b0b1a0b1a42000b",
+      "size": 881,
+      "probe": {
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "words": {
+          "cranelift": 0,
+          "winch": 0,
+          "altered_winch": 1
+        }
+      },
+      "row": {
+        "export": "f",
+        "args": [
+          3,
+          5
+        ],
+        "bits": 32,
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "wasmi": {
+            "exit": 0,
+            "stdout": "fuel consumed: 3277, fuel remaining: 6723\n0\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "verdict": "matched-word"
+      },
+      "reproduced": true
+    },
+    "shrink": {
+      "exit": 0,
+      "stdout": "580 bytes (34.17% smaller)\n575 bytes (34.73% smaller)\n574 bytes (34.85% smaller)\n568 bytes (35.53% smaller)\n124 bytes (85.93% smaller)\n119 bytes (86.49% smaller)\n116 bytes (86.83% smaller)\n112 bytes (87.29% smaller)\n109 bytes (87.63% smaller)\n106 bytes (87.97% smaller)\n100 bytes (88.65% smaller)\n95 bytes (89.22% smaller)\n90 bytes (89.78% smaller)\n89 bytes (89.90% smaller)\n85 bytes (90.35% smaller)\n77 bytes (91.26% smaller)\n69 bytes (92.17% smaller)\n\n/workspace/git/compiler-lab/runs/wasm-fuzz/reduced-i32.wasm :: 69 bytes (92.17% smaller)\n================================================================================\n(module\n  (type (;0;) (func (param i32 i32) (result i32)))\n  (global (;0;) f64 f64.const -0x1.fd2be9b073e6p-22 (;=-0.00000047420294449222623;))\n  (global (;1;) (mut f32) f32.const 0x1.489eacp+116 (;=106643230000000000000000000000000000;))\n  (global (;2;) (mut i32) i32.const 0)\n  (global (;3;) (mut i32) i32.const 0)\n  (export \"f\" (func 0))\n  (func (;0;) (type 0) (param i32 i32) (result i32)\n    i32.const 0\n  )\n)\n================================================================================\n",
+      "stderr": ""
+    },
+    "shrunken": {
+      "sha256": "d03c24915600f1b74227ae7a1d646574f0273e02eef27771bc3863110fbbb6df",
+      "wasm_hex": "0061736d0100000001070160027f7f017f03020100061f047c0044603e079bbed29fbe0b7d0143564fa4790b7f0141000b7f0141000b070501016600000a0601040041000b",
+      "size": 69,
+      "probe": {
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "words": {
+          "cranelift": 0,
+          "winch": 0,
+          "altered_winch": 1
+        }
+      },
+      "row": {
+        "export": "f",
+        "args": [
+          3,
+          5
+        ],
+        "bits": 32,
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "wasmi": {
+            "exit": 0,
+            "stdout": "fuel consumed: 30, fuel remaining: 9970\n0\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "verdict": "matched-word"
+      },
+      "reproduced": true
+    }
+  },
+  "fuel_control": {
+    "export": "f",
+    "args": [
+      3,
+      5
+    ],
+    "bits": 32,
+    "engines": {
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `/workspace/git/compiler-lab/validation/wasm_fuzz/fixtures/loop.wat`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x23 - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+        "kind": "fuel"
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nError: failed to run main module `/workspace/git/compiler-lab/validation/wasm_fuzz/fixtures/loop.wat`\n\nCaused by:\n    0: failed to invoke `f`\n    1: error while executing at wasm backtrace:\n    0:     0x23 - <unknown>!<wasm function 0>\n    2: wasm trap: all fuel consumed by WebAssembly\n\n",
+        "kind": "fuel"
+      },
+      "wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "Error: failed during execution of f: all fuel consumed by WebAssembly\n",
+        "kind": "fuel"
+      }
+    },
+    "verdict": "inconclusive-fuel"
+  },
+  "branch_control": {
+    "coverage": {
+      "br": 1,
+      "br_if": 1,
+      "br_table": 0,
+      "call": 1
+    },
+    "rows": [
+      {
+        "export": "f",
+        "args": [
+          3,
+          5
+        ],
+        "bits": 32,
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "3\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 3
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "3\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 3
+          },
+          "wasmi": {
+            "exit": 0,
+            "stdout": "fuel consumed: 232, fuel remaining: 9768\n3\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 3
+          }
+        },
+        "verdict": "matched-word"
+      },
+      {
+        "export": "f",
+        "args": [
+          0,
+          0
+        ],
+        "bits": 32,
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "0\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 0
+          },
+          "wasmi": {
+            "exit": 0,
+            "stdout": "fuel consumed: 179, fuel remaining: 9821\n0\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 0
+          }
+        },
+        "verdict": "matched-word"
+      },
+      {
+        "export": "g",
+        "args": [
+          7
+        ],
+        "bits": 64,
+        "engines": {
+          "cranelift": {
+            "exit": 0,
+            "stdout": "7\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 7
+          },
+          "winch": {
+            "exit": 0,
+            "stdout": "7\n",
+            "stderr": "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future\nwarning: using `--invoke` with a function that returns values is experimental and may break in the future\n",
+            "kind": "word",
+            "value": 7
+          },
+          "wasmi": {
+            "exit": 0,
+            "stdout": "fuel consumed: 30, fuel remaining: 9970\n7\n",
+            "stderr": "",
+            "kind": "word",
+            "value": 7
+          }
+        },
+        "verdict": "matched-word"
+      }
+    ]
+  },
+  "controls": {
+    "malformed": true,
+    "invalid": true,
+    "unsupported": true,
+    "missing_engine": true
+  },
+  "status": "pass"
+}

@@ -1,0 +1,172 @@
+--- /tmp/orig_mxfp8_fi.py	2026-12-15 09:36:08.938152242 +0000
++++ /workspace/patches/dsv41-exl3-tp3e-wave5/mxfp8_flashinfer.py	2026-12-15 09:53:20.684942988 +0000
+@@ -24,6 +24,75 @@
+ from .Mxfp8LinearKernel import Mxfp8LinearKernel, Mxfp8LinearLayerConfig
+ 
+ 
++
++# --- OnixResearch Compiler-Lab Wave 5: sm_121a MXFP8 Small-M GEMV + TC mma.sync ---
++import ctypes as _onix_ctypes
++import os as _onix_os
++from pathlib import Path as _OnixPath
++from vllm.logger import init_logger as _onix_init_logger
++
++_onix_logger = _onix_init_logger(__name__)
++_ONIX_MXFP8_LIB = None
++_ONIX_MXFP8_TRIED = False
++_ONIX_MXFP8_LOGGED = False
++_ONIX_MXFP8_ENABLED = _onix_os.environ.get("ONIX_MXFP8_SMALL_M", "1") not in ("0", "", "false")
++_ONIX_MXFP8_MAX_M = int(_onix_os.environ.get("ONIX_MXFP8_SMALL_M_MAX_M", "32"))
++_ONIX_MXFP8_MAX_K = int(_onix_os.environ.get("ONIX_MXFP8_SMALL_M_MAX_K", "8192"))
++_ONIX_MXFP8_MAX_ELEMS = int(_onix_os.environ.get("ONIX_MXFP8_SMALL_M_MAX_ELEMS", "8388608"))
++
++
++def _get_onix_mxfp8_lib():
++    global _ONIX_MXFP8_LIB, _ONIX_MXFP8_TRIED
++    if not _ONIX_MXFP8_TRIED:
++        _ONIX_MXFP8_TRIED = True
++        if _ONIX_MXFP8_ENABLED:
++            so_path = _OnixPath(__file__).resolve().parent / "libmxfp8_small_m.so"
++            if so_path.exists():
++                try:
++                    lib = _onix_ctypes.CDLL(str(so_path))
++                    lib.mxfp8_bf16_small_m_launch.argtypes = [
++                        _onix_ctypes.c_void_p,
++                        _onix_ctypes.c_void_p,
++                        _onix_ctypes.c_void_p,
++                        _onix_ctypes.c_void_p,
++                        _onix_ctypes.c_int,
++                        _onix_ctypes.c_int,
++                        _onix_ctypes.c_int,
++                        _onix_ctypes.c_void_p,
++                    ]
++                    lib.mxfp8_bf16_small_m_launch.restype = _onix_ctypes.c_int
++                    lib.mxfp8_fp8_small_m_launch.argtypes = [
++                        _onix_ctypes.c_void_p,
++                        _onix_ctypes.c_void_p,
++                        _onix_ctypes.c_void_p,
++                        _onix_ctypes.c_void_p,
++                        _onix_ctypes.c_void_p,
++                        _onix_ctypes.c_int,
++                        _onix_ctypes.c_int,
++                        _onix_ctypes.c_int,
++                        _onix_ctypes.c_void_p,
++                    ]
++                    lib.mxfp8_fp8_small_m_launch.restype = _onix_ctypes.c_int
++                    _ONIX_MXFP8_LIB = lib
++                    _onix_logger.info(
++                        "Loaded OnixResearch sm_121a MXFP8 small-M fast library: %s (max_m=%d, max_k=%d)",
++                        so_path,
++                        _ONIX_MXFP8_MAX_M,
++                        _ONIX_MXFP8_MAX_K,
++                    )
++                except Exception as exc:
++                    _onix_logger.warning("Failed to load %s: %s", so_path, exc)
++    return _ONIX_MXFP8_LIB
++
++
++def _onix_is_flashinfer_tuning() -> bool:
++    try:
++        from flashinfer.autotuner import AutoTuner
++        return bool(AutoTuner.get().is_tuning_mode)
++    except Exception:
++        return False
++
++
+ class FlashInferCutlassMxfp8LinearKernel(Mxfp8LinearKernel):
+     """MXFP8 W8A8 GEMM via FlashInfer CUTLASS (SM100+)."""
+ 
+@@ -86,26 +155,82 @@
+ 
+         qa = as_quantized_activation(x, self.input_quant_key())
+         if qa is not None:
+-            input_mxfp8, input_scale = qa.data, qa.scale
+             out_dtype, input_shape = qa.orig_dtype, qa.orig_shape
++            M = int(qa.data.shape[0])
+         else:
+             assert isinstance(x, torch.Tensor)
+             out_dtype, input_shape = x.dtype, x.shape
+-            input_mxfp8, input_scale = mxfp8_e4m3_quantize(
+-                x.view(-1, K), is_sf_swizzled_layout=True
+-            )
++            M = int(x.numel() // K)
+ 
+         if not weight.is_contiguous():
+             weight = weight.contiguous()
+ 
+-        output = vllm_flashinfer.mm_mxfp8(
+-            input_mxfp8,
+-            weight.t(),
+-            input_scale,
+-            weight_scale,
+-            out_dtype=out_dtype,
+-            backend="cutlass",
++        lib = _get_onix_mxfp8_lib()
++        use_fast = (
++            lib is not None
++            and 1 <= M <= _ONIX_MXFP8_MAX_M
++            and K <= _ONIX_MXFP8_MAX_K
++            and (N * K) <= _ONIX_MXFP8_MAX_ELEMS
++            and (K & 63) == 0
++            and (N & 1) == 0
++            and out_dtype == torch.bfloat16
++            and weight_scale.is_contiguous()
++            and not _onix_is_flashinfer_tuning()
+         )
++        if use_fast:
++            global _ONIX_MXFP8_LOGGED
++            if not _ONIX_MXFP8_LOGGED:
++                _ONIX_MXFP8_LOGGED = True
++                _onix_logger.info(
++                    "OnixResearch sm_121a MXFP8 small-M fast path active (first hit M=%d K=%d N=%d qa=%s)",
++                    M, K, N, qa is not None,
++                )
++            output = torch.empty((M, N), device=weight.device, dtype=torch.bfloat16)
++            stream_ptr = torch.cuda.current_stream(weight.device).cuda_stream
++            if qa is not None:
++                in_q = qa.data.contiguous()
++                in_s = qa.scale.contiguous()
++                rc = lib.mxfp8_fp8_small_m_launch(
++                    in_q.data_ptr(),
++                    in_s.data_ptr(),
++                    weight.data_ptr(),
++                    weight_scale.data_ptr(),
++                    output.data_ptr(),
++                    M,
++                    N,
++                    K,
++                    stream_ptr,
++                )
++            else:
++                x_2d = x.reshape(M, K).contiguous()
++                rc = lib.mxfp8_bf16_small_m_launch(
++                    x_2d.data_ptr(),
++                    weight.data_ptr(),
++                    weight_scale.data_ptr(),
++                    output.data_ptr(),
++                    M,
++                    N,
++                    K,
++                    stream_ptr,
++                )
++            if rc != 0:
++                raise RuntimeError(f"onix mxfp8 small_m kernel failed with cuda error {rc}")
++        else:
++            if qa is not None:
++                input_mxfp8, input_scale = qa.data, qa.scale
++            else:
++                assert isinstance(x, torch.Tensor)
++                input_mxfp8, input_scale = mxfp8_e4m3_quantize(
++                    x.view(-1, K), is_sf_swizzled_layout=True
++                )
++            output = vllm_flashinfer.mm_mxfp8(
++                input_mxfp8,
++                weight.t(),
++                input_scale,
++                weight_scale,
++                out_dtype=out_dtype,
++                backend="cutlass",
++            )
+ 
+         if bias is not None:
+             output = output + bias

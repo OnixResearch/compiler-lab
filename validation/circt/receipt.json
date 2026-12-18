@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 126,
+  "outcome": "pass",
+  "requested_route": "typed signed-scale -> CIRCT HW/Comb -> Verilog",
+  "available": {
+    "root": ".tools/circt-full-1.160.0",
+    "version": "1.160.0",
+    "llvm": "24.0.0git",
+    "tools": [
+      "circt-opt",
+      "firtool",
+      "hlstool",
+      "mlir-opt"
+    ]
+  },
+  "missing": [],
+  "direct": {
+    "mlir": "validation/circt/signed-scale-direct.mlir",
+    "mlir_sha256": "f4ed79a37c8e4acdfdbc14b7cc1806b06c3599b34dbc0226955def129cac9b9b",
+    "output": "validation/circt/signed-scale-direct.sv",
+    "output_sha256": "554d552ba009efea9ebd4b6fab835ae724a0e9a9e941d01a15ae25a67fd93121",
+    "testbench": "validation/circt/tb-signed-scale-direct.sv",
+    "testbench_sha256": "f0fd8845645978f615a6a798e3af44438788bdf3a81bc3817e3be66945c181b1",
+    "vectors": "validation/circt/direct-vectors.txt",
+    "vectors_sha256": "0a54a7a1e26c70b79e5f8aebca225d08a3551407e00198bf2a4f2ad8c02b74ed",
+    "vector_testbench": "validation/circt/tb-direct-vectors.sv",
+    "vector_testbench_sha256": "e0130d156224752ee3fd6ea030081c2ad4f673d9ec0a120b427877ca3d55c857",
+    "reference_model": "validation/circt/direct-reference.py",
+    "reference_model_sha256": "416f1684069ee5e6e5d7c69f64af3481db4109e8926521b1629cc5eef2ac010f",
+    "rtl_ir": "validation/circt/signed-scale-rtl.mlir",
+    "rtl_ir_sha256": "9586aab13c50c0b75b63638e79416acaa48c0ec89340c8612df3b8da0332d1ab",
+    "rtl_output": "validation/circt/signed-scale-rtl.sv",
+    "rtl_output_sha256": "f434320854b569b957cdb67e95cbb70be577584701d2cc6179f2f79bca0d69a7",
+    "firtool_command": ".tools/circt-full-1.160.0/bin/firtool validation/circt/signed-scale-direct.mlir -o validation/circt/signed-scale-direct.sv",
+    "outcome": "pass",
+    "limit": "The direct module has the x/y/out interface. It has no handshake wrapper."
+  },
+  "probe": {
+    "input": "validation/circt/signed-scale.mlir",
+    "hls_ir": "validation/circt/signed-scale-hls.mlir",
+    "hls_ir_sha256": "f3fa90bef3c9b28f39a90e0d56861242ad41a30e9fc05af21154df956d49bf32",
+    "output": "validation/circt/signed-scale-hw.sv",
+    "output_sha256": "7b779f018069869be0e64606473cda29975a49448de5e3cc36fdb1935a0e8c70",
+    "hls_command": ".tools/circt-full-1.160.0/bin/hlstool --ir --top-level-function=signed_scale -o validation/circt/signed-scale-hls.mlir validation/circt/signed-scale.mlir",
+    "firtool_command": ".tools/circt-full-1.160.0/bin/firtool validation/circt/signed-scale-hls.mlir --lowering-options=disallowLocalVariables -o validation/circt/signed-scale-hw.sv",
+    "reference": "validation/circt/ref-signed-scale.sv",
+    "reference_sha256": "d37341fd59a02c92e5039dfbd377229380fda545430a9ce436ba0fcdbd1ffb40",
+    "testbench": "validation/circt/tb-signed-scale.sv",
+    "testbench_sha256": "54ac12ed7b4b31011c1201a67503bfd12ee6d27c9379625dc7a3c155c23b604c",
+    "outcome": "pass",
+    "limit": "The HLS path emits a sequential handshake wrapper with clock, reset, valid and ready. The HLS IR holds hw and comb operations."
+  },
+  "checks_run": [
+    "Yosys 0.62 read the SystemVerilog, selected signed_scale, and reported no check problems.",
+    "Icarus Verilog 13.0 elaborated signed_scale with -g2012.",
+    "Yosys equivalence proved for the shift and and modules against the retained reference.",
+    "Icarus simulated 67 clocked signed-scale cases through the handshake wrapper.",
+    "The clocked cases used the independent Python vectors.",
+    "firtool exported a direct combinational x/y/out module from handwritten HW/Comb MLIR.",
+    "Icarus simulated 67 direct combinational cases.",
+    "Yosys 0.62 read the direct module and reported no check problems.",
+    "Icarus matched 67 direct cases against the independent Python model.",
+    "The RTL-level HLS IR exports to Verilog and passes Yosys and Icarus."
+  ],
+  "checks_not_run": [],
+  "claim": "The signed-scale pilot has a handshake wrapper with hw and comb operations, a direct combinational x/y/out module, matching arithmetic modules, and 67 case sets against two independent models. The composite data path is covered by the proven arithmetic modules and the handshake-only wrapper.",
+  "next": "No separate composite equivalence is required."
+}

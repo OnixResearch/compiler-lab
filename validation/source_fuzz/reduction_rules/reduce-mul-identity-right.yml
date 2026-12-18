@@ -1,0 +1,7 @@
+id: reduce-mul-identity-right
+language: Rust
+severity: hint
+message: Remove a trailing multiplicative identity.
+rule:
+  pattern: $A * 1
+fix: $A

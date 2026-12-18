@@ -1,0 +1,111 @@
+{
+  "schema": 2,
+  "source": "source.rs",
+  "source_blake3": "38da2aa846280bc467778cf055d445cb345bc057de490d25898901074467168d",
+  "input": {
+    "manifest": {
+      "id": "ast-grep-comparisons",
+      "source": "seed-comparisons.rs",
+      "origin": "ast-grep corpus",
+      "revision": "0000000000000000000000000000000000000000",
+      "edition": "2021",
+      "crate_type": "lib",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    "original_source": "pub fn flags(a: i32, b: i32) -> (bool, bool, bool, bool) {\n    (a == b, a != b, a < b, a >= b)\n}\n\npub fn strict(a: i32, b: i32) -> bool {\n    a > b && a <= b\n}\n",
+    "original_blake3": "7485b9908ec5f3b7b63ec5112aa3fc51ca98a5fb8d4506f8f24d315ee62fafe4",
+    "dependencies": [],
+    "category": "ordinary"
+  },
+  "campaign_seed": 0,
+  "trial": 0,
+  "mutations": [],
+  "compiler": {
+    "name": "1.99.0",
+    "rustc": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/rustc",
+    "cargo": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/cargo",
+    "sysroot": "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0",
+    "host": "aarch64-apple-darwin",
+    "version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+    "rustc_blake3": "fc40dc9aa4020f920c791676fb99cba446473a9f9fb1e5807b0a1a83888d0c46",
+    "cargo_blake3": "41ef718b1856a7b1f2eec80ef7b6320e8a435a175d32857827f8224c98160414",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "linker": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+    "tool_paths": [
+      "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin",
+      "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin",
+      "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin"
+    ]
+  },
+  "backend": "rustc",
+  "backend_files": {},
+  "reference": {
+    "name": "1.99.0",
+    "rustc": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/rustc",
+    "cargo": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/cargo",
+    "sysroot": "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0",
+    "host": "aarch64-apple-darwin",
+    "version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+    "rustc_blake3": "fc40dc9aa4020f920c791676fb99cba446473a9f9fb1e5807b0a1a83888d0c46",
+    "cargo_blake3": "41ef718b1856a7b1f2eec80ef7b6320e8a435a175d32857827f8224c98160414",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "linker": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+    "tool_paths": [
+      "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin",
+      "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin",
+      "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin"
+    ]
+  },
+  "flags": [
+    "-Clinker=/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+    "-Copt-level=0",
+    "--edition=2021",
+    "--crate-type=lib",
+    "--crate-name",
+    "source_fuzz_trial",
+    "--emit=obj",
+    "--out-dir",
+    "output",
+    "--color=never",
+    "source.rs"
+  ],
+  "environment": {
+    "CC": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "PATH": "/nix/store/73dgr98jhwba8h70v34cxysfv157lmgj-ocaml-4.14.3/bin:/nix/store/9kjh01g7a5a4vh4fm3w47ixw7aayqdaz-ocaml4.14.3-ocamlbuild-0.16.1/bin:/nix/store/khm5d2xlmg0ylpn2b4vzq8cfib9g0w1w-ocaml4.14.3-findlib-1.9.8/bin:/nix/store/4a18phbw6wxwmdhk1n895mizqd974dnd-ocaml5.4.1-ocamlbuild-0.16.1/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/workspace/git/compiler-lab/.tools/verus:/workspace/.cargo/bin:/nix/store/1dhw1q8xgl7xv4s8fc4qn9j2j4p7hk80-just-1.55.1/bin:/workspace/.cargo/bin:/nix/store/1dhw1q8xgl7xv4s8fc4qn9j2j4p7hk80-just-1.55.1/bin:/workspace/.cargo/bin:/nix/store/1dhw1q8xgl7xv4s8fc4qn9j2j4p7hk80-just-1.55.1/bin:/workspace/.cargo/bin:/nix/store/q6shb0krn02qhabr125jn9ykp6cig2vv-opam-2.5.1/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/zdilpxyxi08zi6ah5wr7hb194ys970hc-automake-1.18.1/bin:/nix/store/jjii67kq86zvrignsxqa9yqsi4kc1k9r-libtool-2.5.4/bin:/nix/store/jmy04kp0x7ig9sdw478zcwinp8m0lh8w-pkg-config-wrapper-0.29.2/bin:/nix/store/im50l3h21pxns3rr517s3b3vi0lxv1bg-gmp-with-cxx-6.3.0/bin:/nix/store/xml8nyz017qi87vjynaayvb74r9zk19x-ocaml-5.4.1/bin:/nix/store/q6shb0krn02qhabr125jn9ykp6cig2vv-opam-2.5.1/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/q6shb0krn02qhabr125jn9ykp6cig2vv-opam-2.5.1/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/workspace/git/compiler-lab/.tools/aeneas-issue44/elan/toolchains/leanprover--lean4---v4.35.0/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/72hz6647yimg05i9pzrpmp9c2hnb25vf-z3-4.16.0/bin:/nix/store/6vyq339893gawi56lpy8p7lkplyyc51c-cvc5-1.3.4/bin:/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin:/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0/bin:/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin:/nix/store/qsl14qgcaf1y526f6an28kp1s8pal3h1-clang-21.1.8/bin:/nix/store/2pj9qd6qs9b5rk4xzbsj9l2nmm07cdaf-coreutils-9.11/bin:/nix/store/2skl7vw67p05nn884nhgp044aiq3can7-cctools-binutils-darwin-wrapper-1010.6/bin:/nix/store/af2lcmbfgali8g2ywwiixqc4kcsz1wp3-cctools-binutils-darwin-1010.6/bin:/nix/store/72yw9glj9rk3xwymwwp965869gn6k3dz-bash-interactive-5.3p9/bin:/nix/store/abi8fvbv6cs6690xp15424qy908wi4xz-cargo-llvm-cov-0.8.5/bin:/nix/store/7p841rdaha0pj23srg7lrwpnlaxyr7gr-git-2.54.0/bin:/nix/store/8qrkgg3a2bk28frgrckh4w9zb5bhnznb-nixfmt-1.3.1/bin:/nix/store/mys4wrcfippfwbmgn1s2mmah8y3n99d0-swift-wrapper-5.10.1/bin:/nix/store/qh1k6hcjl89j3wgn10jaqifgrm7341kl-xcbuild-0.1.1-unstable-2019-11-20-xcrun/bin:/nix/store/z3icmwkq0pr58xb0aj1zny4vbi32l3j7-kotlin-2.4.0/bin:/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/bin:/nix/store/qbcn45968d409q7irfjsh1n871p491fb-zig-0.14.1/bin:/nix/store/kyai650rrywrzflnwda9mbk2c2j9w68r-go-1.26.4/bin:/nix/store/xml8nyz017qi87vjynaayvb74r9zk19x-ocaml-5.4.1/bin:/nix/store/2dxwpx009l0gbnm3b4xl2ixri6nli8wx-ocaml5.4.1-findlib-1.9.8/bin:/nix/store/86glgajs68ds95jyykkbci7qdwhiqhdp-coq-9.1.1/bin:/nix/store/fkwzdwl83vpla5qzavmi9lkpzpgnpiig-rocq-9.1.1/bin:/nix/store/ckj5dfyg1yj5rdc3bmhz6r46033afism-ocaml5.4.1-fstar-2026.03.24/bin:/nix/store/a7x2zh9a4sbbnj3kpnc4q29q638j1zjv-ocaml5.4.1-yojson-3.0.0/bin:/nix/store/9ykfwdg0frscqp2v0ff8r7ljvjmmzgln-ghc-9.10.3/bin:/nix/store/1zm1xb652wk1kscxbcvbryq8y45b0gy5-nodejs-24.16.0/bin:/nix/store/mfkdmplffnbc0av8r6pknl796a6b1r2n-python3-3.13.13/bin:/nix/store/v6ix52hn6gmmfsi3y2fxswmfj8ikw6z2-bend-2.0.39/bin:/nix/store/crpyaiqpckca5aav500c7qzj4piic8l0-iverilog-13.0/bin:/nix/store/0m6nvscaa0ka3d6w78q4wijyvsap56qs-verilator-5.048/bin:/nix/store/1ff3813fx6fnzf5bv00sfn30aaqrrxwm-yosys-0.62/bin:/nix/store/2bh24ynvqkz28p275qw3r31fm5ibd9j6-ncurses-6.6-dev/bin:/nix/store/a5288gdzlbyh057fc4lbxs32k9jqmfri-ncurses-6.6/bin:/nix/store/4qddsfznx8akmcbl872gfhvp7msnak05-readline-8.3p3/bin:/nix/store/rj5zlx1fwvl9x0hpchwxibh027gj9xnm-tcl-8.6.16/bin:/nix/store/p7zm89wq00gl37vkkqw6xxnr2lc1a93z-python3-3.13.13-env/bin:/nix/store/jknbkkpzif2jq0jp74ng0xpk6ir37yka-sv2v-0.0.13.1/bin:/nix/store/7jzr8ngwib3kdznvypkx185lgspinhvy-souffle-2.5/bin:/nix/store/2zhw6fd6ywbb52x6qinm4mxy2r3yqs96-sqlite-3.51.2-bin/bin:/nix/store/m3vbc7pxc5nnws5mlk71b2fqp0x4d7hc-swi-prolog-10.0.2/bin:/nix/store/mv47jmgh75mgz6cy3v3qadwp70kvv4c4-scryer-prolog-0.10.0/bin:/nix/store/10lyz81saikkg8dg8zdal1l9c3xvilaz-trealla-2.100.9/bin:/nix/store/bfn6cialdq2ifhr9mgbmnrcpiwdb1z1c-chicken-5.4.0/bin:/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin:/nix/store/x1wggrv9jcfpa6p86vgc3qlrc5kxw1c3-gcc-15.2.0/bin:/nix/store/iv7dr9ka0n7rz3j3m9vdqrvqm7gmq0h2-cctools-binutils-darwin-wrapper-1010.6/bin:/nix/store/jmy04kpx07ig9sdw478zcwinp8m0lh8w-pkg-config-wrapper-0.29.2/bin:/nix/store/qla3pimj2nqrklkhar0yv7127fcd1v86-libiconv-113/bin:/nix/store/z10ivgdarglczg1fp995rl3h6zx17ng0-findutils-4.10.0/bin:/nix/store/yw1mksapzj4v66c5ag7ng59jn2nh6klq-diffutils-3.12/bin:/nix/store/a023z0acai6hdcailn7199ggxy9pvr8g-gnused-4.9/bin:/nix/store/n8xfgj6l5jzg1y8hikvjbywg4ydgc0qq-gnugrep-3.12/bin:/nix/store/c8d3f0aiigbqm5w30zcp8vvpd40carb2-gawk-5.4.0/bin:/nix/store/prip7nslhk7b9hfws6y5y9lzfxjskanv-gnutar-1.35/bin:/nix/store/lhc737kr64mgfh5rxc89998wcvjdqndw-gzip-1.14/bin:/nix/store/1g04n5wmmikjpnq44sx2fk2h12n464vm-bzip2-1.0.8-bin/bin:/nix/store/ij3d5cfr8h31a41l80jzid0z6kj2ajsv-gnumake-4.4.1/bin:/nix/store/azk9ni0ks4gbvy7msvaz7j7h32zllpja-bash-5.3p9/bin:/nix/store/xlcnmqihhwihcpwh7r8acabb632w9zy0-patch-2.8/bin:/nix/store/gqr3h360g55bimlc8a56g2cnjb2398p9-xz-5.8.3-bin/bin:/nix/store/8s4znl8gksqdwazwm3h6nvds07ss44g5-file-5.47/bin:/workspace/.chelis/bin:/workspace/.lmstudio/bin:/workspace/.swiftly/bin:/workspace/.nix-profile/bin:/etc/profiles/per-user/brittonr/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/workspace/git/compiler-lab/.tools/bin",
+    "RUSTC_ICE": "ice",
+    "RUSTUP_AUTO_INSTALL": "0",
+    "RUSTUP_TOOLCHAIN": "1.99.0",
+    "RUST_BACKTRACE": "full"
+  },
+  "process": {
+    "status": "success",
+    "exit_code": 0,
+    "termination": {
+      "schema": 1,
+      "state": {
+        "kind": "exit",
+        "code": 0
+      }
+    },
+    "stdout": "",
+    "stderr": "",
+    "stdout_utf8": true,
+    "stderr_utf8": true,
+    "elapsed_ms": 45
+  },
+  "compilation": "accepted",
+  "outcome": "pass",
+  "failure": null
+}

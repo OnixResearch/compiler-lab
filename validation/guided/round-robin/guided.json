@@ -1,0 +1,186 @@
+{
+  "schema": 6,
+  "requested_cases": 3,
+  "completed_cases": 3,
+  "passed_cases": 3,
+  "failed_cases": 0,
+  "coverage_failures": 0,
+  "baseline_region_entries": 11677,
+  "covered_region_entries": 11677,
+  "baseline_semantic_targets": 5,
+  "covered_semantic_targets": 7,
+  "corpus_size": 2,
+  "complete": true,
+  "passed": true,
+  "outcome": "pass",
+  "storage_limits": {
+    "max_bytes": 2147483648,
+    "min_free_bytes": 536870912
+  },
+  "storage_usage": {
+    "used_bytes": 203560884,
+    "free_bytes": 21633265664
+  },
+  "storage_limited": false,
+  "stop_reason": null,
+  "detail": "The 3 guided cases passed, and the retained corpus holds 2 cases and 11677 region entries.",
+  "results": [
+    {
+      "index": 0,
+      "seed": 1,
+      "parent": null,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 11677,
+      "total_region_entries": 11677,
+      "new_semantic_targets": 5,
+      "total_semantic_targets": 5,
+      "bundle": "/private/tmp/guided-suite/round-robin-warm/corpus/case-000000",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 2746375,
+        "semantic_ns": 272958,
+        "replay_ns": 1509779792,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 27105918,
+            "worker_capture_ns": 37771749,
+            "worker_encode_ns": 14728419,
+            "worker_decode_ns": 6639251,
+            "merge_ns": 7987876,
+            "parent_capture_ns": 12722042,
+            "parent_encode_ns": 8586167,
+            "worker_payload_bytes": 385968
+          },
+          "decode_ns": 3094125,
+          "evaluate_ns": 2572000,
+          "write_ns": 283375
+        },
+        "report_ns": 411250,
+        "total_ns": 1538683208
+      }
+    },
+    {
+      "index": 1,
+      "seed": 2,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 0,
+      "total_region_entries": 11677,
+      "new_semantic_targets": 2,
+      "total_semantic_targets": 7,
+      "bundle": "/private/tmp/guided-suite/round-robin-warm/corpus/case-000001",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 2137541,
+        "semantic_ns": 236375,
+        "replay_ns": 175603583,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 23435918,
+            "worker_capture_ns": 37222416,
+            "worker_encode_ns": 18432502,
+            "worker_decode_ns": 6381791,
+            "merge_ns": 7657334,
+            "parent_capture_ns": 8448209,
+            "parent_encode_ns": 8572209,
+            "worker_payload_bytes": 386026
+          },
+          "decode_ns": 3104708,
+          "evaluate_ns": 2496166,
+          "write_ns": 272125
+        },
+        "report_ns": 381625,
+        "total_ns": 188573875
+      }
+    },
+    {
+      "index": 2,
+      "seed": 3,
+      "parent": 1,
+      "passed": true,
+      "outcome": "pass",
+      "retained": false,
+      "new_region_entries": 0,
+      "total_region_entries": 11677,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 7,
+      "bundle": null,
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 2337958,
+        "semantic_ns": 233417,
+        "replay_ns": 169623334,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 23321416,
+            "worker_capture_ns": 37220918,
+            "worker_encode_ns": 16196124,
+            "worker_decode_ns": 6373333,
+            "merge_ns": 7650209,
+            "parent_capture_ns": 8577041,
+            "parent_encode_ns": 10036584,
+            "worker_payload_bytes": 386026
+          },
+          "decode_ns": 3042083,
+          "evaluate_ns": 2503167,
+          "write_ns": 272250
+        },
+        "report_ns": 384250,
+        "total_ns": 180792791
+      }
+    }
+  ],
+  "build_cache": {
+    "key": "f1eca0db47c77819681332f45fd7ff2f36e87d5d50c87ee5426f7c0614c31078",
+    "status": "hit",
+    "directory": "/private/tmp/guided-suite/cache",
+    "binary_blake3": "b0635175bf5bb2ea75b856fc861fedcb54ea7f52275def3ace173a8f7b3a9e89",
+    "publication": "reused",
+    "corruption": null
+  },
+  "preparation": {
+    "input_scan_ns": 13673303250,
+    "lookup_ns": 7107494125,
+    "build_ns": 0,
+    "mapping_ns": 443360000,
+    "install_ns": 1871306000,
+    "total_ns": 23097658625
+  },
+  "decisions": "/private/tmp/guided-suite/round-robin-warm/decisions.json",
+  "timing": {
+    "total_ns": 25024709250,
+    "generation_ns": 7221874,
+    "semantic_ns": 742750,
+    "replay_ns": 1855006709,
+    "decode_ns": 9240916,
+    "evaluate_ns": 7571333,
+    "feedback_write_ns": 827750,
+    "report_ns": 1591126,
+    "counters": {
+      "worker_engine_ns": 73863252,
+      "worker_capture_ns": 112215083,
+      "worker_encode_ns": 49357045,
+      "worker_decode_ns": 19394375,
+      "merge_ns": 23295419,
+      "parent_capture_ns": 29747292,
+      "parent_encode_ns": 27194960,
+      "worker_payload_bytes": 1158020
+    }
+  }
+}

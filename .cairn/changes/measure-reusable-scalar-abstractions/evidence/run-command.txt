@@ -1,0 +1,31 @@
+Repository root: /workspace/git/compiler-lab
+Producer sources fetched outside the repository:
+  Stitch 350804b7b35807c78bd21c313785ae5152ae2985
+  Babble 115f920db52f124fd7247d1f80e811f3784e6896
+Build environment:
+  CARGO_HOME=/workspace/git/compiler-lab/.devenv/state/cargo
+  CARGO_TARGET_DIR=<temporary directory>/build-target/<producer>
+  CARGO_BUILD_JOBS=3
+  Stitch: rustc 1.99.0 (b940084d7 2026-09-28)
+  Babble: rustc 1.70.0 (90c541806 2023-05-31)
+Runtime environment for each producer invocation, set by the runner:
+  RAYON_NUM_THREADS=1 LC_ALL=C, RUST_LOG removed, 60 second timeout
+
+Exact command:
+python3 -m validation.scalar_library.run --out runs/scalar-library-live \
+  --stitch <temp>/build-target/stitch/release/compress 88473c15a0ac5435cf397f8bf2b3c0e821967cc69108fc11e60c7d513be36100 \
+  --babble <temp>/build-target/babble170/release/list c0f2a9007bd4cc6f1ba4771889d14ea2194a72a8e5921d58200115b0a9798fdf \
+  --compiler-lab target/compiler-lab-default 79d2bfeb972a98a09f59f493069c8328f67a7aecad0be663a1e21e98ed719d3c \
+  --alive-tv .tools/llvm-translation/bin/alive-tv d1822308f8d2877e973dd51f9194cbdb7efd233b898bfee5801d94abaeca572d
+
+Exact output:
+no-library: 241 holdout bytes (tie). Checked total: 241
+syntax-only: 147 holdout bytes (win). Checked total: 147
+equation-aware: 147 holdout bytes (win). Checked total: 147
+
+Harness change made before the retained run:
+  validation/scalar_library/producers.py now creates <work>/target for Babble.
+  Babble writes target/rec_expr and panics when the path is absent.
+  The first run failed with exit 101 at src/experiments.rs:578 for this reason.
+  The failed raw invocation is retained under failed-babble-without-target.
+No producer source file was changed.

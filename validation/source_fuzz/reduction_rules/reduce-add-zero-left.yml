@@ -1,0 +1,7 @@
+id: reduce-add-zero-left
+language: Rust
+severity: hint
+message: Remove a leading additive zero.
+rule:
+  pattern: 0 + $B
+fix: $B

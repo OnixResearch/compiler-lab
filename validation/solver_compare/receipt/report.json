@@ -1,0 +1,616 @@
+{
+  "actual_revision": "f7d782a3be46d6bb4b9792fe69a61db389ba1769",
+  "bootstrap_blake3": "9284ca58ef7075b2b1f9e88af450d4673ee8d01c03c2b8fc4aa81d925f6a36bc",
+  "checkout": "/workspace/git/compiler-lab/.tools/rust-src-nightly-8",
+  "controls": [],
+  "detail": "Every requested compiletest filter passed.",
+  "exclusions": [],
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "identity": {
+    "elapsed_ms": 7,
+    "exit_code": 0,
+    "status": "success",
+    "stderr": "",
+    "stderr_utf8": true,
+    "stdout": "f7d782a3be46d6bb4b9792fe69a61db389ba1769\n",
+    "stdout_utf8": true,
+    "termination": {
+      "schema": 1,
+      "state": {
+        "code": 0,
+        "kind": "exit"
+      }
+    }
+  },
+  "limitations": [
+    "The upstream harness owns directives and test expectations.",
+    "Only specific filters in the admitted suites are accepted. LLVM IR suites are not semantic oracles.",
+    "Each filter and optimization uses a new build directory. --force-rerun disables successful-test reuse.",
+    "Upstream directives can override optimization flags. The command records the requested optimization.",
+    "A file filter snapshots its parent directory. This retains auxiliary sources and expected result files.",
+    "Bootstrap can label an external stage0 compiler as LLVM. The explicit compiler arguments still select the requested backend.",
+    "The bootstrap download cache and Cargo home are private to this session. Network access can still occur.",
+    "The storage bound covers session files. External tool caches and checkout files are outside that bound.",
+    "The selected compiler must build this revision of bootstrap and compiletest. A version mismatch is not a pass.",
+    "Ignored tests do not count as passes. An empty harness result is unverified.",
+    "Bootstrap splits compiler arguments at whitespace. Such arguments are rejected before execution.",
+    "The adapter does not claim complete upstream coverage or an operating-system security sandbox."
+  ],
+  "outcome": "pass",
+  "passed": true,
+  "prerequisites": [],
+  "protocol_sources": [
+    "https://rustc-dev-guide.rust-lang.org/tests/running.html",
+    "https://rustc-dev-guide.rust-lang.org/tests/compiletest.html"
+  ],
+  "request": {
+    "backend": "rustc",
+    "daemon": "ra-jit",
+    "daemon_codegen": "cranelift",
+    "daemon_tools": ".tools/bin",
+    "exclusions": [],
+    "fixtures": [],
+    "gcc_backend": null,
+    "gcc_library": null,
+    "gcc_sysroot": null,
+    "llvm_config": ".tools/lane-tools/llvm-merged/bin/llvm-config",
+    "llvm_filecheck": ".tools/lane-tools/llvm/bin/FileCheck",
+    "max_storage_mib": 16384,
+    "min_free_mib": 1024,
+    "mode": "compiletest",
+    "optimizations": [
+      0,
+      2
+    ],
+    "python": null,
+    "release": false,
+    "rust_checkout": ".tools/rust-src-nightly-8",
+    "rust_revision": "f7d782a3be46d6bb4b9792fe69a61db389ba1769",
+    "solver_expect": "validation/solver_compare/manifest.json",
+    "suite_filters": [
+      "tests/ui/nll/polonius"
+    ],
+    "timeout_ms": 900000,
+    "toolchain": "nightly-2026-08-20"
+  },
+  "results": [
+    {
+      "build": "/private/tmp/sc-refresh.json/upstream/compiletest-default-O0-0",
+      "config": "/private/tmp/sc-refresh.json/upstream/compiletest-default-O0-0/bootstrap.toml",
+      "filter": "tests/ui/nll/polonius",
+      "mode": "default",
+      "optimization": 0,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 117354,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "error: tool 'git' not found\nBuilding bootstrap\nrunning: /workspace/git/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-08-20-aarch64-apple-darwin/bin/cargo build --jobs=default --manifest-path /workspace/git/compiler-lab/.tools/rust-src-nightly-8/src/bootstrap/Cargo.toml -Zroot-dir=/workspace/git/compiler-lab/.tools/rust-src-nightly-8 --color=never\n    Updating crates.io index\n Downloading crates ...\n  Downloaded typenum v1.17.0\n  Downloaded log v0.4.22\n  Downloaded find-msvc-tools v0.1.9\n  Downloaded generic-array v0.14.7\n  Downloaded version_check v0.9.5\n  Downloaded globset v0.4.15\n  Downloaded anstyle v1.0.10\n  Downloaded block-buffer v0.10.4\n  Downloaded fastrand v2.3.0\n  Downloaded same-file v1.0.6\n  Downloaded clap_lex v0.7.2\n  Downloaded opener v0.8.4\n  Downloaded quote v1.0.37\n  Downloaded itoa v1.0.11\n  Downloaded cmake v0.1.54\n  Downloaded digest v0.10.7\n  Downloaded walkdir v2.5.0\n  Downloaded cfg-if v1.0.0\n  Downloaded crypto-common v0.1.6\n  Downloaded home v0.5.12\n  Downloaded crossbeam-epoch v0.9.18\n  Downloaded serde_derive v1.0.215\n  Downloaded heck v0.5.0\n  Downloaded errno v0.3.14\n  Downloaded clap_derive v4.5.18\n  Downloaded crossbeam-utils v0.8.20\n  Downloaded crossbeam-deque v0.8.5\n  Downloaded clap_complete v4.5.37\n  Downloaded filetime v0.2.27\n  Downloaded cpufeatures v0.2.15\n  Downloaded getrandom v0.3.2\n  Downloaded unicode-ident v1.0.13\n  Downloaded serde v1.0.215\n  Downloaded shlex v1.3.0\n  Downloaded once_cell v1.20.2\n  Downloaded ryu v1.0.18\n  Downloaded ignore v0.4.23\n  Downloaded termcolor v1.4.1\n  Downloaded semver v1.0.23\n  Downloaded xz2 v0.1.7\n  Downloaded proc-macro2 v1.0.89\n  Downloaded sha2 v0.10.8\n  Downloaded toml v0.5.11\n  Downloaded memchr v2.7.6\n  Downloaded bitflags v2.6.0\n  Downloaded tar v0.4.46\n  Downloaded tempfile v3.27.0\n  Downloaded clap v4.5.20\n  Downloaded cc v1.2.62\n  Downloaded serde_json v1.0.132\n  Downloaded clap_builder v4.5.20\n  Downloaded aho-corasick v1.1.3\n  Downloaded syn v2.0.87\n  Downloaded object v0.39.1\n  Downloaded regex-syntax v0.8.5\n  Downloaded bstr v1.10.0\n  Downloaded rustix v1.1.4\n  Downloaded regex-automata v0.4.9\n  Downloaded lzma-sys v0.1.20\n  Downloaded libc v0.2.186\n  Downloaded pkg-config v0.3.31\n   Compiling libc v0.2.186\n   Compiling proc-macro2 v1.0.89\n   Compiling memchr v2.7.6\n   Compiling unicode-ident v1.0.13\n   Compiling typenum v1.17.0\n   Compiling version_check v0.9.5\n   Compiling cfg-if v1.0.0\n   Compiling shlex v1.3.0\n   Compiling find-msvc-tools v0.1.9\n   Compiling crossbeam-utils v0.8.20\n   Compiling rustix v1.1.4\n   Compiling pkg-config v0.3.31\n   Compiling getrandom v0.3.2\n   Compiling cc v1.2.62\n   Compiling generic-array v0.14.7\n   Compiling serde v1.0.215\n   Compiling aho-corasick v1.1.3\n   Compiling lzma-sys v0.1.20\n   Compiling regex-syntax v0.8.5\n   Compiling bitflags v2.6.0\n   Compiling heck v0.5.0\n   Compiling clap_lex v0.7.2\n   Compiling anstyle v1.0.10\n   Compiling regex-automata v0.4.9\n   Compiling bstr v1.10.0\n   Compiling semver v1.0.23\n   Compiling serde_json v1.0.132\n   Compiling quote v1.0.37\n   Compiling crossbeam-epoch v0.9.18\n   Compiling errno v0.3.14\n   Compiling clap_builder v4.5.20\n   Compiling object v0.39.1\n   Compiling same-file v1.0.6\n   Compiling log v0.4.22\n   Compiling once_cell v1.20.2\n   Compiling syn v2.0.87\n   Compiling fastrand v2.3.0\n   Compiling crossbeam-deque v0.8.5\n   Compiling walkdir v2.5.0\n   Compiling globset v0.4.15\n   Compiling crypto-common v0.1.6\n   Compiling block-buffer v0.10.4\n   Compiling cpufeatures v0.2.15\n   Compiling clap_derive v4.5.18\n   Compiling filetime v0.2.27\n   Compiling bootstrap v0.0.0 (/workspace/git/compiler-lab/.tools/rust-src-nightly-8/src/bootstrap)\n   Compiling ryu v1.0.18\n   Compiling itoa v1.0.11\n   Compiling ignore v0.4.23\n   Compiling digest v0.10.7\n   Compiling tempfile v3.27.0\n   Compiling serde_derive v1.0.215\n   Compiling clap v4.5.20\n   Compiling tar v0.4.46\n   Compiling toml v0.5.11\n   Compiling sha2 v0.10.8\n   Compiling shim_utils v0.0.0 (/workspace/git/compiler-lab/.tools/rust-src-nightly-8/src/shim_utils)\n   Compiling cmake v0.1.54\n   Compiling opener v0.8.4\n   Compiling clap_complete v4.5.37\n   Compiling xz2 v0.1.7\n   Compiling termcolor v1.4.1\n   Compiling home v0.5.12\n   Compiling build_helper v0.1.0 (/workspace/git/compiler-lab/.tools/rust-src-nightly-8/src/build_helper)\n    Finished `dev` profile [unoptimized] target(s) in 22.82s\nrunning: /private/tmp/sc-refresh.json/upstream/compiletest-default-O0-0/bootstrap/debug/bootstrap test --stage=0 --config /private/tmp/sc-refresh.json/upstream/compiletest-default-O0-0/bootstrap.toml --build-dir /private/tmp/sc-refresh.json/upstream/compiletest-default-O0-0 --jobs=1 --force-rerun --color=never --verbose tests/ui/nll/polonius --compiletest-rustc-args -Clinker=/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc --compiletest-rustc-args -Copt-level=0\nerror: tool 'git' not found\nRemoving sysroot /private/tmp/sc-refresh.json/upstream/compiletest-default-O0-0/aarch64-apple-darwin/stage0-sysroot/lib/rustlib/aarch64-apple-darwin/lib to avoid caching bugs\n    Updating crates.io index\n Downloading crates ...\n  Downloaded clap v4.6.1\n  Downloaded diff v0.1.13\n  Downloaded clap_lex v1.1.0\n  Downloaded camino v1.2.1\n  Downloaded anstyle-lossy v1.1.4\n  Downloaded cfg-if v1.0.4\n  Downloaded unified-diff v0.2.1\n  Downloaded utf8parse v0.2.2\n  Downloaded anstyle-svg v0.1.11\n  Downloaded bitflags v2.10.0\n  Downloaded equivalent v1.0.2\n  Downloaded matchers v0.2.0\n  Downloaded utf8-width v0.1.7\n  Downloaded scopeguard v1.2.0\n  Downloaded lazy_static v1.5.0\n  Downloaded itoa v1.0.15\n  Downloaded anstyle-parse v0.2.7\n  Downloaded crossbeam-deque v0.8.6\n  Downloaded anstyle v1.0.13\n  Downloaded html-escape v0.2.13\n  Downloaded crossbeam-epoch v0.9.20\n  Downloaded colored v3.1.1\n  Downloaded either v1.15.0\n  Downloaded lock_api v0.4.14\n  Downloaded thiserror-impl v1.0.69\n  Downloaded thiserror v1.0.69\n  Downloaded glob v0.3.3\n  Downloaded nu-ansi-term v0.50.3\n  Downloaded pin-project-lite v0.2.16\n  Downloaded quote v1.0.45\n  Downloaded rustfix v0.8.7\n  Downloaded clap_derive v4.6.1\n  Downloaded crossbeam-utils v0.8.21\n  Downloaded tempfile v3.23.0\n  Downloaded thread_local v1.1.9\n  Downloaded semver v1.0.27\n  Downloaded once_cell v1.21.3\n  Downloaded smallvec v1.15.1\n  Downloaded ryu v1.0.20\n  Downloaded tracing-core v0.1.36\n  Downloaded proc-macro2 v1.0.106\n  Downloaded unicode-ident v1.0.24\n  Downloaded parking_lot_core v0.9.12\n  Downloaded tracing-attributes v0.1.31\n  Downloaded parking_lot v0.12.5\n  Downloaded serde_core v1.0.228\n  Downloaded getrandom v0.3.3\n  Downloaded rayon-core v1.13.0\n  Downloaded serde v1.0.228\n  Downloaded serde_derive v1.0.228\n  Downloaded sharded-slab v0.1.7\n  Downloaded indexmap v2.14.0\n  Downloaded memchr v2.8.0\n  Downloaded hashbrown v0.17.1\n  Downloaded clap_builder v4.6.0\n  Downloaded aho-corasick v1.1.4\n  Downloaded rayon v1.11.0\n  Downloaded regex v1.12.2\n  Downloaded serde_json v1.0.145\n  Downloaded tracing-subscriber v0.3.23\n  Downloaded unicode-width v0.2.2\n  Downloaded syn v2.0.117\n  Downloaded regex-syntax v0.8.8\n  Downloaded rustix v1.1.2\n  Downloaded tracing v0.1.44\n  Downloaded regex-automata v0.4.13\n  Downloaded libc v0.2.183\n   Compiling proc-macro2 v1.0.106\n   Compiling unicode-ident v1.0.24\n   Compiling quote v1.0.45\n   Compiling syn v2.0.117\n   Compiling libc v0.2.183\n   Compiling memchr v2.8.0\n   Compiling cfg-if v1.0.4\n   Compiling once_cell v1.21.3\n   Compiling serde_core v1.0.228\n   Compiling crossbeam-utils v0.8.21\n   Compiling crossbeam-epoch v0.9.20\n   Compiling aho-corasick v1.1.4\n   Compiling anstyle v1.0.13\n   Compiling regex-syntax v0.8.8\n   Compiling parking_lot_core v0.9.12\n   Compiling rustix v1.1.2\n   Compiling getrandom v0.3.3\n   Compiling regex-automata v0.4.13\n   Compiling tracing-core v0.1.36\n   Compiling errno v0.3.14\n   Compiling tracing-attributes v0.1.31\n   Compiling pin-project-lite v0.2.16\n   Compiling thiserror v1.0.69\n   Compiling smallvec v1.15.1\n   Compiling serde_json v1.0.145\n   Compiling rayon-core v1.13.0\n   Compiling serde v1.0.228\n   Compiling scopeguard v1.2.0\n   Compiling bitflags v2.10.0\n   Compiling lock_api v0.4.14\n   Compiling tracing v0.1.44\n   Compiling crossbeam-deque v0.8.6\n   Compiling thiserror-impl v1.0.69\n   Compiling serde_derive v1.0.228\n   Compiling utf8-width v0.1.7\n   Compiling utf8parse v0.2.2\n   Compiling heck v0.5.0\n   Compiling clap_lex v1.1.0\n   Compiling ryu v1.0.20\n   Compiling itoa v1.0.15\n   Compiling lazy_static v1.5.0\n   Compiling camino v1.2.1\n   Compiling fastrand v2.3.0\n   Compiling tempfile v3.23.0\n   Compiling sharded-slab v0.1.7\n   Compiling clap_builder v4.6.0\n   Compiling clap_derive v4.6.1\n   Compiling anstyle-parse v0.2.7\n   Compiling html-escape v0.2.13\n   Compiling parking_lot v0.12.5\n   Compiling matchers v0.2.0\n   Compiling anstyle-lossy v1.1.4\n   Compiling thread_local v1.1.9\n   Compiling either v1.15.0\n   Compiling nu-ansi-term v0.50.3\n   Compiling same-file v1.0.6\n   Compiling hashbrown v0.17.1\n   Compiling equivalent v1.0.2\n   Compiling diff v0.1.13\n   Compiling unicode-width v0.2.2\n   Compiling anstyle-svg v0.1.11\n   Compiling unified-diff v0.2.1\n   Compiling indexmap v2.14.0\n   Compiling walkdir v2.5.0\n   Compiling tracing-subscriber v0.3.23\n   Compiling rayon v1.11.0\n   Compiling rustfix v0.8.7\n   Compiling clap v4.6.1\n   Compiling shim_utils v0.0.0 (/workspace/git/compiler-lab/.tools/rust-src-nightly-8/src/shim_utils)\n   Compiling regex v1.12.2\n   Compiling semver v1.0.27\n   Compiling miropt-test-tools v0.1.0 (/workspace/git/compiler-lab/.tools/rust-src-nightly-8/src/tools/miropt-test-tools)\n   Compiling home v0.5.12\n   Compiling glob v0.3.3\n   Compiling colored v3.1.1\n   Compiling build_helper v0.1.0 (/workspace/git/compiler-lab/.tools/rust-src-nightly-8/src/build_helper)\n   Compiling compiletest v0.0.0 (/workspace/git/compiler-lab/.tools/rust-src-nightly-8/src/tools/compiletest)\n    Finished `release` profile [optimized] target(s) in 1m 27s\nBuild completed successfully in 0:01:57\n",
+        "stderr_utf8": true,
+        "stdout": "",
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "stdout": "/private/tmp/sc-refresh.json/upstream/compiletest-default-O0-0/bootstrap.stdout",
+      "summaries": [
+        {
+          "failed": 0,
+          "filtered_out": 21972,
+          "ignored": 0,
+          "passed": 84
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "solver_comparison": {
+    "cells": [
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/filtering-lending-iterator-issue-92985.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=off"
+            ],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/iterating-updating-mutref.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=off"
+            ],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/location-insensitive-constraints-issue-70044.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=off"
+            ],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/nll-legacy-unnecessary-error.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=off"
+            ],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/nll-problem-case-2-issue-92038.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=off"
+            ],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/nll-problem-case-3-issue-112087.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=off"
+            ],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/nll-problem-case-3-issue-123839.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=off"
+            ],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/nll-problem-case-3-issue-124070.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=off"
+            ],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/nll-problem-case-3-issue-51526.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=off"
+            ],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": false,
+        "filter": "tests/ui/nll/polonius/polonius-smoke-test.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": false,
+        "filter": "tests/ui/nll/polonius/subset-relations.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": true,
+        "filter": "tests/ui/nll/polonius/flow-sensitive-invariance.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=legacy"
+            ],
+            "observed": "ok",
+            "revision": "legacy"
+          },
+          {
+            "classification": "rejected",
+            "flags": [],
+            "observed": "ok",
+            "revision": "nll"
+          },
+          {
+            "classification": "rejected",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": false,
+        "filter": "tests/ui/nll/polonius/assignment-kills-loans.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius_next"
+          }
+        ]
+      },
+      {
+        "acceptance_difference": false,
+        "filter": "tests/ui/nll/polonius/call-kills-loans.rs",
+        "matched": true,
+        "reasons": [],
+        "revisions": [
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius"
+            ],
+            "observed": "ok",
+            "revision": "polonius"
+          },
+          {
+            "classification": "accepted",
+            "flags": [
+              "-Z",
+              "polonius=next"
+            ],
+            "observed": "ok",
+            "revision": "polonius_next"
+          }
+        ]
+      }
+    ],
+    "manifest": "validation/solver_compare/manifest.json",
+    "matched": true
+  },
+  "source_origins": "upstream-source-origins.json",
+  "status": {
+    "elapsed_ms": 497,
+    "exit_code": 0,
+    "status": "success",
+    "stderr": "",
+    "stderr_utf8": true,
+    "stdout": "",
+    "stdout_utf8": true,
+    "termination": {
+      "schema": 1,
+      "state": {
+        "code": 0,
+        "kind": "exit"
+      }
+    }
+  },
+  "suite_profiles": [
+    {
+      "debugger": false,
+      "evidence": "compile-fail",
+      "filecheck": false,
+      "llvm_config": false,
+      "profiler": false,
+      "suite": "ui"
+    }
+  ],
+  "toolchain": {
+    "cargo": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-08-20-aarch64-apple-darwin/bin/cargo",
+    "cargo_blake3": "4fc41fb0e172f11d512ed66b75dfa5042cf659453ebd95dae72a4bd82c620ca1",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "host": "aarch64-apple-darwin",
+    "linker": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "name": "nightly-2026-08-20",
+    "rustc": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-08-20-aarch64-apple-darwin/bin/rustc",
+    "rustc_blake3": "6a3e70c4759f642e17409195b93c7fa3281c898f1bcf82a643ef8e3175e0af7e",
+    "sysroot": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-08-20-aarch64-apple-darwin",
+    "tool_paths": [
+      "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-08-20-aarch64-apple-darwin/bin",
+      "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin"
+    ],
+    "version": "rustc 1.100.0-nightly (f7d782a3b 2026-08-19)\nbinary: rustc\ncommit-hash: f7d782a3be46d6bb4b9792fe69a61db389ba1769\ncommit-date: 2026-08-19\nhost: aarch64-apple-darwin\nrelease: 1.100.0-nightly\nLLVM version: 23.1.0\n"
+  }
+}

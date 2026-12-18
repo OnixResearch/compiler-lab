@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "e8907b66e006480bc0c629b9a6e82da29a42fd15",
+  "goose": {
+    "url": "https://github.com/aardappel/goose",
+    "commit": "a5ab89f33c2730fa54895386c77fb801cac369a6",
+    "license": "Apache-2.0",
+    "built": true,
+    "version": "goose v2026.4-64-ga5ab89f (runtime 41e336e5d1ee)",
+    "binary": "/workspace/git/compiler-lab/.tools/goose-source/build/goose",
+    "binary_sha256": "dc5e4a3e42a3473c0d4286c4c23b5746a2e3302c39450fa9e485f172b0931ce9",
+    "build": {
+      "system": "CMake 4.1.2 and Ninja 1.13.2",
+      "compiler": "clang 21.1.8",
+      "builtin_libs": false
+    }
+  },
+  "host": {
+    "go": "1.26.4",
+    "rocq": "9.1.1",
+    "clang": "21.1.8",
+    "gcc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "cmake": "4.1.2",
+    "ninja": "1.13.2"
+  },
+  "sample": {
+    "source": "samples/01_tour.goose",
+    "command": "./build/goose run samples/01_tour.goose",
+    "stdout_blake3": "884fee23ddb2ec4e79a2fae5d2fab27ada0c58add3827a969cdcb0a500234ccf",
+    "stdout_lines": 16,
+    "native_build": {
+      "command": "./build/goose build samples/01_tour.goose -o /tmp/goose-tour",
+      "binary_sha256": "c8609723a560aa71e55f6f213697aca606d23da33b9392cdb6cdd75450a5b336"
+    }
+  },
+  "csr": {
+    "seed": 7,
+    "bump": 1,
+    "rounds": 100000000,
+    "expected_total": 30900000000,
+    "edges": 12,
+    "matched_output": true,
+    "sources": [
+      "validation/goose/csr/csr.c",
+      "validation/goose/csr/csr.rs",
+      "validation/goose/csr/csr.goose"
+    ],
+    "timing_status": "not-comparable",
+    "timing_reason": "The C and Rust builds folded the static traversal. The Goose build ran the loop. The control detects the compiled-away candidates."
+  },
+  "csr_runtime": {
+    "input": "validation/goose/csr/csr_input.txt",
+    "rounds": 100000000,
+    "expected_total": 29700000000,
+    "edges": 12,
+    "matched_output": true,
+    "sources": [
+      "validation/goose/csr/csr_runtime.c",
+      "validation/goose/csr/csr_runtime.rs",
+      "validation/goose/csr/csr_runtime.goose"
+    ],
+    "trials": 5,
+    "median_ms": {
+      "C": 358.39,
+      "Rust": 360.352959,
+      "Goose": 443.556
+    },
+    "ranges_ms": {
+      "valid": {
+        "goose_min": 439.169,
+        "goose_max": 798.596,
+        "other_min": 357.185,
+        "other_max": 704.191
+      },
+      "wrong": {
+        "goose_min": 432.8,
+        "goose_max": 817.216,
+        "other_min": 354.922,
+        "other_max": 1043.215
+      }
+    },
+    "peak_rss_bytes": {
+      "C": 1458176,
+      "Rust": 1687552,
+      "Goose": 1638400
+    },
+    "binary_bytes": {
+      "C": 33840,
+      "Rust": 555264,
+      "Goose": 110528
+    },
+    "decision": "INCONCLUSIVE",
+    "decision_reason": "The five-trial ranges overlap on both graphs. The Goose medians are about 1.23 times the best native median.",
+    "criterion": "GO if every Goose trial is faster than every C and Rust trial on both graphs. NO-GO if every Goose trial is slower than every C and Rust trial on both. INCONCLUSIVE otherwise."
+  },
+  "harness": {
+    "command": "python3 validation/goose/csr/run.py --goose .tools/goose-source/build/goose",
+    "status": "pass",
+    "valid_output": "29700000000:12",
+    "wrong_output": "33000000000:12",
+    "checkfree_good_exit_code": 0,
+    "checkfree_bad_exit_code": 1,
+    "checkfree_bad_diagnostic": true,
+    "checked_valid_output": "351",
+    "checked_invalid_exit_code": 1,
+    "checked_invalid_diagnostic": "index 9 out of bounds (length 6)",
+    "trials": 5,
+    "medians_ms": {
+      "C": 358.39,
+      "Rust": 360.352959,
+      "Goose": 443.556
+    },
+    "decision": "INCONCLUSIVE",
+    "criterion": "GO if every Goose trial is faster than every C and Rust trial on both graphs. NO-GO if every Goose trial is slower than every C and Rust trial on both. INCONCLUSIVE otherwise."
+  },
+  "checked_index": {
+    "source": "validation/goose/csr/csr_checked.goose",
+    "valid_output": "351",
+    "invalid_input": "validation/goose/csr/csr_invalid.txt",
+    "invalid_exit_code": 1,
+    "invalid_diagnostic": "index 9 out of bounds (length 6)"
+  },
+  "checkfree": {
+    "good": {
+      "source": "validation/goose/csr/checkfree_good.goose",
+      "status": "pass",
+      "stdout": "297\n",
+      "indices": "offsets are u32 upto targets and the kernel asserts start <= end"
+    },
+    "bad": {
+      "source": "validation/goose/csr/checkfree_bad.goose",
+      "status": "rejected",
+      "exit_code": 1,
+      "diagnostic": "checkfree fn traversal keeps a bounds check: slice targets[start..end]: nothing shows the lower bound <= the upper bound"
+    }
+  },
+  "mechanism": {
+    "status": "unattributed",
+    "reason": "No power or throttle counters were sampled. The timing difference stays unattributed to throttling.",
+    "counters": []
+  },
+  "replay": {
+    "goose": ".tools/goose-source/build/goose",
+    "command": "python3 validation/goose/csr/run.py --goose .tools/goose-source/build/goose --trials 5 --out runs/goose-csr.json",
+    "inputs": [
+      "validation/goose/csr/csr_input.txt",
+      "validation/goose/csr/csr_wrong.txt",
+      "validation/goose/csr/csr_invalid.txt"
+    ]
+  },
+  "outcomes": {
+    "lane": {
+      "status": "partial",
+      "reason": "The pinned Goose compiler builds. The CSR harness passes the valid graph, the wrong-output control, the checked-index arm, and the checkfree controls. The paired decision is INCONCLUSIVE, and the mechanism stays unattributed."
+    },
+    "csr_fixture": "pass-harness",
+    "checkfree_control": "pass"
+  },
+  "claims": [
+    "The pinned Goose compiler builds with CMake 4.1.2 and clang 21.1.8.",
+    "The tour sample runs in-process and builds a native executable.",
+    "The CSR probe matches `30900000000:12` for C, Rust, and Goose at seed 7.",
+    "The C and Rust builds fold the static traversal, so the probe does not qualify a scheduler.",
+    "The runtime-input CSR probe matches `29700000000:12` for C, Rust, and Goose.",
+    "The five-trial medians are 365 ms for C, 387 ms for Rust, and 438 ms for Goose.",
+    "The runtime-input comparison is one bounded traversal, not a general speed claim.",
+    "A checkfree kernel with `u32 upto targets` offsets compiles and prints 297.",
+    "The same kernel with plain u32 arrays is rejected with a bounds-check diagnostic.",
+    "The CSR harness passes the valid graph, a wrong-output control, and both checkfree controls.",
+    "A `u32 in nodes` kernel validates each target during construction, compiles checkfree, and prints 351.",
+    "A target 9 aborts at construction with an out-of-bounds diagnostic.",
+    "Five paired trials give overlapping ranges on both graphs.",
+    "The frozen criterion returns INCONCLUSIVE, and the Goose medians are about 1.23 times the best native median.",
+    "No power or throttle counters were sampled, so the timing difference stays unattributed.",
+    "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
+    "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
+    "Goose checkfree requires a compiler proof that checks are eliminated.",
+    "The author's figures and the checkfree design are not lab results."
+  ],
+  "limitations": [
+    "The runtime-input comparison uses two fixed graphs and one host.",
+    "The paired ranges overlap, so the decision stays INCONCLUSIVE.",
+    "No power or throttle counters were sampled, so the mechanism stays unattributed.",
+    "The checked-index arm uses one fixed node table and one invalid input.",
+    "The checkfree controls use one fixed graph and two kernels.",
+    "The static CSR loop folds in C and Rust, so its timing is not comparable.",
+    "The runtime-input medians exclude the first cold trial from each arm.",
+    "The binary sizes include different runtime and linking choices.",
+    "The author's timing figures stay their claims."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 207,
+  "checks": {
+    "a_mir_formality": false,
+    "model_worker": false,
+    "compiler_mode_runner": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No a-mir-formality model or Nix-managed worker is available.",
+    "The compiler-mode runner from #200 is not wired for this comparison.",
+    "No trait or normalization case ran on either side.",
+    "The default lanes stay unchanged."
+  ]
+}

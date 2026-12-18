@@ -1,0 +1,5 @@
+{
+  "precondition": "\\x y:int64. T",
+  "predicate": "\\x y r:int64. val r < 18446744073709551616",
+  "proof": []
+}

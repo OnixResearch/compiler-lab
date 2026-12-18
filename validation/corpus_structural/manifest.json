@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "projects": [
+    {
+      "name": "structural-features",
+      "origin": "compiler-lab authored corpus fixture",
+      "source": {
+        "kind": "snapshot",
+        "path": "project",
+        "blake3": "fd45ffde49a5cc9152b16d955d38df0089de0bd3c79029e3b8ce0e39285007a0"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "afbe01a10cc4da96a2d514125d9553e735babd80bfbb395b0602ee4b96fd0306",
+      "manifest": "Cargo.toml",
+      "feature_profile": {
+        "name": "rust-source-features-v1",
+        "rules": "rules",
+        "requires": [
+          "feature-cast",
+          "feature-generic-function",
+          "feature-macro-invocation",
+          "feature-nested-loop",
+          "feature-shift"
+        ],
+        "max_files": 32,
+        "max_matches": 64,
+        "edit": {
+          "rule": "remove-redundant-parens"
+        }
+      },
+      "expected_reference": "success"
+    }
+  ]
+}

@@ -1,0 +1,334 @@
+{
+  "schema": 1,
+  "profile": "leanprover/lean4:v4.35.0",
+  "format": "3.1.0",
+  "cases": [
+    {
+      "id": "function-eta-positive",
+      "category": "function-eta",
+      "kind": "positive",
+      "source": "etaFunction.lean",
+      "declarations": [
+        "etaFunction"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "A function and its eta expansion are definitionally equal."
+    },
+    {
+      "id": "structure-eta-positive",
+      "category": "structure-eta",
+      "kind": "positive",
+      "source": "etaStructure.lean",
+      "declarations": [
+        "etaStructure"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "A parameterized structure reconstructs from its projections."
+    },
+    {
+      "id": "function-eta-negative",
+      "category": "function-eta",
+      "kind": "negative",
+      "source": "etaFunction.lean",
+      "mutation": "rename-theorem",
+      "declarations": [
+        "etaFunctionMutant"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The renamed theorem has no kernel declaration."
+    },
+    {
+      "id": "structure-eta-negative",
+      "category": "structure-eta",
+      "kind": "negative",
+      "source": "etaStructure.lean",
+      "mutation": "rename-theorem",
+      "declarations": [
+        "etaStructureMutant"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The renamed theorem has no kernel declaration."
+    },
+    {
+      "id": "binder-positive",
+      "category": "binder-substitution",
+      "kind": "positive",
+      "source": "binder.lean",
+      "declarations": [
+        "binderPositive"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "Nested shadowing picks the innermost binder."
+    },
+    {
+      "id": "binder-negative",
+      "category": "binder-substitution",
+      "kind": "negative",
+      "source": "binder.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "binderPositive"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The theorem type is its proof term."
+    },
+    {
+      "id": "universe-positive",
+      "category": "universe-levels",
+      "kind": "positive",
+      "source": "universe.lean",
+      "declarations": [
+        "universePositive"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "imax u 0 reduces to 0 for a symbolic level."
+    },
+    {
+      "id": "universe-negative",
+      "category": "universe-levels",
+      "kind": "negative",
+      "source": "universe.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "universePositive"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The theorem type is its proof term."
+    },
+    {
+      "id": "proof-irrelevance-positive",
+      "category": "proof-irrelevance",
+      "kind": "positive",
+      "source": "proofIrrelevance.lean",
+      "declarations": [
+        "proofIrrelevancePositive"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "Any two proofs of one proposition are equal."
+    },
+    {
+      "id": "proof-irrelevance-negative",
+      "category": "proof-irrelevance",
+      "kind": "negative",
+      "source": "proofIrrelevance.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "proofIrrelevancePositive"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The theorem type is its proof term."
+    },
+    {
+      "id": "inductive-positive",
+      "category": "inductive-declarations",
+      "kind": "positive",
+      "source": "inductive.lean",
+      "declarations": [
+        "inductivePositive"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "A two-constructor inductive type; the theorem closure carries it."
+    },
+    {
+      "id": "inductive-negative",
+      "category": "inductive-declarations",
+      "kind": "negative",
+      "source": "inductive.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "inductivePositive"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "A two-constructor inductive type; the theorem closure carries it."
+    },
+    {
+      "id": "application-saturating-counter-positive",
+      "category": "application-saturating-counter",
+      "kind": "positive",
+      "source": "applicationSaturating.lean",
+      "declarations": [
+        "satAdd_capped"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The capped sum matches the minimum of the sum and the maximum word."
+    },
+    {
+      "id": "application-saturating-counter-negative",
+      "category": "application-saturating-counter",
+      "kind": "negative",
+      "source": "applicationSaturating.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "satAdd_capped"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns the theorem statement into its proof term."
+    },
+    {
+      "id": "application-slice-range-positive",
+      "category": "application-slice-range",
+      "kind": "positive",
+      "source": "applicationSlice.lean",
+      "declarations": [
+        "boundedEnd_fits",
+        "boundedEnd_wraps",
+        "boundedEnd_over"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The three branches pin the valid end and the two rejection sentinels."
+    },
+    {
+      "id": "application-slice-range-negative",
+      "category": "application-slice-range",
+      "kind": "negative",
+      "source": "applicationSlice.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "boundedEnd_fits",
+        "boundedEnd_wraps",
+        "boundedEnd_over"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns a theorem statement into its proof term."
+    },
+    {
+      "id": "application-packed-fields-positive",
+      "category": "application-packed-fields",
+      "kind": "positive",
+      "source": "applicationPacked.lean",
+      "declarations": [
+        "pack_high",
+        "pack_low",
+        "pack_bounded"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The high and low decoders recover the masked fields, and the packed word fits 64 bits."
+    },
+    {
+      "id": "application-packed-fields-negative",
+      "category": "application-packed-fields",
+      "kind": "negative",
+      "source": "applicationPacked.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "pack_high",
+        "pack_low",
+        "pack_bounded"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns a theorem statement into its proof term."
+    },
+    {
+      "id": "application-signed-scale-positive",
+      "category": "application-signed-scale",
+      "kind": "positive",
+      "source": "applicationSignedScale.lean",
+      "declarations": [
+        "scaleWord_eq_fdiv"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The arithmetic shift equals floor division of the two's-complement value."
+    },
+    {
+      "id": "application-signed-scale-negative",
+      "category": "application-signed-scale",
+      "kind": "negative",
+      "source": "applicationSignedScale.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "scaleWord_eq_fdiv"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns the theorem statement into its proof term."
+    },
+    {
+      "id": "application-mix64-positive",
+      "category": "application-mix64",
+      "kind": "positive",
+      "source": "applicationMix.lean",
+      "declarations": [
+        "mix_matches_spec"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The 64-bit finalizer matches the explicit wrapping specification. No cryptographic-strength claim."
+    },
+    {
+      "id": "application-mix64-negative",
+      "category": "application-mix64",
+      "kind": "negative",
+      "source": "applicationMix.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "mix_matches_spec"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns the theorem statement into its proof term."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+[38;5;4;1m**********[0m
+[38;5;4;1m* Stitch *[0m
+[38;5;4;1m**********[0m
+Programs:
+	 num: 8
+	 max cost: 908
+	 max depth: 9
+[38;5;4;1m
+=======Iteration 0=======[0m
+num_paths_to_node(): 0ms
+associate_tasks() and other task stuff: 0ms
+num unique tasks: 8
+num unique programs: 8
+cost_of_node structs: 0ms
+get_zippers(): 0ms
+29 zips
+arg_of_zid_node size: 29
+Tracking setup: 0ms
+ran analyses: 0ms
+arity 0: 0ms
+got 5 arity zero inventions
+built SharedData: 0ms
+TOTAL PREP: 0ms
+running pattern search...
+TOTAL SEARCH: 0ms
+TOTAL PREP + SEARCH: 0ms
+Stats { worklist_steps: 175, finished: 4, calc_final_utility: 52, calc_unargcap: 8, donelist_push: 4, azero_calc_util: 12, azero_calc_unargcap: 10, upper_bound_fired: 11, free_vars_fired: 0, single_use_fired: 140, single_task_fired: 26, useless_abstract_fired: 59, force_multiuse_fired: 0 }
+Cost before: 5648
+0: utility: 1414 | final_cost: 3628 | 1.56x | uses: 4 | body: [fn_0 arity=1: (u64Xor (u64Mul (u64Add #0 word17) word8) word31)]
+post processing: 0ms
+Chose Invention fn_0: utility: 1414 | final_cost: 3628 | 1.56x | uses: 4 | body: [fn_0 arity=1: (u64Xor (u64Mul (u64Add #0 word17) word8) word31)]
+[38;5;4;1m
+=======Compression Summary=======[0m
+Found 1 inventions
+Cost Improvement: (1.56x better) 5648 -> 3628
+[38;5;4mfn_0[0m (1.56x wrt orig): utility: 1414 | final_cost: 3628 | 1.56x | uses: 4 | body: [fn_0 arity=1: (u64Xor (u64Mul (u64Add #0 word17) word8) word31)]
+Time: 0ms
+Wrote to "native.json"

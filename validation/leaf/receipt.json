@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "issue": 240,
+  "repository": "https://github.com/sfu-rsl/leaf",
+  "checks": {
+    "leafc": false,
+    "leafc_package": false,
+    "rustc_public_extractor": true,
+    "upstream_issue_197": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No leafc binary or Nix package is available.",
+    "Issue #197 remains open, so the effect facts are incomplete.",
+    "No instrumented or ordinary execution ran.",
+    "The default lanes stay unchanged."
+  ]
+}

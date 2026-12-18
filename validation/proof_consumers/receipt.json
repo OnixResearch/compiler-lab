@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "issue": [73, 77, 78, 79, 80, 86],
+  "checks": {
+    "consumers": false,
+    "spec_quality": false,
+    "verus_hol": false,
+    "buffer_proofs": false,
+    "loop_proofs": false,
+    "tensor_campaign": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No family-specific proof consumer exists.",
+    "No specification-quality or vacuity workflow ran.",
+    "No all-input Verus/HOL correspondence ran.",
+    "No buffer or loop proof generalization ran.",
+    "No tensor conformance campaign ran.",
+    "The default lanes stay unchanged."
+  ]
+}

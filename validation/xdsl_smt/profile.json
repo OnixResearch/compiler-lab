@@ -1,0 +1,43 @@
+{
+  "schema": "compiler-lab.xdsl-smt-profile/v1",
+  "release": {
+    "repository": "https://github.com/opencompl/xdsl-smt",
+    "commit": "dd30235009046929c7e8a17f4b2000e375296566",
+    "xdsl": "0.48.3",
+    "z3": "4.15.1.0"
+  },
+  "relation": "refinement",
+  "operations": ["arith.addi", "arith.subi", "arith.divsi", "arith.fptosi"],
+  "types": {"i8": 8, "i32": 32, "i64": 64},
+  "attributes": ["value", "overflowFlags"],
+  "definedness": "xdsl-smt UB and poison model",
+  "pairs": [
+    {"name": "identity-i32", "before": "fixtures/pair-before.xdsl", "after": "fixtures/pair-after.xdsl", "expected": "unsat"},
+    {"name": "simplify-i32", "before": "fixtures/pair-simplify-before.xdsl", "after": "fixtures/pair-simplify-after.xdsl", "expected": "unsat"},
+    {"name": "wrong-i32", "before": "fixtures/pair-before.xdsl", "after": "fixtures/pair-wrong.xdsl", "expected": "sat", "witness": {"input": [1, 1], "before": "add", "after": "a"}},
+    {"name": "identity-i8", "before": "fixtures/pair-i8-before.xdsl", "after": "fixtures/pair-i8-after.xdsl", "expected": "unsat"},
+    {"name": "identity-i64", "before": "fixtures/pair-i64-before.xdsl", "after": "fixtures/pair-i64-after.xdsl", "expected": "unsat"},
+    {"name": "wrong-width", "before": "fixtures/pair-before.xdsl", "after": "fixtures/pair-i64-after.xdsl", "expected": "rejected"}
+  ],
+  "pdl": [
+    {"name": "pdl-valid-addi", "source": "tests/arith-canonicalization-mlir/addi.mlir", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "omitted"},
+    {"name": "pdl-unsound-select", "source": "tests/arith-canonicalization-mlir/bugs_found/select.mlir", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 1, "expected": "unsound"},
+    {"name": "pdl-max-32", "source": "tests/arith-canonicalization-mlir/addi.mlir", "max_bitwidth": 32, "required_bitwidth": 64, "required_patterns": 8, "expected": "skipped"},
+    {"name": "pdl-divsi", "source": "tests/arith-canonicalization-mlir/addi.mlir", "transform": "replace:arith.addi:arith.divsi", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "unsound"},
+    {"name": "pdl-fptosi", "source": "tests/arith-canonicalization-mlir/addi.mlir", "transform": "replace:arith.addi:arith.fptosi", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "unsupported"},
+    {"name": "pdl-omitted", "source": "tests/arith-canonicalization-mlir/addi.mlir", "transform": "first-pattern", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "omitted"},
+    {"name": "pdl-attrs", "source": "tests/arith-canonicalization-mlir/addi.mlir", "transform": "replace:\"overflowFlags\":\"overflowFlagz\"", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "rejected"}
+  ],
+  "limits": [
+    "The pair cases cover identity, a constant simplification, and a wrong substitution.",
+    "The i8, i32, and i64 identity cases cover the small and wide bitvectors.",
+    "The PDL max-bitwidth 32 case records the width limit.",
+    "The wrong substitution yields a z3 model, not a proof.",
+    "The lane does not cover loops, memory, tensors, or floating point.",
+    "The result is SMT solver evidence, not a kernel proof.",
+    "The pinned closure is xdsl-smt dd302350, xdsl 0.48.3, and z3 4.15.1.0.",
+    "The tool omits three addi patterns. The lane reports the gap.",
+    "The lane rejects attributes outside its frozen list.",
+    "The full PDL output and hashes are retained."
+  ]
+}

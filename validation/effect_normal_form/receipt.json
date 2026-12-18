@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 195,
+  "checks": {
+    "extraction_semantics": false,
+    "rule_catalog": false,
+    "normal_form_checker": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "Issue #194 owns the extraction semantics, and it remains open.",
+    "No finite rule catalog ran.",
+    "No normal-form checker ran.",
+    "The default lanes stay unchanged."
+  ]
+}

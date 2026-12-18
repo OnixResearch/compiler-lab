@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": 173,
+  "checks": {
+    "filc": false,
+    "trap_outcome": false,
+    "campaign": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Fil-C toolchain is available.",
+    "No scalar C case ran.",
+    "The distinct trap outcome is not implemented.",
+    "The lane stays out of --lane all and --lane c.",
+    "The default lanes stay unchanged."
+  ]
+}

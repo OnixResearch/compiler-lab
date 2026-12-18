@@ -1,0 +1,24 @@
+{
+  "backend": "rustc",
+  "selection": null,
+  "toolchain": {
+    "cargo": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-08-20-aarch64-apple-darwin/bin/cargo",
+    "cargo_blake3": "4fc41fb0e172f11d512ed66b75dfa5042cf659453ebd95dae72a4bd82c620ca1",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "host": "aarch64-apple-darwin",
+    "linker": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "name": "nightly-2026-08-20",
+    "rustc": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-08-20-aarch64-apple-darwin/bin/rustc",
+    "rustc_blake3": "6a3e70c4759f642e17409195b93c7fa3281c898f1bcf82a643ef8e3175e0af7e",
+    "sysroot": "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-08-20-aarch64-apple-darwin",
+    "tool_paths": [
+      "/workspace/git/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-08-20-aarch64-apple-darwin/bin",
+      "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin"
+    ],
+    "version": "rustc 1.100.0-nightly (f7d782a3b 2026-08-19)\nbinary: rustc\ncommit-hash: f7d782a3be46d6bb4b9792fe69a61db389ba1769\ncommit-date: 2026-08-19\nhost: aarch64-apple-darwin\nrelease: 1.100.0-nightly\nLLVM version: 23.1.0\n"
+  }
+}

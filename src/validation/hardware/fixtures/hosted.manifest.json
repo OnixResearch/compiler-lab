@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-hardware-manifest",
+  "profile": "combinational-bitvector-v1",
+  "evidence_profile": "hardware-evidence-v1",
+  "contract": {
+    "id": "hosted-signed-shr",
+    "reference": {
+      "id": "integer-model",
+      "identity": "sha256:integer-model-reference",
+      "trust_boundary": "The caller supplies the independent integer model."
+    },
+    "assumptions": [
+      "The provider checks one clock.",
+      "Unconstrained X and Z values are not treated as defined inputs."
+    ],
+    "required_behaviors": [
+      "single-clock"
+    ],
+    "acceptance": {
+      "required_claims": [
+        "kernel-checked-proof"
+      ],
+      "freshness": "required",
+      "coverage": "required",
+      "replay_prerequisites": [
+        "hosted-checker"
+      ],
+      "inventory": {
+        "strategy": "by-imported-property",
+        "claims": [
+          {
+            "claim": "kernel-checked-proof",
+            "partitions": [
+              "signed-shr"
+            ]
+          }
+        ],
+        "properties": [
+          {
+            "assertion": "signed-shr",
+            "imported_property": "prop_signed_shr"
+          },
+          {
+            "assertion": "no-unknown-output",
+            "imported_property": "prop_no_unknown_output"
+          }
+        ]
+      }
+    },
+    "combinational": {
+      "width": 64,
+      "signedness": "signed",
+      "overflow": "wrapping",
+      "input_count": 2,
+      "output_count": 1,
+      "output_order": [
+        "result"
+      ]
+    }
+  },
+  "required_assertions": [
+    {
+      "id": "signed-shr",
+      "location": "spec/tb.v:12",
+      "statement": "signed x >>> rhs"
+    },
+    {
+      "id": "no-unknown-output",
+      "location": "spec/tb.v:40",
+      "statement": "no output is X or Z"
+    }
+  ],
+  "artifacts": [
+    {
+      "role": "rtl",
+      "identity": "sha256:hosted-rtl"
+    }
+  ],
+  "source_closure": {
+    "top": "tb",
+    "files": [
+      {
+        "path": "hosted.v",
+        "identity": "sha256:hosted-v"
+      }
+    ],
+    "includes": [],
+    "defines": []
+  },
+  "parameters": {
+    "WIDTH": 64
+  },
+  "provider": {
+    "id": "aristotle",
+    "profile": "aristotle-hosted-v1",
+    "clocks": [
+      "single"
+    ],
+    "reset": "retained-initial-values",
+    "x_z_interpretation": "unconstrained",
+    "assertion_import": "partial",
+    "unsupported": [
+      "gated-clock",
+      "independent-clock",
+      "unsupported-sva"
+    ]
+  },
+  "provenance": {
+    "generator": "hosted-agent",
+    "candidate_id": "hosted-1"
+  }
+}

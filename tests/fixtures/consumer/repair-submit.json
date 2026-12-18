@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "runner": "repair-submit",
+  "outcome": "pass",
+  "task": "verus-artifact-xor",
+  "edit_mode": "proof-only",
+  "original": "src/validation/repair/submissions/artifact/original.rs",
+  "candidate": "src/validation/repair/submissions/artifact/probe.verus.rs",
+  "generator": null,
+  "check": {
+    "verus": "pass",
+    "lean": "pass",
+    "accepted": true,
+    "proof_status": "proved",
+    "reason": "Both independent provers accept the candidate",
+    "detail": null,
+    "candidate_copy": null
+  },
+  "acceptance_trace": {
+    "path": "lean-cases/0000-verus-artifact-xor/acceptance-trace.json",
+    "blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "events": 8,
+    "accepted": true
+  },
+  "refinement": {
+    "passed": true,
+    "accepted": 1,
+    "rejected": 50175,
+    "evidence_records": 50176,
+    "theorem": "production_admission_refines_finite_repair_protocol_v1",
+    "core_blake3": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "detail": null
+  },
+  "semantic": null,
+  "artifact": {
+    "claim": "verus-source-rustc-object-hol-lab-eval-v2",
+    "source_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "object_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "function_bytes_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "bundle_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "hol_identity": "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "verus_version": "0.2026.10.18.7d82994",
+    "recheck": null
+  }
+}

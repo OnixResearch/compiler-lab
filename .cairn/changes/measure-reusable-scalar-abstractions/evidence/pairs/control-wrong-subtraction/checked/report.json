@@ -1,0 +1,261 @@
+{
+  "binding_sha256": "b47c2c1f463809e4aee7eb95269353f1a159bf3708b90ba8a139c91d948a63b0",
+  "checker": {
+    "directions": [
+      {
+        "counterexample": [
+          1,
+          0
+        ],
+        "direction": "source-to-target",
+        "process": {
+          "elapsed_ms": 18,
+          "exit_code": 0,
+          "status": "success",
+          "stderr": "",
+          "stderr_utf8": true,
+          "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = sub i64 %a, %b\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = sub i64 %b, %a\n  ret i64 %t1\n}\nTransformation doesn't verify!\n\nERROR: Value mismatch\n\nExample:\ni64 %a = #x0000000000000001 (1)\ni64 %b = #x0000000000000000 (0)\n\nSource:\ni64 %t1 = #x0000000000000001 (1)\n\nTarget:\ni64 %t1 = #xffffffffffffffff (18446744073709551615, -1)\nSource value: #x0000000000000001 (1)\nTarget value: #xffffffffffffffff (18446744073709551615, -1)\n\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+          "stdout_utf8": true,
+          "termination": {
+            "schema": 1,
+            "state": {
+              "code": 0,
+              "kind": "exit"
+            }
+          }
+        },
+        "verdict": "counterexample_unreproduced",
+        "witness_kind": "concrete"
+      },
+      {
+        "counterexample": [
+          1,
+          0
+        ],
+        "direction": "target-to-source",
+        "process": {
+          "elapsed_ms": 23,
+          "exit_code": 0,
+          "status": "success",
+          "stderr": "",
+          "stderr_utf8": true,
+          "stdout": "\n----------------------------------------\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = sub i64 %b, %a\n  ret i64 %t1\n}\n=>\ndefine i64 @probe(i64 %a, i64 %b) {\n#0:\n  %t1 = sub i64 %a, %b\n  ret i64 %t1\n}\nTransformation doesn't verify!\n\nERROR: Value mismatch\n\nExample:\ni64 %a = #x0000000000000001 (1)\ni64 %b = #x0000000000000000 (0)\n\nSource:\ni64 %t1 = #xffffffffffffffff (18446744073709551615, -1)\n\nTarget:\ni64 %t1 = #x0000000000000001 (1)\nSource value: #xffffffffffffffff (18446744073709551615, -1)\nTarget value: #x0000000000000001 (1)\n\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n",
+          "stdout_utf8": true,
+          "termination": {
+            "schema": 1,
+            "state": {
+              "code": 0,
+              "kind": "exit"
+            }
+          }
+        },
+        "verdict": "counterexample_unreproduced",
+        "witness_kind": "concrete"
+      }
+    ],
+    "outcome": "refuted",
+    "tool": "/nix/store/ymz83s9yrjzw4q58w50wc19v96vf9dka-compiler-lab-alive2-llvm21-913e1556032ee70a9ebf147b5a0c7e10086b7490/bin/alive-tv"
+  },
+  "checker_replay": {
+    "disagreement": true,
+    "input": [
+      1,
+      0
+    ],
+    "outcome": "defined-disagreement",
+    "source": "1",
+    "target": "18446744073709551615",
+    "tool": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang"
+  },
+  "detail": "The checker refuted the relation, and the counterexample [1, 0] reproduced as a defined-output disagreement.",
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "kind": "compiler-lab-llvm-pair-request",
+  "modules": [
+    {
+      "blake3": "88e8f8f9e1000c8d007c7de0832a666b60f0218ec7c6656207e7c50c4cd80f35",
+      "entry": "probe",
+      "path": "source.ll",
+      "side": "source"
+    },
+    {
+      "blake3": "0893c19850e76282122ef4ad4cb3d7ce77a30611ca5bbcea4fb062961e5ee08f",
+      "entry": "probe",
+      "path": "target.ll",
+      "side": "target"
+    }
+  ],
+  "obligation": "both directions on 16 boundary pairs of one two-i64-to-i64 function",
+  "outcome": "fail",
+  "passed": false,
+  "profile": "llvm-pair-v1",
+  "reasons": [],
+  "replay": {
+    "identities": [
+      {
+        "binary": "f65244a57aab01d15f38cf68ce30f1b01adb7959eea6837ecabf4175e499daff",
+        "driver": "9a6e39f79d2a4c1fb319ca2f828473c4ca3b8a8dc0027def37acb5df5d6b2a06",
+        "entry": "probe",
+        "module": "88e8f8f9e1000c8d007c7de0832a666b60f0218ec7c6656207e7c50c4cd80f35",
+        "side": "source"
+      },
+      {
+        "binary": "3523e0c12655d50fbd39c082b0694c4baf526ab169a009d2b86954d65f684c4b",
+        "driver": "9a6e39f79d2a4c1fb319ca2f828473c4ca3b8a8dc0027def37acb5df5d6b2a06",
+        "entry": "probe",
+        "module": "0893c19850e76282122ef4ad4cb3d7ce77a30611ca5bbcea4fb062961e5ee08f",
+        "side": "target"
+      }
+    ],
+    "outcome": "disagreement",
+    "samples": [
+      {
+        "agree": true,
+        "input": [
+          0,
+          0
+        ],
+        "source": "0",
+        "target": "0"
+      },
+      {
+        "agree": false,
+        "input": [
+          0,
+          1
+        ],
+        "source": "18446744073709551615",
+        "target": "1"
+      },
+      {
+        "agree": true,
+        "input": [
+          0,
+          9223372036854775808
+        ],
+        "source": "9223372036854775808",
+        "target": "9223372036854775808"
+      },
+      {
+        "agree": false,
+        "input": [
+          0,
+          18446744073709551615
+        ],
+        "source": "1",
+        "target": "18446744073709551615"
+      },
+      {
+        "agree": false,
+        "input": [
+          1,
+          0
+        ],
+        "source": "1",
+        "target": "18446744073709551615"
+      },
+      {
+        "agree": true,
+        "input": [
+          1,
+          1
+        ],
+        "source": "0",
+        "target": "0"
+      },
+      {
+        "agree": false,
+        "input": [
+          1,
+          9223372036854775808
+        ],
+        "source": "9223372036854775809",
+        "target": "9223372036854775807"
+      },
+      {
+        "agree": false,
+        "input": [
+          1,
+          18446744073709551615
+        ],
+        "source": "2",
+        "target": "18446744073709551614"
+      },
+      {
+        "agree": true,
+        "input": [
+          9223372036854775808,
+          0
+        ],
+        "source": "9223372036854775808",
+        "target": "9223372036854775808"
+      },
+      {
+        "agree": false,
+        "input": [
+          9223372036854775808,
+          1
+        ],
+        "source": "9223372036854775807",
+        "target": "9223372036854775809"
+      },
+      {
+        "agree": true,
+        "input": [
+          9223372036854775808,
+          9223372036854775808
+        ],
+        "source": "0",
+        "target": "0"
+      },
+      {
+        "agree": false,
+        "input": [
+          9223372036854775808,
+          18446744073709551615
+        ],
+        "source": "9223372036854775809",
+        "target": "9223372036854775807"
+      },
+      {
+        "agree": false,
+        "input": [
+          18446744073709551615,
+          0
+        ],
+        "source": "18446744073709551615",
+        "target": "1"
+      },
+      {
+        "agree": false,
+        "input": [
+          18446744073709551615,
+          1
+        ],
+        "source": "18446744073709551614",
+        "target": "2"
+      },
+      {
+        "agree": false,
+        "input": [
+          18446744073709551615,
+          9223372036854775808
+        ],
+        "source": "9223372036854775807",
+        "target": "9223372036854775809"
+      },
+      {
+        "agree": true,
+        "input": [
+          18446744073709551615,
+          18446744073709551615
+        ],
+        "source": "0",
+        "target": "0"
+      }
+    ],
+    "tool": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang"
+  },
+  "schema": 1,
+  "trust_boundary": "The caller supplies both modules and the relation. The caller owns their correctness."
+}

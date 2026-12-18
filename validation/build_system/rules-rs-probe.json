@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "issue": 271,
+  "bazel": "9.3.1",
+  "rules_rs": {
+    "version": "0.2.4",
+    "revision": "31551f214972aee5a0dc88a9dc129e6146235618",
+    "archive_sha256": "01a2382f84742b7dbdcc4ca12750b073cd1e568e6e896b361f81bda33ac492df"
+  },
+  "probes": [
+    {
+      "name": "default-toolchain",
+      "outcome": "pass",
+      "detail": "A trivial rust_binary built with the rules_rs default Rust 1.100.0 toolchain."
+    },
+    {
+      "name": "lab-toolchain",
+      "outcome": "pass",
+      "detail": "The lab Rust 1.99.0 toolchain built the probe with a process wrapper built by Cargo from the pinned rules_rust archive."
+    }
+  ],
+  "process_wrapper": {
+    "source": "rules_rs default toolchain",
+    "role": "bootstrap tool",
+    "shared_with": "lab Rust 1.99.0 toolchain",
+    "builder": "nix/build-process-wrapper.py",
+    "cargo": "1.99.0",
+    "binary_sha256": "284ed657e960110da18595dccbf3005ae011fd3441a6667f1794a062df3fc53c",
+    "source_sha256": "439e4522c27ea15297ae3653bd001a1f66138c83eaff75f5aa863f9523c748ba"
+  },
+  "adapter_added": false,
+  "limitations": [
+    "The bazel-rules-rs adapter is not added.",
+    "The existing bazel and rules_rust arm stays unchanged.",
+    "Bazel 9.3.1 runs on the macOS host.",
+    "The process wrapper is a bootstrap tool, not the lab compiler.",
+    "The probe uses one trivial crate, not the full corpus.",
+    "The default lanes stay unchanged."
+  ]
+}

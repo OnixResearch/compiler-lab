@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "crates": [{ "name": "probe", "binary": true }],
+  "revisions": [
+    {
+      "name": "A-old-module",
+      "sources": {
+        "probe/src/main.rs": "mod old;\nfn main() { println!(\"{}\", old::value()); }\n",
+        "probe/src/old.rs": "pub fn value() -> i32 { 7 }\n"
+      },
+      "expected": { "stdout": "7\n", "stderr": "", "exit_code": 0 }
+    },
+    {
+      "name": "B-interrupted-rename",
+      "sources": {
+        "probe/src/main.rs": "mod old;\nfn main() { println!(\"{}\", old::value()); }\n",
+        "probe/src/renamed.rs": "pub fn value() -> i32 { 11 }\n"
+      },
+      "expected": { "crate": "probe", "code": "E0583", "file": "probe/src/main.rs" }
+    },
+    {
+      "name": "C-completed-rename",
+      "sources": {
+        "probe/src/main.rs": "mod renamed;\nfn main() { println!(\"{}\", renamed::value()); }\n",
+        "probe/src/renamed.rs": "pub fn value() -> i32 { 11 }\n"
+      },
+      "expected": { "stdout": "11\n", "stderr": "", "exit_code": 0 }
+    }
+  ]
+}

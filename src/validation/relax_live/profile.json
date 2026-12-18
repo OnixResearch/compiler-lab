@@ -1,0 +1,154 @@
+{
+  "schema": "compiler-lab-relax-live-profile/v1",
+  "id": "compiler-lab-relax-live-profile/relax-5441582-v1",
+  "status": "frozen",
+  "frozen_on": "2026-11-16",
+  "meaning": "Declared live-update semantics of the pinned Relax revision, frozen from upstream statements before any comparison that this profile governs. A profile is a declaration. It is not an observation, a proof, or a conformance promotion.",
+  "runtime": {
+    "name": "makepad-relax",
+    "source_repository": "https://github.com/makepad/relax",
+    "source_revision": "544158264603dbf90994ac47fc97a2636437b656",
+    "driver": "compiler-lab-relax-host live <v0.rs> <v1.rs> ..., the `live` command of relax_compiler::cli_main",
+    "root": "One invocation of the scenario's test function. The driver runs the test twice before the first edit and once after each edit step."
+  },
+  "frozen_from": [
+    {
+      "path": "libs/relax/compiler/src/live.rs",
+      "lines": "1-3,38-41,214-234",
+      "what": "The live driver: tests rerun after each edit; one edit step applies as one transaction; a panic in patched code rolls back the newest patch group with code on the stack.",
+      "sha256": "15d85be6181584495990e57055c0d0a71d148caeb2530bd327b3601062230335"
+    },
+    {
+      "path": "libs/relax/compiler/src/reload.rs",
+      "lines": "225-243",
+      "what": "The three outcomes of an edit: refuse (nothing changed), patch (a patch group), restart (the running code is unchanged).",
+      "sha256": "3c2d50a2249eb856f166bddf28a6b52ae886b4f79702ee60ecf6a66f7c306a9f"
+    },
+    {
+      "path": "libs/relax/compiler/tests/live/body_on_stack/v0.rs",
+      "lines": "1-6",
+      "what": "A running call finishes in its old code, and its next call of an edited callee runs the callee's new code through the callee's slot.",
+      "sha256": "c6c22455a845e2ecc44bc1097a7ddbe9ab349b299630ddfa0dd994e005658bcb"
+    },
+    {
+      "path": "libs/relax/compiler/tests/live/closure_stored/v0.rs",
+      "lines": "1-3",
+      "what": "A stored closure with unchanged captures runs the edited body; after a capture change the stored value keeps its old code while a fresh value runs the new code.",
+      "sha256": "2aeb87927b8f7b72378feca46db4cde3e549f0d9072c9888dccc3ed1e1da01b4"
+    },
+    {
+      "path": "libs/relax/compiler/tests/live/item_refuse/v0.rs",
+      "lines": "1-4",
+      "what": "Item edits that do not type-check are refused whole and leave the running program unchanged.",
+      "sha256": "610747ea5fe5c7f107b90a2fb96ee71f6cb3852d9be430a3918a30f2b92643fa"
+    },
+    {
+      "path": "libs/relax/compiler/tests/live/sig_change/v0.rs",
+      "lines": "1-4",
+      "what": "A signature change without its callers is refused with errors at the callers, and the running code is unchanged.",
+      "sha256": "9fff5cbda8c0e7d2cbb34264e51b52a176218f229420eec58b900b8aefb3ff01"
+    },
+    {
+      "path": "libs/relax/compiler/tests/live/pattern_refuse_restart/v0.rs",
+      "lines": "1-7",
+      "what": "A field added to a struct that a thread-local holds needs a restart; an edit with errors is refused even when it also needs a restart.",
+      "sha256": "f6a790c57f358ee3eace407730c3709077189a79cb586999e151fa4c44b62b50"
+    },
+    {
+      "path": "libs/relax/compiler/tests/live/rollback_then_edit/v0.rs",
+      "lines": "1-5",
+      "what": "A patch whose code panics is rolled back, and the next edit applies against the running version.",
+      "sha256": "9ab472ec356351abc4a327905b475dd33ff8d1415397d0f3ce3b303048bba789"
+    },
+    {
+      "path": "libs/relax/compiler/src/jit.rs",
+      "lines": "3866-3869",
+      "what": "Check-first is opt-in. Off by default, the run never waits for the borrow checker, which reports in the background.",
+      "sha256": "f3029316a9bc61504c04a528ab2444e4a1d965dc2c15416daf3224636de9c62d"
+    },
+    {
+      "path": "libs/relax/compiler/src/lazy_reload_tests.rs",
+      "lines": "107-109,160-175",
+      "what": "Without check-first a borrow-invalid live edit installs as a patch; with check-first it is refused by the borrow checker and the installed code keeps running.",
+      "sha256": "ef163bdd817fc8a883aaae0efff6bcf007c997470bd741eede6622c02d80e1c5"
+    },
+    {
+      "path": "README.md",
+      "lines": "61,118,256,258",
+      "what": "Published code is never freed while it can be on a stack, code already handed out stays valid, and a swap redirects future calls. The README also states that Relax never runs code that it has not checked, which the admission dimension records as a contested statement.",
+      "sha256": "e0549e0f4178487ede3a0592955cae1522336ffd59e1b2db7777de58864616c2"
+    }
+  ],
+  "dimensions": {
+    "version_selection_boundary": {
+      "value": "per-call-slot",
+      "statement": "Each call through a function's slot selects the slot's current code. A root started before an edit selects the new code at its next call of an edited callee. Code that a caller inlined belongs to the caller's version, and an edit recompiles the code that inlined an edited body.",
+      "not_supported": ["root-scoped version pin"]
+    },
+    "active_frames": {
+      "value": "running-call-keeps-its-code",
+      "statement": "A frame that is on a stack when an edit applies finishes in the code that it started with. Only its later calls through slots see the edit."
+    },
+    "saved_callable_values": {
+      "value": "stored-closures-follow-same-capture-edits",
+      "statement": "A stored closure whose captures do not change runs the edited body. After a capture or signature change, a stored value keeps its old code, and a fresh value runs the new code.",
+      "undeclared": ["The version that a stored fn pointer selects after an edit."]
+    },
+    "update_group_atomicity": {
+      "value": "edit-step-patch-group",
+      "statement": "All files of one edit step apply as one transaction, and an applied step installs one patch group. A rollback removes the newest patch group that has code on the stack."
+    },
+    "incompatible_layout_behavior": {
+      "value": "refuse-errors-restart-layouts",
+      "statement": "An edit with errors is refused whole and changes nothing. An edit that changes the layout of a type that a live value may hold needs a state-preserving restart, and the running code is unchanged. The `live` driver reports the restart outcome and does not restart."
+    },
+    "reclamation": {
+      "value": "code-only-grows",
+      "statement": "Published machine code is never freed or rewritten while it can still be on a stack, and replaced versions stay mapped. No bound on retained code is declared."
+    },
+    "admission": {
+      "value": {
+        "default": "lazy-borrow-check",
+        "check-first": "borrow-check-before-install"
+      },
+      "statement": "Type and signature errors refuse a live edit before installation in both settings. In the default setting the borrow checker runs in the background, so a borrow-invalid body edit can install and run before its verdict. With check-first the borrow checker refuses the edit before installation.",
+      "contested_by": "README.md lines 61 and 256 state that Relax never runs code that it has not checked."
+    },
+    "abnormal_exit": {
+      "value": "rollback-newest-group-then-rerun",
+      "statement": "A panic in patched code rolls back the newest patch group that has code on the stack, and the driver reruns the tests. Performed effects and application state are not rolled back."
+    }
+  },
+  "unsupported_dimensions": [
+    {
+      "id": "root-scoped-version-pin",
+      "reason": "Relax selects code per call through function slots and declares no map pinned for a root."
+    },
+    {
+      "id": "retention-quota",
+      "reason": "Relax declares no bound or quota for retained code versions."
+    },
+    {
+      "id": "owner-tokens",
+      "reason": "Retained Relax code has no per-value owner token or release order."
+    },
+    {
+      "id": "event-relocation",
+      "reason": "Relax has no counterpart of Noble's event relocation witness."
+    },
+    {
+      "id": "performed-restart",
+      "reason": "The `live` driver reports a restart outcome without a restart, and an application-cooperative restart is not exercised."
+    },
+    {
+      "id": "per-function-tier",
+      "reason": "The driver reports no tier for an individual function."
+    }
+  ],
+  "non_claims": [
+    "No conformance promotion of any canonical Noble LSLOT case.",
+    "No model-to-implementation correspondence claim for Noble or Relax.",
+    "No claim that Relax implements Noble's root-pinned semantics.",
+    "No complete Rust soundness or memory-safety claim."
+  ]
+}

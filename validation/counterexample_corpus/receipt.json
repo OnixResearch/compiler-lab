@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 161,
+  "checks": {
+    "corpus": false,
+    "mutant_artifacts": false,
+    "kernel_check": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "The existing memory counterexample covers one event condition, not a functional corpus.",
+    "No signed-shift or changed-return mutant exists.",
+    "No freshly checked theorem negates the original property on an exact mutant.",
+    "The default lanes stay unchanged."
+  ]
+}

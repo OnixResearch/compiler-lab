@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "issue": 198,
+  "fixture": "difftest/tests/inputs/ub.rs",
+  "intentional": true,
+  "groups": 5,
+  "class": "disagreement",
+  "outcome": "pass",
+  "limit": "The fixture is upstream and authored to be undefined. The split across the backends is the deliberate observation difference."
+}

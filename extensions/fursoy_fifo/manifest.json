@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-fursoy-fifo-source-closure",
+  "candidate": {
+    "repository": "https://github.com/FURSOY/fursoy-cpu",
+    "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+    "license": "Apache-2.0"
+  },
+  "files": [
+    {
+      "path": "upstream/fursoy_fifo.sv",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/rtl/common/fursoy_fifo.sv",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "760ac2562629fef3efeefade19d56e923f7bb28bf6b5a203e30c1dadfd3ff083"
+    },
+    {
+      "path": "upstream/LICENSE",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/LICENSE",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "040098646a312b3290cfe1964f11f0bbf10a72ef4f83c50aaa43166ad3eb290a"
+    }
+  ],
+  "companion_changes": "variants.json",
+  "claim": "Separate finite FIFO safety profiles at width 8 and depths 1, 2, and 3. No induction or eventual-delivery proof."
+}

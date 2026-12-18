@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "revision": "1",
+  "inputs": [
+    "a",
+    "b"
+  ],
+  "outputs": [
+    "f0",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f9",
+    "f10",
+    "f11",
+    "f12",
+    "f13",
+    "f14",
+    "f15"
+  ],
+  "nodes": [
+    {
+      "kind": "gate",
+      "id": "g0",
+      "op": 0,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g1",
+      "op": 1,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g2",
+      "op": 2,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g3",
+      "op": 3,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g4",
+      "op": 4,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g5",
+      "op": 5,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g6",
+      "op": 6,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g7",
+      "op": 7,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g8",
+      "op": 8,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g9",
+      "op": 9,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g10",
+      "op": 10,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g11",
+      "op": 11,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g12",
+      "op": 12,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g13",
+      "op": 13,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g14",
+      "op": 14,
+      "a": "a",
+      "b": "b"
+    },
+    {
+      "kind": "gate",
+      "id": "g15",
+      "op": 15,
+      "a": "a",
+      "b": "b"
+    }
+  ],
+  "bindings": {
+    "f0": "g0",
+    "f1": "g1",
+    "f2": "g2",
+    "f3": "g3",
+    "f4": "g4",
+    "f5": "g5",
+    "f6": "g6",
+    "f7": "g7",
+    "f8": "g8",
+    "f9": "g9",
+    "f10": "g10",
+    "f11": "g11",
+    "f12": "g12",
+    "f13": "g13",
+    "f14": "g14",
+    "f15": "g15"
+  },
+  "interface": {
+    "input_encoding": "bit 0 is the first input",
+    "output_encoding": "bit i is the i-th output"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "issue": [87, 88, 89, 90, 91, 92],
+  "checks": {
+    "target_runners": false,
+    "cuda_device": false,
+    "rvfi": false,
+    "aristotle": false,
+    "futhark_server": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No frozen-contract target runner exists.",
+    "No CUDA device or RVFI harness is available.",
+    "No Aristotle or Futhark server adapter is available.",
+    "No hardware Pareto comparison ran.",
+    "The default lanes stay unchanged."
+  ]
+}

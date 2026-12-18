@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "issue": [151, 152, 153, 154],
+  "checks": {
+    "e_acsl": false,
+    "kernel_campaigns": false,
+    "memory_contracts": false,
+    "pair_contracts": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Owi toolchain is available.",
+    "No E-ACSL clause audit ran.",
+    "No C or Rust kernel campaign ran.",
+    "No memory-contract or pure-integer pair check ran.",
+    "The default lanes stay unchanged."
+  ]
+}

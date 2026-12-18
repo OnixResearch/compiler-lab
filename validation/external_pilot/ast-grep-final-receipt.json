@@ -1,0 +1,615 @@
+{
+  "schema": 1,
+  "issue": 108,
+  "tool": {
+    "path": "/nix/store/jy67jrdlhx1qr7svsvwxvdlz5zn9aw3d-ast-grep-0.44.0/bin/ast-grep",
+    "version": "ast-grep 0.44.0",
+    "sha256": "2199d2e9b309473749e2f4ff01f956058591430e9f1af8dce7574daf5777fc7f",
+    "language": "Rust"
+  },
+  "rules": {
+    "root": "/workspace/git/compiler-lab/validation/ast_grep/rules",
+    "ids": [
+      "eq-to-ne",
+      "gt-to-ge",
+      "lt-to-le",
+      "ne-to-eq",
+      "shift-left-to-right",
+      "shift-right-to-left"
+    ],
+    "digest": "ce2752b1fedce08b481dacfeb6431c46cf1a28456abb92990bb4318d0232d2fb"
+  },
+  "corpus": {
+    "root": "/tmp/final-seeds",
+    "files": [
+      {
+        "path": "borrows.rs",
+        "sha256": "a76d24f62cb134aef99cfbdae5bbcccbce3bcd4481141d77b5d6701bcb747fad",
+        "bytes": 235
+      },
+      {
+        "path": "closures.rs",
+        "sha256": "b4092775451e66241721f5118ad811737464c4f09f53e869a5d89f78c4cbed00",
+        "bytes": 186
+      },
+      {
+        "path": "enums.rs",
+        "sha256": "59acd8ee5b0711b7fe8aa05aa82ca73e78b85f52b6dedebe6ff208f4cc96ccad",
+        "bytes": 286
+      },
+      {
+        "path": "generics.rs",
+        "sha256": "ded6ed5aa919e5c17c09e17de01cfefd4e55056847d95d7cb4f4007844c82787",
+        "bytes": 302
+      },
+      {
+        "path": "iterators.rs",
+        "sha256": "fd921a700af7a131267132eaa37c2b968435a5bfd6c7fa5fe05d1f8227e101ab",
+        "bytes": 187
+      },
+      {
+        "path": "strings.rs",
+        "sha256": "b6cc15ed0805072d99a64b8dc4fc85f5262ef2a22590c8b7a7d876413f8f4511",
+        "bytes": 252
+      },
+      {
+        "path": "structs.rs",
+        "sha256": "6dfbe4393c64fee0fe7d67c3e4bdce650afa5da0f375bdf4a91b47a07facdd4b",
+        "bytes": 245
+      },
+      {
+        "path": "traits.rs",
+        "sha256": "e3fdd0225f93b814f3dd4af948af8e53e86d4815499b0ff42c7a7dcbf44950b8",
+        "bytes": 271
+      }
+    ]
+  },
+  "expected_identity": null,
+  "settings": {
+    "timeout_ms": 30000,
+    "max_candidates": 64,
+    "max_source_bytes": 65536
+  },
+  "fixtures": {
+    "status": "pass",
+    "rules": {
+      "eq-to-ne": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "gt-to-ge": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "lt-to-le": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "ne-to-eq": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "shift-left-to-right": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      },
+      "shift-right-to-left": {
+        "positive": "complete",
+        "positive_matches": 1,
+        "negative": "complete",
+        "negative_matches": 0,
+        "replacement": "complete",
+        "replacement_matches": 1,
+        "replacement_matches_expected": true,
+        "match": true
+      }
+    },
+    "problems": []
+  },
+  "scans": [
+    {
+      "file": "borrows.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "borrows.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "closures.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "enums.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "generics.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "iterators.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "strings.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "strings.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "strings.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "strings.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "strings.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "strings.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "structs.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "eq-to-ne",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "gt-to-ge",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "lt-to-le",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "ne-to-eq",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    },
+    {
+      "file": "traits.rs",
+      "rule": "shift-left-to-right",
+      "status": "complete",
+      "exit": 0,
+      "matches": 1
+    },
+    {
+      "file": "traits.rs",
+      "rule": "shift-right-to-left",
+      "status": "complete",
+      "exit": 0,
+      "matches": 0
+    }
+  ],
+  "candidates": [
+    {
+      "kind": "candidate",
+      "id": "iterators.rs:81:95:eq-to-ne",
+      "rule": "eq-to-ne",
+      "file": "iterators.rs",
+      "start": 81,
+      "end": 95,
+      "matched_start": 81,
+      "matched_end": 95,
+      "original_sha256": "41869c53f890b745b399b8bd09172f09dd2b4d5dc932e5a961a47f78c8542aa8",
+      "replacement": "value % 2 != 0",
+      "replacement_sha256": "104c0e576b5a612ab8c0c13c11227ab9b9bd19a696f399d53ecc63c619ca0301",
+      "source_sha256": "fd921a700af7a131267132eaa37c2b968435a5bfd6c7fa5fe05d1f8227e101ab",
+      "candidate_sha256": "98fcb93ae981a823bddc1d4391d5e4c95f500e3929c4d68617c39772a4909ee7",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "iterators.rs:109:119:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "iterators.rs",
+      "start": 109,
+      "end": 119,
+      "matched_start": 109,
+      "matched_end": 119,
+      "original_sha256": "f6eea7c643e7e1f5a20af9f03fd3c4317c9ab1e8c55765a5c59999b7346d3ab1",
+      "replacement": "value >> 1",
+      "replacement_sha256": "9bb3750a7e327dffacb1a4f786dbb7aaa3181f3d8771a99b8365a9594209f7b2",
+      "source_sha256": "fd921a700af7a131267132eaa37c2b968435a5bfd6c7fa5fe05d1f8227e101ab",
+      "candidate_sha256": "d2526bad297312f557449d8c70d83f2efef75bee0ef733a2dee21873e6a7e11d",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "strings.rs:93:103:eq-to-ne",
+      "rule": "eq-to-ne",
+      "file": "strings.rs",
+      "start": 93,
+      "end": 103,
+      "matched_start": 93,
+      "matched_end": 103,
+      "original_sha256": "11a81c2bcc25eaca87cd40187c26bc06ec1c098f7eb7f8f8ca7a29460117a53c",
+      "replacement": "count != 0",
+      "replacement_sha256": "7a16e936497e6c5b0379a03af92b67b6f9c7302d5ab746255aa575f869061717",
+      "source_sha256": "b6cc15ed0805072d99a64b8dc4fc85f5262ef2a22590c8b7a7d876413f8f4511",
+      "candidate_sha256": "c86bad85b2a0975f3ac5d7603459d2e89368eb27cd78efb1920d899767568273",
+      "overlaps": []
+    },
+    {
+      "kind": "candidate",
+      "id": "traits.rs:63:79:shift-left-to-right",
+      "rule": "shift-left-to-right",
+      "file": "traits.rs",
+      "start": 63,
+      "end": 79,
+      "matched_start": 63,
+      "matched_end": 79,
+      "original_sha256": "5a7372293f5495d895439fa02f98b265a863c654f7e1bfc227b9c0cc25a72a1b",
+      "replacement": "self.area() >> 1",
+      "replacement_sha256": "d26b99295f8d0f760879276f02b1471fd468b1b3db12ac1c19a04d5eb22f713a",
+      "source_sha256": "e3fdd0225f93b814f3dd4af948af8e53e86d4815499b0ff42c7a7dcbf44950b8",
+      "candidate_sha256": "372ec9f7bf99b0b6ac62fe8c473233217057978118ecef51e340aee3506e6bf5",
+      "overlaps": []
+    }
+  ],
+  "selected": [
+    "iterators.rs:81:95:eq-to-ne",
+    "iterators.rs:109:119:shift-left-to-right",
+    "strings.rs:93:103:eq-to-ne",
+    "traits.rs:63:79:shift-left-to-right"
+  ],
+  "duplicates": 0,
+  "budget_exhausted": false,
+  "enumeration": "complete",
+  "problems": [],
+  "controls": {
+    "malformed": {
+      "expected": "incomplete",
+      "observed": "incomplete",
+      "match": true
+    },
+    "tool-failure": {
+      "expected": "tool-failure",
+      "observed": "tool-failure",
+      "match": true
+    },
+    "timeout": {
+      "expected": "timeout",
+      "observed": "timeout",
+      "match": true
+    },
+    "overlap": {
+      "expected": "present",
+      "observed": "present",
+      "match": true
+    },
+    "budget": {
+      "expected": "exhausted",
+      "observed": "exhausted",
+      "match": true
+    },
+    "replay": {
+      "expected": "accepted",
+      "observed": "accepted",
+      "match": true
+    },
+    "stale-source": {
+      "expected": "stale-source",
+      "observed": "stale-source",
+      "match": true
+    },
+    "expanded-range": {
+      "expected": "accepted",
+      "observed": "accepted",
+      "match": true
+    },
+    "missing-tool": {
+      "expected": "refused",
+      "observed": "refused",
+      "match": true
+    },
+    "diagnostic-exit": {
+      "expected": "complete",
+      "observed": "complete",
+      "exit": 1,
+      "match": true
+    },
+    "status": "pass"
+  },
+  "generated_at": "2026-11-24T20:08:01+00:00",
+  "limitations": [
+    "The adapter proposes edits and makes no semantic-equivalence claim.",
+    "A matched expression does not establish its type or overloaded meaning.",
+    "The caller owns syntax admission, compilation, and oracle decisions.",
+    "Tool identity covers the CLI binary, not a separate grammar package.",
+    "The corpus is small and is not a compiler-coverage measurement."
+  ]
+}

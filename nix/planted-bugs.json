@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "bugs": [
+    {
+      "id": "cranelift-reduced-subtraction",
+      "crate": "cranelift-codegen",
+      "version": "0.137.0",
+      "file": "src/opts/extends.isle",
+      "find": "(rule (simplify (ireduce ty (isub _ x y))) (isub ty (ireduce ty x) (ireduce ty y)))",
+      "replace": "(rule (simplify (ireduce ty (isub _ x y))) (isub ty (ireduce ty y) (ireduce ty x)))",
+      "description": "The mid-end narrows a subtraction with swapped operands. Only optimized modes reach the rule, and only programs that narrow a difference trigger it."
+    },
+    {
+      "id": "cranelift-xor-constant-fold",
+      "crate": "cranelift-codegen",
+      "version": "0.137.0",
+      "file": "src/opts/cprop.isle",
+      "find": "       (bxor ty (bxor ty x k1 @ (iconst ty _)) k2 @ (iconst ty _)))\n      (bxor ty x (bxor ty k1 k2)))",
+      "replace": "       (bxor ty (bxor ty x k1 @ (iconst ty _)) k2 @ (iconst ty _)))\n      (bxor ty x (bor ty k1 k2)))",
+      "description": "The mid-end folds two exclusive-OR constants with OR. Only optimized modes reach the rule, when two constants meet in one exclusive-OR chain."
+    }
+  ]
+}

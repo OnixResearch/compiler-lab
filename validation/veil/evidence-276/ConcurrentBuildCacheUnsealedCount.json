@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "check": "ConcurrentBuildCacheUnsealedCount",
+  "command": [
+    "/workspace/compiler-lab/.tools/veil-276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake",
+    "env",
+    "lean",
+    "--load-dynlib=/workspace/compiler-lab/.tools/veil-276/source/.lake/packages/cvc5/.lake/build/lib/libcvc5_cvc5.so",
+    "Check/ConcurrentBuildCacheUnsealedCount.lean"
+  ],
+  "exit_code": 0,
+  "elapsed_ms": 15236,
+  "max_rss_kib": 1824800,
+  "peak_rss_kib": 1776796,
+  "stdout": "\u2705 No violation (explored 10296 states)\n",
+  "temporal_check": false,
+  "panic_after_verdict": false,
+  "violated": false,
+  "trusted_smt_goals": null,
+  "source": "/workspace/compiler-lab/.tools/veil-276/source/Check/ConcurrentBuildCacheUnsealedCount.lean",
+  "source_sha256": "9e6653dcb35fe0fac5c9a9164752c46a9f3affca271bf0d12f3210ee460291fc"
+}

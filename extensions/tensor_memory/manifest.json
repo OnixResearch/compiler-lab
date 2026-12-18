@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-tensor-memory-source-closure",
+  "repository": "https://github.com/ggml-org/ggml",
+  "revision": "417a024b4fb6bc3116d41af7c067166a039bdf12",
+  "license": "MIT",
+  "files": [
+    {
+      "path": "upstream/LICENSE",
+      "source": "https://raw.githubusercontent.com/ggml-org/ggml/417a024b4fb6bc3116d41af7c067166a039bdf12/LICENSE",
+      "revision": "417a024b4fb6bc3116d41af7c067166a039bdf12",
+      "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+      "path": "upstream/src/ggml-backend-impl.h",
+      "source": "https://raw.githubusercontent.com/ggml-org/ggml/417a024b4fb6bc3116d41af7c067166a039bdf12/src/ggml-backend-impl.h",
+      "revision": "417a024b4fb6bc3116d41af7c067166a039bdf12",
+      "sha256": "7693def12dcc79a10dd2152e7cb659278756dba7622ebe41937f951dc94944e3"
+    },
+    {
+      "path": "upstream/src/ggml-alloc.c",
+      "source": "https://raw.githubusercontent.com/ggml-org/ggml/417a024b4fb6bc3116d41af7c067166a039bdf12/src/ggml-alloc.c",
+      "revision": "417a024b4fb6bc3116d41af7c067166a039bdf12",
+      "sha256": "c4001b08581b87b80283953acc67d0d2ff13ef0a425179e2bf621f45333bf0fa"
+    },
+    {
+      "path": "upstream/include/ggml-backend.h",
+      "source": "https://raw.githubusercontent.com/ggml-org/ggml/417a024b4fb6bc3116d41af7c067166a039bdf12/include/ggml-backend.h",
+      "revision": "417a024b4fb6bc3116d41af7c067166a039bdf12",
+      "sha256": "34464da4b46314c710cd634626578c6f2a6811431d41eddaf5e8aa77082fea2a"
+    }
+  ],
+  "claim": "Pinned source concepts for a separate finite model. No ggml implementation proof or device execution."
+}

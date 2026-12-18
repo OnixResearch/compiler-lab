@@ -1,0 +1,204 @@
+{
+  "schema": "compiler-lab.teacher-byte-overlap-controls/v1",
+  "case_schema": 2,
+  "operand": "constant",
+  "split_rule": {
+    "eval_modulus": 5,
+    "eval_residue": 0,
+    "group": "instruction kinds and operation combinations, without constants or order"
+  },
+  "original_memberships_preserved": true,
+  "identity_operations": {
+    "operations": {
+      "0dae59a5007623cdc3d688029d12e86eb481ebc2f70b711bfc893c346d9806cf": {
+        "op": "and",
+        "immediate": 18446744073709551615,
+        "split": "train",
+        "structural_identity": "23344a4c3bbb386434117780fb137f18cc8bb29d5e33d1d31705d08fa6605b95"
+      },
+      "404cf428a62f7aeae7c2b11f4f6c20be7ae1e203c9c96c5d02bbb50962995944": {
+        "op": "shl",
+        "immediate": 0,
+        "split": "train",
+        "structural_identity": "36b3f0cd6c7d8e1d2098dc0a704f94466326b0f618d965b2c4dc7e6baef9f9e1"
+      },
+      "49a96ec18fd783b95a51a4a3764e3cb1596873972a3e2c43df0b524b6adfeb1a": {
+        "op": "mul",
+        "immediate": 1,
+        "split": "train",
+        "structural_identity": "6804c4c2a61e3c440ceb854c76e5cb3c8633b29bd9c076175853d6d412da6562"
+      },
+      "706e4c4fb99e5b91b8df226eb46c45376cf521bf640e334294f18d9c92a832e1": {
+        "op": "signed_shr",
+        "immediate": 0,
+        "split": "train",
+        "structural_identity": "7fa6a853198a1c66ac20134fc54adb63b90a3a216d48d1d00a02c688e4498737"
+      },
+      "809fe70c8c358c2b69ed1b837dc774bf31a4e8c8ec084e83ac5370a3d3838d9e": {
+        "op": "xor",
+        "immediate": 0,
+        "split": "train",
+        "structural_identity": "d4d0e0099c3d2953a0e31298fbd1284f4eccb093468f17a18d347db5f004fe36"
+      },
+      "9ceda2e245364488707ad0c91d734281c19c120f07d718e102a159e23010a562": {
+        "op": "shr",
+        "immediate": 0,
+        "split": "train",
+        "structural_identity": "32ab92ec1bec333daef8132667e135045d9dfd215e9620739801a105f9f391b0"
+      },
+      "9f225a21fe19d5eb51c82b4e0c27f3cbd0f7bb0df140f120bc4fa31bf9810ca1": {
+        "op": "add",
+        "immediate": 0,
+        "split": "train",
+        "structural_identity": "b00e1924c6d3b2f5a36002cf40b3843c493c4afd5e9a8b5f23b60777355172ce"
+      },
+      "a16b9d6a189409dbbe37bd365786c96021d1ce099987e158a5d9791694973970": {
+        "op": "rotate_left",
+        "immediate": 0,
+        "split": "eval",
+        "structural_identity": "9f3469e6c9f33480bef5d7499c02c0c5b50e19467fc6e394461b454693bede23"
+      },
+      "b21141556b4aeef419345f074f7bcba28771674d394fe28670666496d374c9bf": {
+        "op": "or",
+        "immediate": 0,
+        "split": "train",
+        "structural_identity": "48f381aed0eca57705f00c5ef33110ef93aebf59321cf931259c55e527e01580"
+      },
+      "c93f2815ae751668ad2c020ba8c184413d519329b4c266e75ef9472914a64fbe": {
+        "op": "unsigned_max",
+        "immediate": 0,
+        "split": "train",
+        "structural_identity": "64fe98ea585a400bd57f9cc6e9d8760aeb1192c6bcadb20c8b883fb66ca43915"
+      },
+      "d25ffe0c97b5d6e5207a5ba0fa79cdd2182db2bf01f0739f165fb951a59ff6f3": {
+        "op": "sub",
+        "immediate": 0,
+        "split": "train",
+        "structural_identity": "79e7f8bc66ad46650b455baad2182672a0bf8675833bce23d966dc78391f8a6e"
+      },
+      "f7a934189bef8e997d51461031d36681f6e8f7891dfe8cd8b6ad247be3903872": {
+        "op": "unsigned_min",
+        "immediate": 18446744073709551615,
+        "split": "train",
+        "structural_identity": "a127c6c8750a263bf7c6900338faf694e8fc92fa562d45559710446b3dcddaf7"
+      }
+    },
+    "byte_overlap": {
+      "configurations": {
+        "42c964923fa16b3c46ce9342d6e211eb38afabff87937e50d398b6b43c1ee613": {
+          "incomplete_training": {},
+          "settings": {
+            "abi": "apple_aarch64",
+            "compiler": "cranelift-codegen 0.137.0",
+            "compiler_lab_executable_sha256": "0db4a704ad2854ceef10008a1826448026fdf31afd01bcbe348eb3b880df2ce5",
+            "flags": "[shared]\nregalloc_algorithm = \"backtracking\"\nopt_level = \"speed\"\ntls_model = \"none\"\nstack_switch_model = \"none\"\nlibcall_call_conv = \"isa_default\"\nprobestack_size_log2 = 12\nprobestack_strategy = \"outline\"\nbb_padding_log2_minus_one = 0\nlog2_min_function_alignment = 0\nregalloc_checker = false\nregalloc_verbose_logs = false\nenable_alias_analysis = true\nenable_verifier = true\nis_pic = false\nuse_colocated_libcalls = false\nenable_nan_canonicalization = false\nenable_pinned_reg = false\nenable_llvm_abi_extensions = false\nenable_multi_ret_implicit_sret = false\nunwind_info = true\npreserve_frame_pointers = false\nmachine_code_cfg_info = false\nenable_probestack = false\nenable_heap_access_spectre_mitigation = true\nenable_table_access_spectre_mitigation = true\nenable_incremental_compilation_cache_checks = false\nenable_compact_unwind_abi = false\n",
+            "isa_flags": [
+              "has_dotprod=1",
+              "has_fp16=1",
+              "has_i8mm=1",
+              "has_lse=1",
+              "has_pauth=1",
+              "sign_return_address=0",
+              "sign_return_address_all=0",
+              "sign_return_address_with_bkey=1",
+              "use_bti=0",
+              "use_csdb=0"
+            ],
+            "optimization": "speed",
+            "target": "aarch64-apple-darwin"
+          },
+          "training_records": 11
+        }
+      },
+      "counts": {
+        "seen": 1,
+        "unknown": 0,
+        "unseen": 0
+      },
+      "evaluation": {
+        "a16b9d6a189409dbbe37bd365786c96021d1ce099987e158a5d9791694973970": {
+          "bytes": 12,
+          "bytes_sha256": "b6e79cb725dffcdad22ded31114028a328c2020dc4ca069a94ed7b03af98c4ed",
+          "complete_training_group": true,
+          "configuration_sha256": "42c964923fa16b3c46ce9342d6e211eb38afabff87937e50d398b6b43c1ee613",
+          "matching_training_records": [
+            "0dae59a5007623cdc3d688029d12e86eb481ebc2f70b711bfc893c346d9806cf",
+            "404cf428a62f7aeae7c2b11f4f6c20be7ae1e203c9c96c5d02bbb50962995944",
+            "49a96ec18fd783b95a51a4a3764e3cb1596873972a3e2c43df0b524b6adfeb1a",
+            "706e4c4fb99e5b91b8df226eb46c45376cf521bf640e334294f18d9c92a832e1",
+            "809fe70c8c358c2b69ed1b837dc774bf31a4e8c8ec084e83ac5370a3d3838d9e",
+            "9ceda2e245364488707ad0c91d734281c19c120f07d718e102a159e23010a562",
+            "9f225a21fe19d5eb51c82b4e0c27f3cbd0f7bb0df140f120bc4fa31bf9810ca1",
+            "b21141556b4aeef419345f074f7bcba28771674d394fe28670666496d374c9bf",
+            "d25ffe0c97b5d6e5207a5ba0fa79cdd2182db2bf01f0739f165fb951a59ff6f3"
+          ],
+          "status": "seen",
+          "structural_identity": "9f3469e6c9f33480bef5d7499c02c0c5b50e19467fc6e394461b454693bede23"
+        }
+      },
+      "schema": "compiler-lab.teacher-byte-overlap/v1",
+      "unassigned_training": {}
+    }
+  },
+  "unmatched_control": {
+    "operations": {
+      "11d76f1e1b432ad9d1c8c6fd9c66b6f5089cc4a99a5a68f6c81d680014bc9b3a": {
+        "op": "rotate_left",
+        "immediate": 1,
+        "split": "eval",
+        "structural_identity": "9f3469e6c9f33480bef5d7499c02c0c5b50e19467fc6e394461b454693bede23"
+      },
+      "9f225a21fe19d5eb51c82b4e0c27f3cbd0f7bb0df140f120bc4fa31bf9810ca1": {
+        "op": "add",
+        "immediate": 0,
+        "split": "train",
+        "structural_identity": "b00e1924c6d3b2f5a36002cf40b3843c493c4afd5e9a8b5f23b60777355172ce"
+      }
+    },
+    "byte_overlap": {
+      "configurations": {
+        "42c964923fa16b3c46ce9342d6e211eb38afabff87937e50d398b6b43c1ee613": {
+          "incomplete_training": {},
+          "settings": {
+            "abi": "apple_aarch64",
+            "compiler": "cranelift-codegen 0.137.0",
+            "compiler_lab_executable_sha256": "0db4a704ad2854ceef10008a1826448026fdf31afd01bcbe348eb3b880df2ce5",
+            "flags": "[shared]\nregalloc_algorithm = \"backtracking\"\nopt_level = \"speed\"\ntls_model = \"none\"\nstack_switch_model = \"none\"\nlibcall_call_conv = \"isa_default\"\nprobestack_size_log2 = 12\nprobestack_strategy = \"outline\"\nbb_padding_log2_minus_one = 0\nlog2_min_function_alignment = 0\nregalloc_checker = false\nregalloc_verbose_logs = false\nenable_alias_analysis = true\nenable_verifier = true\nis_pic = false\nuse_colocated_libcalls = false\nenable_nan_canonicalization = false\nenable_pinned_reg = false\nenable_llvm_abi_extensions = false\nenable_multi_ret_implicit_sret = false\nunwind_info = true\npreserve_frame_pointers = false\nmachine_code_cfg_info = false\nenable_probestack = false\nenable_heap_access_spectre_mitigation = true\nenable_table_access_spectre_mitigation = true\nenable_incremental_compilation_cache_checks = false\nenable_compact_unwind_abi = false\n",
+            "isa_flags": [
+              "has_dotprod=1",
+              "has_fp16=1",
+              "has_i8mm=1",
+              "has_lse=1",
+              "has_pauth=1",
+              "sign_return_address=0",
+              "sign_return_address_all=0",
+              "sign_return_address_with_bkey=1",
+              "use_bti=0",
+              "use_csdb=0"
+            ],
+            "optimization": "speed",
+            "target": "aarch64-apple-darwin"
+          },
+          "training_records": 1
+        }
+      },
+      "counts": {
+        "seen": 0,
+        "unknown": 0,
+        "unseen": 1
+      },
+      "evaluation": {
+        "11d76f1e1b432ad9d1c8c6fd9c66b6f5089cc4a99a5a68f6c81d680014bc9b3a": {
+          "bytes": 16,
+          "bytes_sha256": "c813bfbe9ca0b5d89868fdff14c7ad88f30ded46c060b6d34e67537e9ff7ad9e",
+          "complete_training_group": true,
+          "configuration_sha256": "42c964923fa16b3c46ce9342d6e211eb38afabff87937e50d398b6b43c1ee613",
+          "status": "unseen",
+          "structural_identity": "9f3469e6c9f33480bef5d7499c02c0c5b50e19467fc6e394461b454693bede23"
+        }
+      },
+      "schema": "compiler-lab.teacher-byte-overlap/v1",
+      "unassigned_training": {}
+    }
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "issue": 259,
+  "kind": "compcert-trusted-base",
+  "checkout": {
+    "root": "/workspace/git/compiler-lab/.tools/compcert",
+    "revision": "2685140bf72c959446981fb99b5e44a8975021bc",
+    "files": {
+      "cfrontend/Csem.v": {
+        "sha256": "900ff86e8dd857f41adb29d386fd270bc59c64a658854316bc79403ce84f0cb8",
+        "bytes": 35770
+      },
+      "common/Memory.v": {
+        "sha256": "759aae974cd85f7a35e8ed43780bc7826720f0064a35b972e864eb4aea496541",
+        "bytes": 149657
+      },
+      "aarch64/Asm.v": {
+        "sha256": "779b33307d789ba050bdf4376e6e54d23c0a0866c4260ddb28f8a9f7c2bd8c91",
+        "bytes": 57324
+      },
+      "aarch64/TargetPrinter.ml": {
+        "sha256": "543d34e0712782767d82ff225f1421564df7fe0c46f85a7abe5c3d855c6221d6",
+        "bytes": 28712
+      },
+      "x86/Asm.v": {
+        "sha256": "2b1ba1ae4e2661ec568cdc736f1feeb2560105c47b0606b4513b584db574a4de",
+        "bytes": 42995
+      },
+      "x86/TargetPrinter.ml": {
+        "sha256": "8775b5b690a9db5d1987ca3cf5c2e932a64289b4289bd5f08c0fbc4b2b15b204",
+        "bytes": 36710
+      }
+    },
+    "aggregate_sha256": "3b00c3ee33ab61d9ab2f45b3d2432353488c0747131f320852d54f5e4ccd691f"
+  },
+  "faster_compcert": "47733d5f5ac5bede09242683c4da7e057a723466",
+  "limitations": [
+    "The stock trusted base is recorded, not a proof of its definitions.",
+    "The faster fork is pinned at 47733d5 from aananthv/CompCert.",
+    "The faster fork changes three trusted files.",
+    "A matching digest does not establish compiler correctness.",
+    "The default lanes stay unchanged."
+  ],
+  "stock": {
+    "checkout": "2685140bf72c959446981fb99b5e44a8975021bc",
+    "configure": "./configure aarch64-macos",
+    "build": {
+      "command": "make -j4",
+      "elapsed_seconds": 145
+    },
+    "compiler": {
+      "ccomp_version": "The CompCert C verified compiler, version 3.18"
+    },
+    "demo": {
+      "source": "validation/compcert/demo.c",
+      "compcert_compile": "./ccomp -O2 -c demo.c -o demo.o",
+      "compcert_link": "cc demo.o runtime/libcompcert.a -o demo-ccomp",
+      "gcc_compile": "cc -O2 demo.c -o demo-gcc",
+      "compcert_stdout": "45\n",
+      "gcc_stdout": "45\n",
+      "match": true
+    }
+  },
+  "faster": {
+    "checkout": "47733d5f5ac5bede09242683c4da7e057a723466",
+    "repository": "https://github.com/aananthv/CompCert",
+    "configure": "./configure aarch64-macos",
+    "build": {
+      "command": "make -j4",
+      "note": "The first attempt needed menhir on PATH; the retry completed."
+    },
+    "compiler": {
+      "ccomp_version": "The CompCert C verified compiler, version 3.18"
+    },
+    "demo": {
+      "compcert_stdout": "45\n",
+      "match": true
+    },
+    "trusted_base_changed": [
+      "common/Memory.v",
+      "x86/Asm.v",
+      "x86/TargetPrinter.ml"
+    ],
+    "timing_claim": "not measured"
+  },
+  "benchmark": {
+    "source": "validation/compcert/benchmark.json",
+    "method": "five sequential trials per compiler on one host; not interleaved",
+    "fib": {
+      "stock": {
+        "samples_ms": [
+          25.639,
+          23.798,
+          24.877,
+          25.06,
+          23.87
+        ],
+        "median_ms": 24.877,
+        "stdout": "fib(35) = 14930352\n",
+        "unique_outputs": 1
+      },
+      "fast": {
+        "samples_ms": [
+          17.717,
+          17.631,
+          16.783,
+          16.869,
+          16.394
+        ],
+        "median_ms": 16.869,
+        "stdout": "fib(35) = 14930352\n",
+        "unique_outputs": 1
+      },
+      "gcc": {
+        "samples_ms": [
+          18.916,
+          19.492,
+          19.003,
+          18.978,
+          19.272
+        ],
+        "median_ms": 19.003,
+        "stdout": "fib(35) = 14930352\n",
+        "unique_outputs": 1
+      }
+    },
+    "nbody": {
+      "stock": {
+        "samples_ms": [
+          80.788,
+          81.014,
+          80.745,
+          80.781,
+          80.165
+        ],
+        "median_ms": 80.781,
+        "stdout": "-0.169075164\n-0.169026286\n",
+        "unique_outputs": 1
+      },
+      "fast": {
+        "samples_ms": [
+          80.352,
+          80.619,
+          114.229,
+          147.357,
+          148.373
+        ],
+        "median_ms": 114.229,
+        "stdout": "-0.169075164\n-0.169026286\n",
+        "unique_outputs": 1
+      },
+      "gcc": {
+        "samples_ms": [
+          130.182,
+          127.283,
+          126.913,
+          128.4,
+          128.261
+        ],
+        "median_ms": 128.261,
+        "stdout": "-0.169075164\n-0.169026286\n",
+        "unique_outputs": 1
+      }
+    },
+    "stdout_match": true
+  }
+}

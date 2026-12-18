@@ -1,0 +1,16 @@
+{
+  "depends_on": [
+    "add-cargo-crate-mir-and-persistent-lean-server",
+    "require-noble-wrong-fold-refutation",
+    "reuse-local-content-addressed-proof-inputs"
+  ],
+  "groups": [
+    "derive-world",
+    "wave-14"
+  ],
+  "workflow_profile": {
+    "id": "spec-driven",
+    "source": "change_create",
+    "version": 1
+  }
+}

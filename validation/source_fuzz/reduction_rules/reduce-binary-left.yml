@@ -1,0 +1,15 @@
+id: reduce-binary-left
+language: Rust
+severity: hint
+message: Replace a binary expression with its left operand.
+rule:
+  any:
+    - pattern: $A + $B
+    - pattern: $A - $B
+    - pattern: $A * $B
+    - pattern: $A & $B
+    - pattern: $A | $B
+    - pattern: $A ^ $B
+    - pattern: $A << $B
+    - pattern: $A >> $B
+fix: $A

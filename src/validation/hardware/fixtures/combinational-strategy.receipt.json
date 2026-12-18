@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-hardware-receipt",
+  "profile": "combinational-bitvector-v1",
+  "evidence_profile": "hardware-evidence-v1",
+  "subject": {
+    "contract_id": "comb-signed-shr-104-pairs",
+    "binding_version": 3,
+    "binding_sha256": "714586130cbd026a886632e41cb42bd5e9ec1b18441e57084a0356e25ebbc4c8",
+    "artifact_identities": {
+      "rtl": "sha256:comb-rtl",
+      "testbench": "sha256:comb-tb"
+    },
+    "parameters": {
+      "WIDTH": 64
+    }
+  },
+  "execution": {
+    "mode": "simulation",
+    "host": "caller-supplied",
+    "runtime": "iverilog-13.0",
+    "host_only": false,
+    "decoder": "parse_values",
+    "initial_data_identity": "sha256:four-vectors"
+  },
+  "evidence": [
+    {
+      "claim": "simulation-agreement",
+      "scope": "two paired input-vector partitions",
+      "partitions": [
+        {
+          "id": "vector-1-and-2",
+          "status": "pass"
+        },
+        {
+          "id": "vector-3-and-4",
+          "status": "pass"
+        },
+        {
+          "id": "vector-1",
+          "status": "pass"
+        }
+      ],
+      "trusted_components": [
+        "iverilog-13.0",
+        "integer-model"
+      ]
+    },
+    {
+      "claim": "bounded-checking",
+      "scope": "one bit-vector partition",
+      "partitions": [
+        {
+          "id": "signed-shr",
+          "status": "pass"
+        }
+      ],
+      "bounded_depth": 16,
+      "trusted_components": [
+        "caller-supplied-solver"
+      ]
+    }
+  ],
+  "coverage": {
+    "assertions": [
+      {
+        "id": "signed-shr",
+        "statement": "signed x >>> rhs",
+        "imported_property": "prop_signed_shr"
+      }
+    ],
+    "completion": "provider-declared-complete"
+  },
+  "check": {
+    "state": "fresh",
+    "checker_identity": "checker:comb-signed-shr-104-pairs",
+    "replay_prerequisites": [
+      "iverilog",
+      "vvp",
+      "integer-model"
+    ],
+    "note": "The caller recorded one fresh checker route under the paired strategy."
+  },
+  "observed_values": {
+    "int64_max": 18446744073709551615,
+    "above_2_53": 9007199254740993,
+    "zero": 0
+  }
+}

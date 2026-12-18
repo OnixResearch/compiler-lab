@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "policy": "frozen-linear",
+  "feature_version": "guided-parent-v3",
+  "policy_blake3": "4267140b416260232035fde3c5ac1a7437f67191b514522eaa6a56722bd473fb",
+  "policy_actions_blake3": null,
+  "decisions": [
+    {
+      "trial": 0,
+      "action": "fresh",
+      "parent": null,
+      "reason": "exploration",
+      "observation_blake3": "2f9680ce3edfe81386ed61dea52b97da753b5f30f9c7bd0288e1fd4425eeed16"
+    },
+    {
+      "trial": 1,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "32cdfd059ab4ad739f7f14d2591ffb579a0a9143dd5292831ad0e36bd13fa856"
+    },
+    {
+      "trial": 2,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "1c0cd37f95874a77cc0f0564e66ed5a780b6b65c1d54c1d327f850a7a0813260"
+    },
+    {
+      "trial": 3,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "5d94107a2147db05fcd2a2c93371187004501614dee5cf32fb2f647e36400567"
+    },
+    {
+      "trial": 4,
+      "action": "fresh",
+      "parent": null,
+      "reason": "exploration",
+      "observation_blake3": "8c20e848f820b8e476b2900341ac6f53cc65474e84644705b5536b7ca3c13d8f"
+    },
+    {
+      "trial": 5,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "e5ca1baf59707830719eb8dff4c48395b179d30fb7acba6d482b4ecd30267195"
+    },
+    {
+      "trial": 6,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "95babb8d036bbffdc4f57fe67511ecffbf3454c3cf546291674521ff5e2669b1"
+    },
+    {
+      "trial": 7,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "524dd2357943b0eff93691e7f3bc587e2889b06f19f6d010ce70695edd0638b3"
+    }
+  ]
+}

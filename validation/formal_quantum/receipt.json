@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 278,
+  "repository": "https://github.com/google-deepmind/formal-quantum-computation",
+  "pin": "489edc7039aa4cdded53724b39ea90e33d2c88b4",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lake_manifest": {
+    "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+    "physlib": "af04d60bcd7618af849ff511e0a19d77f709937e"
+  },
+  "attempt": {
+    "command": [
+      "lake",
+      "exe",
+      "cache",
+      "get"
+    ],
+    "outcome": "failed",
+    "reason": "No space left on device",
+    "error": "~/.cache/mathlib/9e3cc1e6d0c2d8f3.ltar: No space left on device (os error 28)",
+    "cache_decompress": "Decompression of already-cached files failed (exit code 1)",
+    "lake_dir_bytes": 5400000000,
+    "host_free_bytes_before": 5600000000
+  },
+  "result": "The library build did not start. The host held 5.6 GB free, and the mathlib cache alone exceeded the free space.",
+  "claim": "No proof admission, no Physlib result, and no quantum claim follows. The build retry waits for a host with more free disk."
+}

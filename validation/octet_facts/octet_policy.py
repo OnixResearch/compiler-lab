@@ -1,0 +1,63 @@
+"""Nickel policy source for the single library in the replay."""
+
+SOURCE = '''let contracts = import "./octet-architecture.contracts.ncl" in
+{
+  schema_version = "octet-project-architecture-policy/v1",
+  project_id = "compiler-lab-fixture",
+  mode = "inventory",
+  production = {
+    packages = ["fixture"],
+    source_scopes = ["fixture.rs"],
+    targets = [{ triple = "@TARGET@", features = [], default_features = false }],
+  },
+  roles = [
+    { scope_kind = "package", scope = "fixture", role = "domain-core" },
+    { scope_kind = "source", scope = "fixture.rs", role = "domain-core" },
+  ],
+  dependency_rules = [{
+    caller_role = "domain-core",
+    allowed_callee_roles = ["domain-core"],
+    edge_kinds = ["normal"],
+  }],
+  provider_classifications = [],
+  ports = [],
+  capability_classifications = [],
+  outbound_effects = [],
+  core_no_std = [],
+  admission = null,
+  waivers = [],
+  collection_limits = {
+    max_units = 4,
+    max_shards = 4,
+    max_modules = 128,
+    max_items = 256,
+    max_types = 256,
+    max_traits = 128,
+    max_implementations = 128,
+    max_signatures = 256,
+    max_calls = 256,
+    max_constructors = 256,
+    max_effects = 256,
+    max_expansions = 256,
+    max_configurations = 256,
+    max_type_shapes = 256,
+    max_function_safety_facts = 256,
+    max_value_provenance_facts = 256,
+    max_value_flow_bodies = 256,
+    max_value_flow_steps = 4096,
+    max_value_flow_rounds = 16,
+    max_unknowns = 256,
+    max_spans = 512,
+    max_span_bytes = 65536,
+    max_shard_bytes = 4194304,
+    max_artifact_bytes = 4194304,
+  },
+  non_claims = [
+    "complete-fcis-proof",
+    "complete-hexagonal-proof",
+    "runtime-determinism",
+    "whole-program-correctness",
+    "release-eligibility",
+  ],
+} | contracts.ProjectArchitecturePolicy | contracts.ProjectArchitecturePolicyRules
+'''

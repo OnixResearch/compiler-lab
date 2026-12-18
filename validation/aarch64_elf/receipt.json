@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 162,
+  "checks": {
+    "process_semantics": false,
+    "static_elf": false,
+    "process_theorem": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No pinned AArch64 process-semantics closure is available.",
+    "No tiny static AArch64 ELF with the read/write/exit bundle exists.",
+    "No whole-process outcome theorem is kernel-checked.",
+    "The default lanes stay unchanged."
+  ]
+}

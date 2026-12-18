@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 263,
+  "tool": "genmc",
+  "source": "https://github.com/MPI-SWS/genmc",
+  "revision": "fab5bba7d9efaf76990227c2f59d62c11c7ea2a3",
+  "llvm": "21.1.7",
+  "checks": {
+    "llvm_config": true,
+    "cmake_configure": true,
+    "docker": false
+  },
+  "binary": "/workspace/compiler-lab/.tools/genmc-build/genmc/build/bin/genmc",
+  "version": "GenMC v0.20.0 (commit #fab5bba), built with LLVM 21.1.7",
+  "build": {
+    "host": "build-host",
+    "generator": "Ninja",
+    "libffi": "3.5.2",
+    "clang_scan_deps": "clang-tools 21.1.7"
+  },
+  "outcome": "pass",
+  "limitations": [
+    "The Docker image was not used because no container runtime is present.",
+    "The host LLVM is 21.1.7. The issue names 21.1.8.",
+    "The default lanes stay unchanged."
+  ]
+}

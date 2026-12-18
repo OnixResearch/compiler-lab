@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-determinism-manifest",
+  "integer_width": 64,
+  "input_encoding": "unsigned decimal bit patterns",
+  "output_encoding": "one unsigned decimal word per ordered input",
+  "overflow": "modulo 2^64",
+  "shift_rule": "shift amount modulo 64",
+  "contracts": [
+    {
+      "name": "signed-scale",
+      "arguments": ["signed two-complement bit pattern", "unsigned shift count"],
+      "definition": "Interpret x as a signed 64-bit integer. Divide by 2^(y modulo 64), round toward negative infinity, and return the unsigned 64-bit bit pattern.",
+      "purpose": "Scale a signed fixed-point quantity with a masked exponent."
+    },
+    {
+      "name": "mix64",
+      "arguments": ["unsigned key", "unsigned salt"],
+      "definition": "Set z=(x+y) modulo 2^64. Set z=((z xor (z>>30))*0xbf58476d1ce4e5b9) modulo 2^64. Set z=((z xor (z>>27))*0x94d049bb133111eb) modulo 2^64. Return z xor (z>>31). All shifts are logical.",
+      "purpose": "Mix a scalar key and salt with the SplitMix64 finalizer."
+    }
+  ],
+  "implementations": [
+    {"language": "rust", "source": "contracts.rs", "optimization": "-C opt-level=3"},
+    {"language": "c", "source": "contracts.c", "optimization": "-std=c11 -O2 -Wall -Wextra -Werror"},
+    {"language": "go", "source": "contracts.go", "optimization": "go build defaults, -trimpath, CGO_ENABLED=0"}
+  ],
+  "reference": "reference.py",
+  "corpus": "corpus.json"
+}

@@ -1,0 +1,251 @@
+{
+  "schema": 4,
+  "integer_bits": 64,
+  "edition": "2021",
+  "max_steps": 4,
+  "max_loop_limit": 4,
+  "max_switch_arms": 32,
+  "max_buffer_words": 16,
+  "harnesses": [
+    {
+      "name": "addition_modulo_u64",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the low 64 bits of the unsigned 128-bit sum.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "subtraction_modulo_u64",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals subtraction modulo 2^64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "multiplication_low_word",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the low 64 bits of the unsigned 128-bit product.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "shift_left_low_word",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the low 64 bits of the left shift. The shift count equals rhs modulo 64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "logical_shift_right",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the unsigned right shift with zero extension. The shift count equals rhs modulo 64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "arithmetic_shift_right",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the signed right shift with sign extension. The shift count equals rhs modulo 64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "rotate_left_concatenation",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the high 64 bits after a left shift of two concatenated copies. The shift count equals rhs modulo 64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "rotation_counterexample_control",
+      "unwind": 2,
+      "kind": "counterexample_control",
+      "expected": "counterexample",
+      "claim": "This deliberate false claim states that one-bit rotation leaves every value unchanged.",
+      "input_domain": "x can have any u64 value. The shift count is one."
+    },
+    {
+      "name": "insufficient_unwind_control",
+      "unwind": 2,
+      "kind": "unwind_control",
+      "expected": "unverified",
+      "claim": "The loop counter equals the requested count after termination. The unwind bound cannot cover the full input domain.",
+      "input_domain": "count is a u8 value from zero through four."
+    },
+    {
+      "name": "xor_bit_truth_table",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Each result bit equals the exclusive OR truth table for the corresponding input bits.",
+      "input_domain": "x and rhs can have any u64 value. The selected bit ranges from zero through 63."
+    },
+    {
+      "name": "and_bit_truth_table",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Each result bit equals the AND truth table for the corresponding input bits.",
+      "input_domain": "x and rhs can have any u64 value. The selected bit ranges from zero through 63."
+    },
+    {
+      "name": "or_bit_truth_table",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Each result bit equals the OR truth table for the corresponding input bits.",
+      "input_domain": "x and rhs can have any u64 value. The selected bit ranges from zero through 63."
+    },
+    {
+      "name": "scalar_step",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The runtime scalar instruction applies the independent word specification to x and y XOR immediate.",
+      "input_domain": "Inputs and immediate cover all u64 values. Operations cover all ten variants."
+    },
+    {
+      "name": "branch_selection",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The runtime branch result equals the independent reference result.",
+      "input_domain": "Inputs, pivots, and immediates cover all u64 values. Conditions cover all three variants. Operations cover all ten variants."
+    },
+    {
+      "name": "switch_selection",
+      "unwind": 34,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The runtime switch selects the first exact label or the default. The selected operation uses x and y XOR its immediate.",
+      "input_domain": "Inputs, labels, and immediates cover all u64 values. Zero through thirty-two arms cover all ten operations. Duplicate labels are also permitted."
+    },
+    {
+      "name": "bounded_loop",
+      "unwind": 6,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The runtime loop preserves any deterministic operation model relative to the independent unrolled specification.",
+      "input_domain": "Inputs and immediates cover all u64 values. Operations cover all ten variants. Loop limits range from zero through four."
+    },
+    {
+      "name": "bounded_program",
+      "unwind": 34,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The runtime program preserves any deterministic instruction model relative to the independent unrolled specification, including the final rotation and exclusive OR.",
+      "input_domain": "Programs contain zero through four scalar, branch, loop, or switch instructions. Loop limits remain four. Switches contain up to thirty-two unrestricted arms."
+    },
+    {
+      "name": "bounded_buffer_program",
+      "unwind": 34,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Return values and all output words match the independent unrolled reference. Output slice words start at zero. Memory outside the output slice stays unchanged.",
+      "input_domain": "Programs contain up to four valid scalar, branch, loop, switch, load, or store instructions. Buffers contain up to sixteen unrestricted words. Other bounds remain unchanged."
+    },
+    {
+      "name": "signed_branch_counterexample_control",
+      "unwind": 2,
+      "kind": "counterexample_control",
+      "expected": "counterexample",
+      "claim": "This deliberate false claim states that unsigned order selects the correct SignedLess branch arm.",
+      "input_domain": "Inputs, pivot, and immediate cover all u64 values. The branch uses Add and Sub arms."
+    },
+    {
+      "name": "loop_iteration_counterexample_control",
+      "unwind": 6,
+      "kind": "counterexample_control",
+      "expected": "counterexample",
+      "claim": "This deliberate false claim states that omission of the final loop iteration preserves the result.",
+      "input_domain": "Inputs and immediate cover all u64 values. The loop uses Add with limit four."
+    },
+    {
+      "name": "unsigned_division_guards",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Unsigned division and remainder keep x for a zero divisor and equal Rust's quotient and remainder otherwise.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "signed_division_guards",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Signed division and remainder agree with Rust's checked quotient and remainder, keeping x for zero and overflow.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "minimum_maximum_order",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Each minimum and maximum returns one operand that bounds both operands in unsigned or signed order.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "leading_trailing_zero_counts",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The leading and trailing zero counts locate the highest and lowest one bit. A zero word gives 64.",
+      "input_domain": "x and rhs can have any u64 value. The count ignores rhs."
+    },
+    {
+      "name": "population_count_bits",
+      "unwind": 66,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The population count equals the sum of the 64 bits.",
+      "input_domain": "x and rhs can have any u64 value. The count ignores rhs."
+    },
+    {
+      "name": "byte_swap_bytes",
+      "unwind": 10,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Byte i of the result equals byte 7 - i of x.",
+      "input_domain": "x and rhs can have any u64 value. The swap ignores rhs."
+    },
+    {
+      "name": "narrow_operation",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Each narrow operation equals the independent widened specification at 8, 16, or 32 bits, with sign or zero extension.",
+      "input_domain": "x and rhs can have any u64 value. Operations cover all 22 variants."
+    },
+    {
+      "name": "operand_selection",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "A scalar instruction passes the independent operand value to the operation for every operand kind and slot.",
+      "input_domain": "Inputs, immediates, the first input, and four slots cover all u64 values. Operations cover all 22 variants."
+    },
+    {
+      "name": "masked_branch_selection",
+      "unwind": 2,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "A branch with a mask, an operand kind, and the select hint passes the independent condition and operand to the selected operation.",
+      "input_domain": "Inputs, pivots, masks, immediates, and live words cover all u64 values. Operations cover all 22 variants."
+    },
+    {
+      "name": "observed_program",
+      "unwind": 34,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The runtime program folds every accumulator into the checksum and matches the independent unrolled specification, including save slots.",
+      "input_domain": "Programs contain zero through four scalar, branch, loop, switch, save, or narrow instructions. Loop limits remain four."
+    }
+  ]
+}

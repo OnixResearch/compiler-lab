@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "projects": [
+    {
+      "name": "cfg-if",
+      "origin": "https://crates.io/crates/cfg-if/1.0.5",
+      "source": {
+        "kind": "snapshot",
+        "path": "cfg-if-1.0.5",
+        "blake3": "06707df0c251bee9b1302cbc89a51878fc175bbfae66606743cc1afc7a6b7f17"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "fe9340aee65c9286ddff1d9dc8608055066a4b8f520291a95044d8a964188e67",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "equivalent",
+      "origin": "https://crates.io/crates/equivalent/1.0.3",
+      "source": {
+        "kind": "snapshot",
+        "path": "equivalent-1.0.3",
+        "blake3": "c3e05cfa4b712f93b4ac64ba4e31a2c69f63652dc9e48ee47edf2661bb2faad1"
+      },
+      "license": "Apache-2.0 OR MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "b4421e33906e009c8f6f925454b9c3bd4b0e2c40ab9337e0dd39b7c9be81be34",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "colorchoice",
+      "origin": "https://crates.io/crates/colorchoice/1.0.5",
+      "source": {
+        "kind": "snapshot",
+        "path": "colorchoice-1.0.5",
+        "blake3": "59853164a274902be0043401129466c43217b0298619e994f13f9885b9335ec2"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "e2176b791d2bf0b919cbb64e4ba9c6fb79c6f11abeb2c60a7f3524c7fdc1adc3",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "form_urlencoded",
+      "origin": "https://crates.io/crates/form_urlencoded/1.2.2",
+      "source": {
+        "kind": "snapshot",
+        "path": "form_urlencoded-1.2.2",
+        "blake3": "2701d3f5986441c97aa152b88cf908cd7b889a9a3ffe2cfa88152901a8cc1ed9"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "f4d51d3ec7f71fc438b15f753c6c9a867aaa87800c25ab0aaf9bad15889c25e0",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "stable_deref_trait",
+      "origin": "https://crates.io/crates/stable_deref_trait/1.2.1",
+      "source": {
+        "kind": "snapshot",
+        "path": "stable_deref_trait-1.2.1",
+        "blake3": "da617d3c5c66101f77189c447136c4537dfb4a73858d71ec7212a156c365c9fb"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "3ca4595537704bfe509029db3c33c90f0c8926f0c11deb787efc92aab487d0a7",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "number_prefix",
+      "origin": "https://crates.io/crates/number_prefix/0.4.0",
+      "source": {
+        "kind": "snapshot",
+        "path": "number_prefix-0.4.0",
+        "blake3": "61b639d814a540ff0aa328833d0d4eb2461e53890c5cd7ae8da8203290c1165d"
+      },
+      "license": "MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "3bfd7cf2af4a979fc7c2a888a18f6fb4f8d84d37e7c4aa2f295a9152100da03f",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "typeid",
+      "origin": "https://crates.io/crates/typeid/1.0.3",
+      "source": {
+        "kind": "snapshot",
+        "path": "typeid-1.0.3",
+        "blake3": "292937fa3bbb6b7700456bd18b066464ed36aa416fccea1c800b7977081d9744"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "0deafb016cdd2154a937494ce86af7a878125d4b81f870cc8fdd8b3af9329798",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "crunchy",
+      "origin": "https://crates.io/crates/crunchy/0.2.4",
+      "source": {
+        "kind": "snapshot",
+        "path": "crunchy-0.2.4",
+        "blake3": "4029509375dc3ab55981f5d0b98463b3321f5992e267a7f2171c63ae039d6c3a"
+      },
+      "license": "MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "e45af22396314be1bcb6cc6d697925879233e44646e47268689ab17feefb7406",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "tree-sitter-language",
+      "origin": "https://crates.io/crates/tree-sitter-language/0.1.9",
+      "source": {
+        "kind": "snapshot",
+        "path": "tree-sitter-language-0.1.9",
+        "blake3": "8ba475cd9efd86b26f286885b5fdf8414d30a1b0acddd56f57a71ae9736c7c40"
+      },
+      "license": "MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "9c79ef9876230449e30ff037dc06f034e194db4683880b7a4adb68b7859eaed6",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "rustc-hash",
+      "origin": "https://crates.io/crates/rustc-hash/1.1.0",
+      "source": {
+        "kind": "snapshot",
+        "path": "rustc-hash-1.1.0",
+        "blake3": "7eacab0a3957f74cedacb1ae8480c29a8988da0547ccc3e0f557fbf94e63834e"
+      },
+      "license": "Apache-2.0/MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "79d946cce1fff0dc658470379830665bc759c59cc9cbbae4473d1ba5e1bdca51",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    }
+  ]
+}

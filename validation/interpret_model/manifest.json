@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "issue": 145,
+  "lean": "leanprover/lean4:v4.33.1",
+  "seed": 145,
+  "ops": [
+    "add",
+    "sub",
+    "mul",
+    "xor",
+    "and",
+    "or",
+    "shl",
+    "shr",
+    "signed_shr",
+    "rotate_left"
+  ],
+  "vectors_per_op": 512,
+  "model_pins": [
+    {
+      "file": "src/integer.rs",
+      "line": 106,
+      "text": "pub fn apply(op: Op, x: u64, rhs: u64) -> u64 {"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 107,
+      "text": "let shift = (rhs & 63) as u32;"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 111,
+      "text": "Op::Add => x.wrapping_add(rhs),"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 112,
+      "text": "Op::Sub => x.wrapping_sub(rhs),"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 113,
+      "text": "Op::Mul => x.wrapping_mul(rhs),"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 114,
+      "text": "Op::Xor => x ^ rhs,"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 115,
+      "text": "Op::And => x & rhs,"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 116,
+      "text": "Op::Or => x | rhs,"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 117,
+      "text": "Op::Shl => x.wrapping_shl(shift),"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 118,
+      "text": "Op::Shr => x.wrapping_shr(shift),"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 119,
+      "text": "Op::SignedShr => left.wrapping_shr(shift) as u64,"
+    },
+    {
+      "file": "src/integer.rs",
+      "line": 120,
+      "text": "Op::RotateLeft => x.rotate_left(shift),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 327,
+      "text": "fn emit_op(builder: &mut FunctionBuilder<'_>, op: Op, x: Value, rhs: Value) -> Value {"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 330,
+      "text": "Op::Add => builder.ins().iadd(x, rhs),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 331,
+      "text": "Op::Sub => builder.ins().isub(x, rhs),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 332,
+      "text": "Op::Mul => builder.ins().imul(x, rhs),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 333,
+      "text": "Op::Xor => builder.ins().bxor(x, rhs),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 334,
+      "text": "Op::And => builder.ins().band(x, rhs),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 335,
+      "text": "Op::Or => builder.ins().bor(x, rhs),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 337,
+      "text": "let mask = builder.ins().iconst(ty, i64::from(ty.bits()) - 1);"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 338,
+      "text": "let shift = builder.ins().band(rhs, mask);"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 340,
+      "text": "Op::Shl => builder.ins().ishl(x, shift),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 341,
+      "text": "Op::Shr => builder.ins().ushr(x, shift),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 342,
+      "text": "Op::SignedShr => builder.ins().sshr(x, shift),"
+    },
+    {
+      "file": "src/engine.rs",
+      "line": 343,
+      "text": "Op::RotateLeft => builder.ins().rotl(x, shift),"
+    }
+  ]
+}

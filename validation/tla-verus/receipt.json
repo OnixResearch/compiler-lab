@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "issue": 264,
+  "kind": "verus-tla-temporal-pilot",
+  "pins": {
+    "verus": {
+      "version": "0.2026.11.02.8bf68ee",
+      "release": "release/0.2026.11.02.8bf68ee"
+    },
+    "vstd": "8bf68ee741df833ea5d0fe6a2255126fdea87e47",
+    "verus_tla": {
+      "repository": "https://github.com/anvil-verifier/verus-tla",
+      "revision": "3390e1841f8c122762d54f88bdcd22ef8623c980",
+      "license": "MIT"
+    },
+    "rust": "1.99.1-aarch64-apple-darwin"
+  },
+  "commands": [
+    "cargo verus verify --lib",
+    "cargo verus verify --bin mutex_example",
+    "cargo verus verify --bin repair_example",
+    "cargo verus verify --bin cache_abstract"
+  ],
+  "outcomes": {
+    "library": {
+      "status": "pass",
+      "vstd_verified": 2159,
+      "library_verified": 141,
+      "errors": 0
+    },
+    "mutex_example": {
+      "status": "pass",
+      "verified": 2,
+      "errors": 0,
+      "property": "temporal liveness"
+    },
+    "cache_and_repair": "not translated",
+    "repair_liveness": {
+      "status": "pass",
+      "verified": 2,
+      "errors": 0,
+      "property": "EventuallyDecides",
+      "source": "validation/tla-verus/RepairLiveness.rs",
+      "abstraction": "Any non-complete successor is allowed; the actual RepairAcceptance.Next is a subset."
+    },
+    "cache_liveness": {
+      "status": "pass",
+      "verified": 6,
+      "errors": 0,
+      "property": "EventuallyReports",
+      "source": "validation/tla-verus/CacheLiveness.rs",
+      "abstraction": "Phase, request, and restart projection. The full cache fields project onto this state."
+    }
+  },
+  "outcome": "partial",
+  "limitations": [
+    "The cache liveness proof uses the phase/request/restart projection.",
+    "The cache model is not translated to Verus.",
+    "The repair proof uses the phase skeleton as a relaxation of the actual transition relation.",
+    "The Verus release and vstd are pinned to the same commit.",
+    "The default lanes stay unchanged."
+  ]
+}

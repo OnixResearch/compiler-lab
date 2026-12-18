@@ -1,0 +1,7 @@
+id: reduce-boolean-or-false-right
+language: Rust
+severity: hint
+message: Remove a trailing false disjunction operand.
+rule:
+  pattern: $A || false
+fix: $A

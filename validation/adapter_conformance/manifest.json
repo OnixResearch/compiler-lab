@@ -1,0 +1,344 @@
+{
+  "schema": 1,
+  "profile": "adapter-conformance-v1",
+  "cases": [
+    {
+      "id": "debugger-complete",
+      "kind": "debugger",
+      "description": "breakpoint and value read complete",
+      "raw": "debugger-complete.json",
+      "expectation": "accepted",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "debugger-dead-session",
+      "kind": "debugger",
+      "description": "session ended before dispatch",
+      "raw": "debugger-dead-session.json",
+      "expectation": "operation-incomplete",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "debugger-channel-closed",
+      "kind": "debugger",
+      "description": "channel closed before response",
+      "raw": "debugger-channel-closed.json",
+      "expectation": "operation-incomplete",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "replay-complete",
+      "kind": "replay",
+      "description": "recording and replay both complete",
+      "raw": "replay-complete.json",
+      "expectation": "accepted",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "trace_blake3": "7777777777777777777777777777777777777777777777777777777777777777",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "replay-record-failed",
+      "kind": "replay",
+      "description": "recording complete, replay nonzero",
+      "raw": "replay-record-failed.json",
+      "expectation": "recording-retained",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "trace_blake3": "7777777777777777777777777777777777777777777777777777777777777777",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "sanitizer-defect",
+      "kind": "sanitizer",
+      "description": "complete negative sanitizer observation",
+      "raw": "sanitizer-defect.json",
+      "expectation": "domain-failed",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "sanitizer-clean",
+      "kind": "sanitizer",
+      "description": "complete clean sanitizer observation",
+      "raw": "sanitizer-clean.json",
+      "expectation": "accepted",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "text-only",
+      "kind": "adapter",
+      "description": "text reconstruction without bindings",
+      "raw": "text-only.json",
+      "expectation": "advisory",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+      }
+    },
+    {
+      "id": "timeout",
+      "kind": "adapter",
+      "description": "tool did not answer",
+      "raw": "timeout.json",
+      "expectation": "timeout",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+      }
+    },
+    {
+      "id": "truncated",
+      "kind": "adapter",
+      "description": "record omits the artifact binding",
+      "raw": "truncated.json",
+      "expectation": "incomplete",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "wrong-artifact",
+      "kind": "adapter",
+      "description": "different executable",
+      "raw": "wrong-artifact.json",
+      "expectation": "binding-mismatch",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "substituted-trace",
+      "kind": "adapter",
+      "description": "different trace",
+      "raw": "substituted-trace.json",
+      "expectation": "binding-mismatch",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "trace_blake3": "7777777777777777777777777777777777777777777777777777777777777777",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "stale-tool",
+      "kind": "adapter",
+      "description": "mismatched decoder",
+      "raw": "stale-tool.json",
+      "expectation": "binding-mismatch",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "isolation-missing",
+      "kind": "adapter",
+      "description": "requested isolation absent",
+      "raw": "isolation-missing.json",
+      "expectation": "isolation-missing",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8",
+        "isolation": "required"
+      }
+    },
+    {
+      "id": "partial-heuristic",
+      "kind": "adapter",
+      "description": "completed heuristic analysis",
+      "raw": "partial-heuristic.json",
+      "expectation": "advisory",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8"
+      }
+    },
+    {
+      "id": "tool-missing",
+      "kind": "adapter",
+      "description": "tool absent",
+      "raw": "tool-missing.json",
+      "expectation": "tool-missing",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+      }
+    },
+    {
+      "id": "cancelled",
+      "kind": "adapter",
+      "description": "caller cancelled",
+      "raw": "cancelled.json",
+      "expectation": "cancelled",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+      }
+    },
+    {
+      "id": "unsupported-platform",
+      "kind": "adapter",
+      "description": "platform unsupported",
+      "raw": "unsupported-platform.json",
+      "expectation": "unsupported-platform",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+      }
+    },
+    {
+      "id": "cleanup-failed",
+      "kind": "adapter",
+      "description": "cleanup failed after the check",
+      "raw": "cleanup-failed.json",
+      "expectation": "cleanup-failed",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+      }
+    },
+    {
+      "id": "instrumentation-complete",
+      "kind": "instrumentation",
+      "description": "all required sources instrumented",
+      "raw": "instrumentation-complete.json",
+      "expectation": "accepted",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "instrumentation-build-only",
+      "kind": "instrumentation",
+      "description": "build ok without instrumentation",
+      "raw": "instrumentation-build-only.json",
+      "expectation": "instrumentation-missing",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "instrumentation-partial",
+      "kind": "instrumentation",
+      "description": "partially instrumented",
+      "raw": "instrumentation-partial.json",
+      "expectation": "instrumentation-partial",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "instrumentation-weakened",
+      "kind": "instrumentation",
+      "description": "weakened coverage",
+      "raw": "instrumentation-weakened.json",
+      "expectation": "instrumentation-partial",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "instrumentation-unavailable",
+      "kind": "instrumentation",
+      "description": "runtime unavailable",
+      "raw": "instrumentation-unavailable.json",
+      "expectation": "instrumentation-unavailable",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "changed-query",
+      "kind": "instrumentation",
+      "description": "different query identity",
+      "raw": "changed-query.json",
+      "expectation": "binding-mismatch",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "changed-event",
+      "kind": "instrumentation",
+      "description": "different event identity",
+      "raw": "changed-event.json",
+      "expectation": "binding-mismatch",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "changed-profile",
+      "kind": "instrumentation",
+      "description": "different execution profile",
+      "raw": "changed-profile.json",
+      "expectation": "binding-mismatch",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8",
+        "profile": "asan-o1"
+      }
+    }
+  ]
+}

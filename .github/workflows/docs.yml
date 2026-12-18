@@ -1,0 +1,36 @@
+name: Documentation checks
+
+on:
+  pull_request:
+  push:
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "CONTRIBUTING.md"
+      - "nix/check-docs.py"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Check links, anchors, and shell blocks
+        run: python3 nix/check-docs.py
+      - uses: ./.github/actions/verified-nix
+      - name: Check the documented CLI contracts
+        # A table edit is the change that these tests guard.
+        run: |
+          nix develop --command cargo test --locked --bin compiler-lab --test docs_cli_contract documented_

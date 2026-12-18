@@ -1,0 +1,383 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "5e1a63a0c093dc6de42e468cd80a74560d50d1a0",
+  "tool": {
+    "name": "dive",
+    "version": "dive 0.1.0 (v0.1.0-0-g94cbbed9)",
+    "pinned_version": "0.1.0",
+    "revision": "94cbbed9ae02ad3d30bbe2191bd2619a839b8795",
+    "build": "source build with the mimalloc global allocator removed for the macOS link"
+  },
+  "host": {
+    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64"
+  },
+  "command": "dive check <spec> --config <cfg> --workers 1 --compat=tlc --output json",
+  "generated_at": "2026-11-22T20:00:16+00:00",
+  "cases": [
+    {
+      "name": "repair-safe",
+      "spec": "RepairAcceptance.tla",
+      "config": "RepairAcceptance.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/RepairAcceptance.tla --config /workspace/git/compiler-lab/validation/tla/RepairAcceptance.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 1280,
+        "generated": 4583
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 1280,
+        "generated": 4583,
+        "depth": 9,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "repair-unsafe",
+      "spec": "RepairAcceptance.tla",
+      "config": "RepairAcceptanceUnsafe.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/RepairAcceptance.tla --config /workspace/git/compiler-lab/validation/tla/RepairAcceptanceUnsafe.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 1675,
+        "generated": 5466
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 1675,
+        "generated": 5466,
+        "depth": 9,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "repair-clause-frozen-claims",
+      "spec": "RepairAcceptance.tla",
+      "config": "RepairAcceptanceFrozenClaims.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/RepairAcceptance.tla --config /workspace/git/compiler-lab/validation/tla/RepairAcceptanceFrozenClaims.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "invariant-violation",
+        "depth": 2,
+        "property": "AcceptedRequiresFrozenClaims"
+      },
+      "observed": {
+        "verdict": "invariant-violation",
+        "distinct": 3,
+        "generated": 3,
+        "depth": 2,
+        "property": "AcceptedRequiresFrozenClaims",
+        "exit_code": 12
+      },
+      "match": true
+    },
+    {
+      "name": "repair-clause-executable-policy",
+      "spec": "RepairAcceptance.tla",
+      "config": "RepairAcceptanceExecutablePolicy.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/RepairAcceptance.tla --config /workspace/git/compiler-lab/validation/tla/RepairAcceptanceExecutablePolicy.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "invariant-violation",
+        "depth": 2,
+        "property": "AcceptedRequiresExecutablePolicy"
+      },
+      "observed": {
+        "verdict": "invariant-violation",
+        "distinct": 3,
+        "generated": 3,
+        "depth": 2,
+        "property": "AcceptedRequiresExecutablePolicy",
+        "exit_code": 12
+      },
+      "match": true
+    },
+    {
+      "name": "repair-clause-candidate-identity",
+      "spec": "RepairAcceptance.tla",
+      "config": "RepairAcceptanceCandidateIdentity.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/RepairAcceptance.tla --config /workspace/git/compiler-lab/validation/tla/RepairAcceptanceCandidateIdentity.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "invariant-violation",
+        "depth": 2,
+        "property": "AcceptedRequiresCandidateIdentity"
+      },
+      "observed": {
+        "verdict": "invariant-violation",
+        "distinct": 3,
+        "generated": 3,
+        "depth": 2,
+        "property": "AcceptedRequiresCandidateIdentity",
+        "exit_code": 12
+      },
+      "match": true
+    },
+    {
+      "name": "repair-clause-both-verifiers",
+      "spec": "RepairAcceptance.tla",
+      "config": "RepairAcceptanceBothVerifiers.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/RepairAcceptance.tla --config /workspace/git/compiler-lab/validation/tla/RepairAcceptanceBothVerifiers.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "invariant-violation",
+        "depth": 2,
+        "property": "AcceptedRequiresBothVerifiers"
+      },
+      "observed": {
+        "verdict": "invariant-violation",
+        "distinct": 3,
+        "generated": 3,
+        "depth": 2,
+        "property": "AcceptedRequiresBothVerifiers",
+        "exit_code": 12
+      },
+      "match": true
+    },
+    {
+      "name": "repair-clause-assumption-audit",
+      "spec": "RepairAcceptance.tla",
+      "config": "RepairAcceptanceAssumptionAudit.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/RepairAcceptance.tla --config /workspace/git/compiler-lab/validation/tla/RepairAcceptanceAssumptionAudit.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "invariant-violation",
+        "depth": 2,
+        "property": "AcceptedRequiresAssumptionAudit"
+      },
+      "observed": {
+        "verdict": "invariant-violation",
+        "distinct": 3,
+        "generated": 3,
+        "depth": 2,
+        "property": "AcceptedRequiresAssumptionAudit",
+        "exit_code": 12
+      },
+      "match": true
+    },
+    {
+      "name": "cache-executable",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionSafety.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/CacheDecision.tla --config /workspace/git/compiler-lab/validation/tla/CacheDecisionSafety.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 583
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 583,
+        "generated": 780,
+        "depth": 18,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "cache-library",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionLibrarySafety.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/CacheDecision.tla --config /workspace/git/compiler-lab/validation/tla/CacheDecisionLibrarySafety.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 548
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 548,
+        "generated": 723,
+        "depth": 16,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "cache-stale-count",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionStaleCount.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/CacheDecision.tla --config /workspace/git/compiler-lab/validation/tla/CacheDecisionStaleCount.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 635
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 635,
+        "generated": 871,
+        "depth": 18,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "cache-stale-clause",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionStale.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/CacheDecision.tla --config /workspace/git/compiler-lab/validation/tla/CacheDecisionStale.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "invariant-violation",
+        "property": "SuccessfulResultMatchesInputs"
+      },
+      "observed": {
+        "verdict": "invariant-violation",
+        "distinct": 553,
+        "generated": 779,
+        "depth": 15,
+        "property": "SuccessfulResultMatchesInputs",
+        "exit_code": 12
+      },
+      "match": true
+    },
+    {
+      "name": "cache-executable-temporal",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionTemporal.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/CacheDecision.tla --config /workspace/git/compiler-lab/validation/tla/CacheDecisionTemporal.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 583
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 583,
+        "generated": 780,
+        "depth": 18,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "cache-library-temporal",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionLibraryTemporal.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/CacheDecision.tla --config /workspace/git/compiler-lab/validation/tla/CacheDecisionLibraryTemporal.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 548
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 548,
+        "generated": 723,
+        "depth": 16,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "concurrent-2x2",
+      "spec": "ConcurrentBuildCache.tla",
+      "config": "ConcurrentBuildCache.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCache.tla --config /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCache.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 7628,
+        "generated": 12228
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 7628,
+        "generated": 12228,
+        "depth": 25,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "concurrent-2x3",
+      "spec": "ConcurrentBuildCache.tla",
+      "config": "ConcurrentBuildCache23.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCache.tla --config /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCache23.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 35549,
+        "generated": 60452
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 35549,
+        "generated": 60452,
+        "depth": 25,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "concurrent-3x2",
+      "spec": "ConcurrentBuildCache.tla",
+      "config": "ConcurrentBuildCache32.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCache.tla --config /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCache32.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 270354,
+        "generated": 535966
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 270354,
+        "generated": 535966,
+        "depth": 35,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "unsealed-clauses",
+      "spec": "ConcurrentBuildCache.tla",
+      "config": "ConcurrentBuildCacheUnsealed.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCache.tla --config /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCacheUnsealed.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "invariant-violation",
+        "depth": 6,
+        "property": "UnsealedEntryNotPublished"
+      },
+      "observed": {
+        "verdict": "invariant-violation",
+        "distinct": 1004,
+        "generated": 1830,
+        "depth": 6,
+        "property": "UnsealedEntryNotPublished",
+        "exit_code": 12
+      },
+      "match": true
+    },
+    {
+      "name": "unsealed-no-invariant",
+      "spec": "ConcurrentBuildCache.tla",
+      "config": "ConcurrentBuildCacheUnsealedNoInvariant.cfg",
+      "command": ".tools/dive/target/release/dive check /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCache.tla --config /workspace/git/compiler-lab/validation/tla/ConcurrentBuildCacheUnsealedNoInvariant.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 10296,
+        "generated": 16312
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 10296,
+        "generated": 16312,
+        "depth": 25,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    }
+  ],
+  "all_match": true,
+  "limitations": [
+    "The hand translation keeps the Stateright action and invariant names.",
+    "The Dive counts agree with the Stateright and Veil counts at the retained bounds.",
+    "A Dive verdict is a bounded model-check result, not a Verus proof.",
+    "The macOS source build removes the mimalloc global allocator to link with the local toolchain.",
+    "The cache Bind guard uses LET-bound next values. A guard that reads primed values in the same action loses states in Dive 0.1.0.",
+    "The cache temporal check assumes weak fairness of Next. The Stateright eventually property has no stuttering runs.",
+    "The default lanes stay unchanged."
+  ]
+}

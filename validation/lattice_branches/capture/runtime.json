@@ -1,0 +1,241 @@
+{
+  "driver_sha256": "0a3bda39d17b21f70b62abd78df86d4030d7a34cf56ecf4a4724f17311033c39",
+  "intake": "accepted",
+  "limits": {
+    "envelope_bytes": 4096,
+    "events": 16,
+    "file_bytes": 65536,
+    "in_flight_per_channel": 1,
+    "json_depth": 32,
+    "timeout_ms": 1000
+  },
+  "manifest_sha256": "d6539f105041796d17d508aa15f3230ee969a81382bf13daaaa1e6c5b2b001be",
+  "profile": {
+    "adapter": "blake3:0afe63826d52e531da3924bb9a07945b93088a5636d2f35ae4141f297ea3c20c",
+    "choregraph": "0b2000edaf86d5a7a8601246afbc0d526f4a2a07",
+    "lattice": "1238bf7be29de73d826ce8b0f20085bb380e90b4",
+    "packed_schemas": {
+      "diagnostics": "choregraph.role-choreography-diagnostics-preserves.v1",
+      "global": "choregraph.role-choreography-global-preserves.v1",
+      "local": "choregraph.role-choreography-local-preserves.v1",
+      "local-set": "choregraph.role-choreography-local-set-preserves.v1",
+      "projection": "choregraph.role-choreography-projection-receipt-preserves.v1",
+      "source": "choregraph.role-choreography-source-preserves.v1"
+    },
+    "source_schema": "choregraph.role-choreography.v1",
+    "trellis": "d65974b14978e1a44b0f5067beb9ef6d83317dc8"
+  },
+  "schema": 1,
+  "sessions": {
+    "left": {
+      "cursors": {
+        "A": "end",
+        "B": "end",
+        "C": "end"
+      },
+      "events": [
+        {
+          "id": "choose-B:send",
+          "label": 1,
+          "ref": null,
+          "source": "A",
+          "tag": 0,
+          "target": "B",
+          "value": null
+        },
+        {
+          "id": "choose-B:receive",
+          "label": 1,
+          "ref": null,
+          "source": "A",
+          "tag": 0,
+          "target": "B",
+          "value": null
+        },
+        {
+          "id": "choose-C:send",
+          "label": 1,
+          "ref": null,
+          "source": "A",
+          "tag": 0,
+          "target": "C",
+          "value": null
+        },
+        {
+          "id": "choose-C:receive",
+          "label": 1,
+          "ref": null,
+          "source": "A",
+          "tag": 0,
+          "target": "C",
+          "value": null
+        },
+        {
+          "id": "notify-B:send",
+          "label": 1,
+          "ref": "choice:left",
+          "source": "A",
+          "tag": 3,
+          "target": "B",
+          "value": null
+        },
+        {
+          "id": "notify-B:receive",
+          "label": 1,
+          "ref": "choice:left",
+          "source": "A",
+          "tag": 3,
+          "target": "B",
+          "value": null
+        },
+        {
+          "id": "notify-C:send",
+          "label": 1,
+          "ref": "choice:left",
+          "source": "A",
+          "tag": 3,
+          "target": "C",
+          "value": null
+        },
+        {
+          "id": "notify-C:receive",
+          "label": 1,
+          "ref": "choice:left",
+          "source": "A",
+          "tag": 3,
+          "target": "C",
+          "value": null
+        },
+        {
+          "id": "transfer:send",
+          "label": 3,
+          "ref": "fixture:x",
+          "source": "B",
+          "tag": 1,
+          "target": "C",
+          "value": "x"
+        },
+        {
+          "id": "transfer:receive",
+          "label": 3,
+          "ref": "fixture:x",
+          "source": "B",
+          "tag": 1,
+          "target": "C",
+          "value": "x"
+        }
+      ],
+      "owners": {
+        "x": "C",
+        "y": "C"
+      },
+      "session": "blake3:11b8898df31820ec8c7ce8cce8a5da3d431ca83894d1fa4a6ac00173d9d8f043",
+      "status": "complete"
+    },
+    "right": {
+      "cursors": {
+        "A": "end",
+        "B": "end",
+        "C": "end"
+      },
+      "events": [
+        {
+          "id": "choose-B:send",
+          "label": 2,
+          "ref": null,
+          "source": "A",
+          "tag": 0,
+          "target": "B",
+          "value": null
+        },
+        {
+          "id": "choose-B:receive",
+          "label": 2,
+          "ref": null,
+          "source": "A",
+          "tag": 0,
+          "target": "B",
+          "value": null
+        },
+        {
+          "id": "choose-C:send",
+          "label": 2,
+          "ref": null,
+          "source": "A",
+          "tag": 0,
+          "target": "C",
+          "value": null
+        },
+        {
+          "id": "choose-C:receive",
+          "label": 2,
+          "ref": null,
+          "source": "A",
+          "tag": 0,
+          "target": "C",
+          "value": null
+        },
+        {
+          "id": "notify-B:send",
+          "label": 2,
+          "ref": "choice:right",
+          "source": "A",
+          "tag": 3,
+          "target": "B",
+          "value": null
+        },
+        {
+          "id": "notify-B:receive",
+          "label": 2,
+          "ref": "choice:right",
+          "source": "A",
+          "tag": 3,
+          "target": "B",
+          "value": null
+        },
+        {
+          "id": "notify-C:send",
+          "label": 2,
+          "ref": "choice:right",
+          "source": "A",
+          "tag": 3,
+          "target": "C",
+          "value": null
+        },
+        {
+          "id": "notify-C:receive",
+          "label": 2,
+          "ref": "choice:right",
+          "source": "A",
+          "tag": 3,
+          "target": "C",
+          "value": null
+        },
+        {
+          "id": "transfer:send",
+          "label": 3,
+          "ref": "fixture:y",
+          "source": "C",
+          "tag": 2,
+          "target": "B",
+          "value": "y"
+        },
+        {
+          "id": "transfer:receive",
+          "label": 3,
+          "ref": "fixture:y",
+          "source": "C",
+          "tag": 2,
+          "target": "B",
+          "value": "y"
+        }
+      ],
+      "owners": {
+        "x": "B",
+        "y": "B"
+      },
+      "session": "blake3:d8ce2a691daccdbe5d9f2736fe378e47ad830e8790ed5168970e053b8790b5ef",
+      "status": "complete"
+    }
+  }
+}

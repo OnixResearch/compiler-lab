@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "issue": 285,
+  "lane": "fpga-fixtures",
+  "outcome": "partial",
+  "default_on": false,
+  "fixtures": [
+    {
+      "name": "softfpga",
+      "url": "https://github.com/senolgulgonul/softfpga",
+      "revision": "31ee89b82cfae3867dcc295826c55bfac71dd24b",
+      "kind": "browser iCE40UP5K",
+      "synthesis": {
+        "design": "full_adder_1bit",
+        "tool": "yosys 0.62",
+        "script": "synth_ice40 -nocarry -nobram -flatten",
+        "outcome": "pass",
+        "cells": { "SB_LUT4": 2 }
+      },
+      "limits": [
+        "The design examples are embedded in index.html.",
+        "No nextpnr place-and-route or timing pass."
+      ]
+    },
+    {
+      "name": "pci_eerie",
+      "url": "https://github.com/regymm/pci_eerie",
+      "revision": "10c85f250b2da20299b70ac98265f020d9907698",
+      "kind": "openXC7 and Lattice cross-FPGA PCIe",
+      "synthesis": {
+        "outcome": "blocked",
+        "reason": "The pcie_7x submodule is absent and the openXC7 flow needs nextpnr-xilinx."
+      },
+      "simulation": {
+        "outcome": "blocked",
+        "reason": "The testbench needs Vivado, which is absent."
+      },
+      "limits": [
+        "The ext/pcie_7x submodule is not initialized.",
+        "The openXC7 flow needs the regymm/openxc7 Docker image."
+      ]
+    },
+    {
+      "name": "usb3_pipe",
+      "url": "https://github.com/enjoy-digital/usb3_pipe",
+      "revision": "4550911c60acb6e9e8a419705d59577c2dd161b7",
+      "kind": "USB 3.2 Gen 1 and Gen 2 across Gowin, ECP5, and Xilinx",
+      "tests": {
+        "outcome": "partial",
+        "passing": 50,
+        "timeout_s": 900,
+        "deps": ["litex", "litedram", "liteiclink"]
+      },
+      "limits": [
+        "The slow Gowin and ECP5 tests did not finish."
+      ]
+    }
+  ],
+  "tools": {
+    "yosys": "0.62",
+    "verilator": "5.048",
+    "iverilog": "13.0",
+    "nextpnr": "absent",
+    "vivado": "absent"
+  },
+  "limits": [
+    "The lane is default off.",
+    "The softfpga synthesis uses the local yosys, not the pinned browser yosys 0.66.",
+    "The pci_eerie flows stay blocked on Vivado and nextpnr-xilinx.",
+    "The usb3_pipe suite has no full-run receipt.",
+    "No area or timing receipt comes from place-and-route."
+  ]
+}

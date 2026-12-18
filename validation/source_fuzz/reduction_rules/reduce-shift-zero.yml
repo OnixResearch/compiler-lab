@@ -1,0 +1,9 @@
+id: reduce-shift-zero
+language: Rust
+severity: hint
+message: Remove a zero shift.
+rule:
+  any:
+    - pattern: $A << 0
+    - pattern: $A >> 0
+fix: $A

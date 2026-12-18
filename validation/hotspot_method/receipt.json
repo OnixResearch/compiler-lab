@@ -1,0 +1,366 @@
+{
+  "schema": "compiler-lab.hotspot-method/v1",
+  "work": "runs/hotspot-method/run-f0fy03f9",
+  "commands": {
+    "java-version": {
+      "argv": [
+        "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home/bin/java",
+        "--version"
+      ],
+      "pid": 76126,
+      "exit": 0,
+      "stdout": {
+        "path": "logs/java-version.stdout",
+        "sha256": "d48b5a9765ec4a65896b459c568f6534569aeb3eb04ad8a35cf2e7c87be8c4ac",
+        "bytes": 183
+      },
+      "stderr": {
+        "path": "logs/java-version.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "javac-version": {
+      "argv": [
+        "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home/bin/javac",
+        "--version"
+      ],
+      "pid": 76127,
+      "exit": 0,
+      "stdout": {
+        "path": "logs/javac-version.stdout",
+        "sha256": "3c36679af9bdd7b84cab0e6b33f833b83ab3dd3f8a67252813ba3924c1c27dea",
+        "bytes": 14
+      },
+      "stderr": {
+        "path": "logs/javac-version.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "compiler-lab-version": {
+      "argv": [
+        "/workspace/git/compiler-lab/target/debug/compiler-lab",
+        "--version"
+      ],
+      "pid": 76128,
+      "exit": 0,
+      "stdout": {
+        "path": "logs/compiler-lab-version.stdout",
+        "sha256": "bfaf79aea57d60105a88b944e0c47efd38c90ed6a64ec85a0e5d206a393191dd",
+        "bytes": 19
+      },
+      "stderr": {
+        "path": "logs/compiler-lab-version.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "generate": {
+      "argv": [
+        "/workspace/git/compiler-lab/target/debug/compiler-lab",
+        "generate",
+        "--generation",
+        "scalar",
+        "--seed",
+        "17",
+        "--size",
+        "3",
+        "--out",
+        "bundle"
+      ],
+      "pid": 76129,
+      "exit": 0,
+      "stdout": {
+        "path": "logs/generate.stdout",
+        "sha256": "a620efff0cf6db635ad3cb64e36bdcdbf6a4319e4bdbfe7ae109d50648462439",
+        "bytes": 13
+      },
+      "stderr": {
+        "path": "logs/generate.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "model": {
+      "argv": [
+        "/workspace/git/compiler-lab/target/debug/compiler-lab",
+        "replay",
+        "bundle",
+        "--out",
+        "model"
+      ],
+      "pid": 76130,
+      "exit": 0,
+      "stdout": {
+        "path": "logs/model.stdout",
+        "sha256": "68b8a32f43cd1a42663e0b5a27360a1f63682b06e2b33e3c5b03c0031fa6f538",
+        "bytes": 113
+      },
+      "stderr": {
+        "path": "logs/model.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "compile": {
+      "argv": [
+        "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home/bin/javac",
+        "-g",
+        "-d",
+        "classes",
+        "bundle/Case.java"
+      ],
+      "pid": 76135,
+      "exit": 0,
+      "stdout": {
+        "path": "logs/compile.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr": {
+        "path": "logs/compile.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    }
+  },
+  "jdk": {
+    "home": "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home",
+    "release_sha256": "768478f0d59c1963b155058c44d806e0d5e1b6b45d3998974e978c8a61680fd4"
+  },
+  "tools": {
+    "java": {
+      "path": "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home/bin/java",
+      "sha256": "6460b78237d25bf552d9af8566b83ecee698d5af3b92616ca1c8018139fe4d8b",
+      "version": "openjdk 21.0.11 2026-04-21 LTS\nOpenJDK Runtime Environment Zulu21.50+19-CA (build 21.0.11+10-LTS)\nOpenJDK 64-Bit Server VM Zulu21.50+19-CA (build 21.0.11+10-LTS, mixed mode, sharing)"
+    },
+    "javac": {
+      "path": "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home/bin/javac",
+      "sha256": "e36fe32e2f6c48c3d1cb6c89584184ac2a77fca5cbc277392c59bfe709f1db45",
+      "version": "javac 21.0.11"
+    },
+    "compiler-lab": {
+      "path": "/workspace/git/compiler-lab/target/debug/compiler-lab",
+      "sha256": "0db4a704ad2854ceef10008a1826448026fdf31afd01bcbe348eb3b880df2ce5",
+      "version": "compiler-lab 0.1.1"
+    }
+  },
+  "fixture": {
+    "generation": "scalar",
+    "seed": 17,
+    "size": 3,
+    "case": {
+      "path": "bundle/case.json",
+      "sha256": "e5d6a3836234309b8c1a17623336d9980ecf4b79a20a8c281cb25b67b3b9eac9",
+      "bytes": 6449
+    },
+    "model": {
+      "path": "model/report.json",
+      "sha256": "b70748404196e88f52802d4d0a5f75f12727c2b0c1b1b91bd00a86a79534a735",
+      "bytes": 27917
+    },
+    "expected": {
+      "path": "expected.txt",
+      "sha256": "b10f48a33ef5b7c0dcdb8872835493ee874dfe381098472ee3f4d5fc7ac74fa8",
+      "bytes": 2274
+    },
+    "source": {
+      "path": "bundle/Case.java",
+      "sha256": "241a7bd39f76c39abff68275c2620e89ee5a7f04e7b006ca9aa6598c2c3fee71",
+      "bytes": 5417
+    }
+  },
+  "class_file": {
+    "path": "classes/Case.class",
+    "sha256": "81865fa82f3bc9fc6168f464afe52398dcd22d3a4643c7aa887c522446f2e944",
+    "bytes": 3640
+  },
+  "launches": {
+    "interpreter": {
+      "class_before_sha256": "81865fa82f3bc9fc6168f464afe52398dcd22d3a4643c7aa887c522446f2e944",
+      "expected_sha256": "b10f48a33ef5b7c0dcdb8872835493ee874dfe381098472ee3f4d5fc7ac74fa8",
+      "java_sha256": "6460b78237d25bf552d9af8566b83ecee698d5af3b92616ca1c8018139fe4d8b",
+      "process": {
+        "argv": [
+          "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home/bin/java",
+          "-Xint",
+          "-XX:+UnlockDiagnosticVMOptions",
+          "-XX:+LogCompilation",
+          "-XX:LogFile=logs/interpreter.xml",
+          "-cp",
+          "classes",
+          "Case"
+        ],
+        "pid": 76137,
+        "exit": 0,
+        "stdout": {
+          "path": "logs/interpreter.stdout",
+          "sha256": "b10f48a33ef5b7c0dcdb8872835493ee874dfe381098472ee3f4d5fc7ac74fa8",
+          "bytes": 2274
+        },
+        "stderr": {
+          "path": "logs/interpreter.stderr",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      },
+      "semantics": {
+        "status": "match",
+        "expected_words": 116,
+        "output_lines": 116,
+        "matched_words": 116,
+        "first_difference": null
+      },
+      "class_after_sha256": "81865fa82f3bc9fc6168f464afe52398dcd22d3a4643c7aa887c522446f2e944",
+      "class_status": "match",
+      "log": {
+        "path": "logs/interpreter.xml",
+        "sha256": "08b87cff294e699f5e6881601f7923effca9eb72ec27918c39e91962a5a929ea",
+        "bytes": 1776
+      },
+      "compilation": {
+        "status": "not-recorded",
+        "process": 76137,
+        "vm": "OpenJDK 64-Bit Server VM",
+        "release": "21.0.11+10-LTS",
+        "installations": []
+      }
+    },
+    "default": {
+      "class_before_sha256": "81865fa82f3bc9fc6168f464afe52398dcd22d3a4643c7aa887c522446f2e944",
+      "expected_sha256": "b10f48a33ef5b7c0dcdb8872835493ee874dfe381098472ee3f4d5fc7ac74fa8",
+      "java_sha256": "6460b78237d25bf552d9af8566b83ecee698d5af3b92616ca1c8018139fe4d8b",
+      "process": {
+        "argv": [
+          "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home/bin/java",
+          "-XX:+UnlockDiagnosticVMOptions",
+          "-XX:+LogCompilation",
+          "-XX:LogFile=logs/default.xml",
+          "-cp",
+          "classes",
+          "Case"
+        ],
+        "pid": 76138,
+        "exit": 0,
+        "stdout": {
+          "path": "logs/default.stdout",
+          "sha256": "b10f48a33ef5b7c0dcdb8872835493ee874dfe381098472ee3f4d5fc7ac74fa8",
+          "bytes": 2274
+        },
+        "stderr": {
+          "path": "logs/default.stderr",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      },
+      "semantics": {
+        "status": "match",
+        "expected_words": 116,
+        "output_lines": 116,
+        "matched_words": 116,
+        "first_difference": null
+      },
+      "class_after_sha256": "81865fa82f3bc9fc6168f464afe52398dcd22d3a4643c7aa887c522446f2e944",
+      "class_status": "match",
+      "log": {
+        "path": "logs/default.xml",
+        "sha256": "8f5234b00f2f645b3a3f73de31e4eeeac2041419697e3a077015e0e7c7b6e3fb",
+        "bytes": 61196
+      },
+      "compilation": {
+        "status": "not-recorded",
+        "process": 76138,
+        "vm": "OpenJDK 64-Bit Server VM",
+        "release": "21.0.11+10-LTS",
+        "installations": []
+      }
+    },
+    "forced-c2": {
+      "class_before_sha256": "81865fa82f3bc9fc6168f464afe52398dcd22d3a4643c7aa887c522446f2e944",
+      "expected_sha256": "b10f48a33ef5b7c0dcdb8872835493ee874dfe381098472ee3f4d5fc7ac74fa8",
+      "java_sha256": "6460b78237d25bf552d9af8566b83ecee698d5af3b92616ca1c8018139fe4d8b",
+      "process": {
+        "argv": [
+          "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home/bin/java",
+          "-Xcomp",
+          "-Xbatch",
+          "-XX:-TieredCompilation",
+          "-XX:CompileCommand=quiet",
+          "-XX:CompileCommand=compileonly,Case::generated",
+          "-XX:+UnlockDiagnosticVMOptions",
+          "-XX:+LogCompilation",
+          "-XX:LogFile=logs/forced-c2.xml",
+          "-cp",
+          "classes",
+          "Case"
+        ],
+        "pid": 76139,
+        "exit": 0,
+        "stdout": {
+          "path": "logs/forced-c2.stdout",
+          "sha256": "b10f48a33ef5b7c0dcdb8872835493ee874dfe381098472ee3f4d5fc7ac74fa8",
+          "bytes": 2274
+        },
+        "stderr": {
+          "path": "logs/forced-c2.stderr",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      },
+      "semantics": {
+        "status": "match",
+        "expected_words": 116,
+        "output_lines": 116,
+        "matched_words": 116,
+        "first_difference": null
+      },
+      "class_after_sha256": "81865fa82f3bc9fc6168f464afe52398dcd22d3a4643c7aa887c522446f2e944",
+      "class_status": "match",
+      "log": {
+        "path": "logs/forced-c2.xml",
+        "sha256": "442c8a476983f445b1f4378776303528ac85a8526a335779f937152ee195f3b7",
+        "bytes": 206090
+      },
+      "compilation": {
+        "status": "installed",
+        "process": 76139,
+        "vm": "OpenJDK 64-Bit Server VM",
+        "release": "21.0.11+10-LTS",
+        "installations": [
+          {
+            "method": "Case generated (JJ)J",
+            "compiler": "c2",
+            "entry_kind": "normal",
+            "compile_id": "1",
+            "stamp": "0.015",
+            "events": [
+              {
+                "kind": "uncommon_trap",
+                "thread": "4099",
+                "reason": "unloaded",
+                "action": "reinterpret",
+                "index": "12",
+                "debug_id": "0",
+                "compile_id": "1",
+                "compiler": "c2",
+                "unresolved": "1",
+                "name": "java/lang/Long",
+                "stamp": "0.015"
+              },
+              {
+                "kind": "make_not_entrant",
+                "thread": "4099",
+                "compile_id": "1",
+                "compiler": "c2",
+                "stamp": "0.015"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "outcome": "pass",
+  "detail": "All three launches match the model. The forced log identifies a normal target C2 installation."
+}

@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "policy": "novelty-per-cost",
+  "feature_version": "guided-parent-v3",
+  "policy_blake3": "cae90a4050e111e30e25602d14ba0b53d4940fc185ccf399dac9556098b20ed9",
+  "policy_actions_blake3": null,
+  "decisions": [
+    {
+      "trial": 0,
+      "action": "fresh",
+      "parent": null,
+      "reason": "exploration",
+      "observation_blake3": "a0a4153cc301b0ed743d9210cfa670726ddaff9e07c3ec5e333b2edba8228015"
+    },
+    {
+      "trial": 1,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "7184add073722ea7d3c0e1cd17e2862d8697a39a347f669edf0190a29e35b22b"
+    },
+    {
+      "trial": 2,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "7f1720c1676608fc1155254f6a45f1f206e2171e704fe10890285097cf590d90"
+    },
+    {
+      "trial": 3,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "9af53d310d1cce42cc78aef3bcb9c309f8322d20a587e3aaf4c072813538c260"
+    },
+    {
+      "trial": 4,
+      "action": "fresh",
+      "parent": null,
+      "reason": "exploration",
+      "observation_blake3": "623c4baceee7f54064767d045e5f6b4a6c0afbe9555ba48038b23bcec902e308"
+    },
+    {
+      "trial": 5,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "33de294b07d50203d79bff9251f8f7633a5c6b7fe7ee5e0930aea502ff97362e"
+    },
+    {
+      "trial": 6,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "56c6aecdf945d46ec8000278a01f76a7db480f2e5fb1b136d46cd09998f6d424"
+    },
+    {
+      "trial": 7,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "eligible-parent",
+      "observation_blake3": "328bc0a0d6fbe6d43b753a99566934d9862c04382cc4911d2c015bf949d4e804"
+    }
+  ]
+}

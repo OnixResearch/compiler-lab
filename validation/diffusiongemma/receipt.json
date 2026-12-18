@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": 31,
+  "checks": {
+    "checkpoint": false,
+    "adapter": false,
+    "held_out_run": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No DiffusionGemma checkpoint, tokenizer, or adapter is available.",
+    "No held-out corpus run exists.",
+    "No AArch64 assembly artifact was checked.",
+    "Training and weights stay outside compiler-lab.",
+    "The default lanes stay unchanged."
+  ]
+}

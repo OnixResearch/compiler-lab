@@ -1,0 +1,164 @@
+diff -ruN '--exclude=*.o' '--exclude=*.d' '--exclude=*.so' '--exclude=build' '--exclude=__pycache__' '--exclude=*.egg-info' /workspace/exl3build/src/src/cuda_exl3/csrc/bindings.cpp /workspace/exl3build/src-wave4/src/cuda_exl3/csrc/bindings.cpp
+--- /workspace/exl3build/src/src/cuda_exl3/csrc/bindings.cpp	2026-09-07 16:50:17.000000000 +0000
++++ /workspace/exl3build/src-wave4/src/cuda_exl3/csrc/bindings.cpp	2026-12-15 08:44:59.584797049 +0000
+@@ -14,7 +14,9 @@
+ int64_t exl3_get_moe_acc_cap();
+ void exl3_moe_glu_had_in(const at::Tensor& x, at::Tensor& out, const at::Tensor& suh,
+                          const at::Tensor& expert_ids, const at::Tensor& n_rows,
+-                         int64_t block_m);
++                         int64_t block_m, double limit,
++                         const std::optional<at::Tensor>& sorted_ids,
++                         int64_t m_valid, bool skip_padding);
+ at::Tensor exl3_moe_combine(const at::Tensor& rows_out, const at::Tensor& sorted_ids,
+                             const at::Tensor& topk_weights, int64_t num_tokens,
+                             const std::optional<at::Tensor>& expert_ids,
+@@ -56,7 +58,8 @@
+         "bool skip_padding=False) -> ()");
+     m.def(
+         "exl3_moe_glu_had_in(Tensor x, Tensor(a!) out, Tensor suh, Tensor expert_ids, "
+-        "Tensor n_rows, int block_m) -> ()");
++        "Tensor n_rows, int block_m, float limit=0.0, Tensor? sorted_ids=None, "
++        "int m_valid=0, bool skip_padding=False) -> ()");
+     m.def(
+         "exl3_moe_gemm(Tensor a_had, Tensor trellis, Tensor suh, Tensor svh, "
+         "Tensor expert_ids, Tensor n_rows, int[] group_n, int cb, int block_m, "
+diff -ruN '--exclude=*.o' '--exclude=*.d' '--exclude=*.so' '--exclude=build' '--exclude=__pycache__' '--exclude=*.egg-info' /workspace/exl3build/src/src/cuda_exl3/csrc/exl3_had.cuh /workspace/exl3build/src-wave4/src/cuda_exl3/csrc/exl3_had.cuh
+--- /workspace/exl3build/src/src/cuda_exl3/csrc/exl3_had.cuh	2026-09-07 16:50:17.000000000 +0000
++++ /workspace/exl3build/src-wave4/src/cuda_exl3/csrc/exl3_had.cuh	2026-12-15 07:10:45.237220319 +0000
+@@ -141,17 +141,23 @@
+                                                    const IN_T* __restrict__ up,
+                                                    half* __restrict__ out,
+                                                    const half* __restrict__ scale_pre,
+-                                                   int lane)
++                                                   int lane,
++                                                   float limit = 0.0f)
+ {
+     half4 g = ActVec<IN_T>::load(gate, lane);
+     half4 u = ActVec<IN_T>::load(up, lane);
+     half4 s = ((const half4*) scale_pre)[lane];
+ 
+     // silu(x) = x / (1 + exp(-x)). __expf is ~2^-21 accurate, far below the
+-    // quantization error it feeds into.
+-    auto glu = [] (half hg, half hu, half hs) {
++    // quantization error it feeds into. Optional fused DeepSeek V4.1 SwiGLU clamp.
++    auto glu = [limit] (half hg, half hu, half hs) {
+         float x = __half2float(hg);
+-        return x * __frcp_rn(1.0f + __expf(-x)) * __half2float(hu) * __half2float(hs);
++        float uv = __half2float(hu);
++        if (limit > 0.0f) {
++            x = fminf(x, limit);
++            uv = fminf(fmaxf(uv, -limit), limit);
++        }
++        return x * __frcp_rn(1.0f + __expf(-x)) * uv * __half2float(hs);
+     };
+     float v0 = glu(__low2half(g.x),  __low2half(u.x),  __low2half(s.x));
+     float v1 = glu(__high2half(g.x), __high2half(u.x), __high2half(s.x));
+diff -ruN '--exclude=*.o' '--exclude=*.d' '--exclude=*.so' '--exclude=build' '--exclude=__pycache__' '--exclude=*.egg-info' /workspace/exl3build/src/src/cuda_exl3/csrc/gemm.cu /workspace/exl3build/src-wave4/src/cuda_exl3/csrc/gemm.cu
+--- /workspace/exl3build/src/src/cuda_exl3/csrc/gemm.cu	2026-09-07 16:50:17.000000000 +0000
++++ /workspace/exl3build/src-wave4/src/cuda_exl3/csrc/gemm.cu	2026-12-15 08:44:59.585207004 +0000
+@@ -793,7 +793,7 @@
+     // split-k (which reduces in fp32 anyway) and a batch large enough for the
+     // 256-row tile it unlocks. Partial sums are then kept in fp16, so it trades
+     // accuracy for MMA work per dequantized weight.
+-    if (h_acc_enabled() && split == 1 && m > 128)
++    if (h_acc_enabled() && split == 1 && m > 128 && expert_ids == nullptr)
+     {
+         launch<BITS, CB, 256, false, OUT_T, 16, 3, true>(A, Bq, C, svh, m, k, n, ldc,
+                                                          n_off, n_tiles_full, acc, 1,
+diff -ruN '--exclude=*.o' '--exclude=*.d' '--exclude=*.so' '--exclude=build' '--exclude=__pycache__' '--exclude=*.egg-info' /workspace/exl3build/src/src/cuda_exl3/csrc/hadamard.cu /workspace/exl3build/src-wave4/src/cuda_exl3/csrc/hadamard.cu
+--- /workspace/exl3build/src/src/cuda_exl3/csrc/hadamard.cu	2026-09-07 16:50:17.000000000 +0000
++++ /workspace/exl3build/src-wave4/src/cuda_exl3/csrc/hadamard.cu	2026-12-15 08:44:59.585018939 +0000
+@@ -300,32 +300,38 @@
+                                            const half* __restrict__ suh,
+                                            const int* __restrict__ expert_ids,
+                                            const int* __restrict__ n_rows,
+-                                           int rows, int k, int block_m)
++                                           const int* __restrict__ sorted_ids,
++                                           int rows, int k, int block_m,
++                                           float limit, int m_valid, bool skip_padding)
+ {
+-    int blocks_per_row = k / 128;
+-    long long total = (long long) rows * blocks_per_row;
+-    int warps_per_block = blockDim.x / 32;
+-    long long w = (long long) blockIdx.x * warps_per_block + (threadIdx.x >> 5);
+-    if (w >= total) return;
+-
+-    int row = (int) (w / blocks_per_row);
++    const int blocks_per_row = k / 128;
++    const int warps_per_block = blockDim.x / 32;
++    const int row = (int) blockIdx.x;
++    const int blk = (int) blockIdx.y * warps_per_block + (int) (threadIdx.x >> 5);
++    if (row >= rows || blk >= blocks_per_row) return;
+     if (n_rows && row >= *n_rows) return;
+-    int blk = (int) (w % blocks_per_row);
+-    int lane = threadIdx.x & 31;
+ 
+     int e = expert_ids[row / block_m];
+     if (e < 0) return;                  // block belongs to no expert
+ 
++    // When the downstream MoE GEMM skips padding rows via sorted_ids[row] >= m_valid,
++    // skip computing/writing them here too (matches exl3_moe_had_in skip_padding).
++    if (skip_padding && sorted_ids && sorted_ids[row] >= m_valid) return;
++
++    int lane = threadIdx.x & 31;
++
+     // x is (rows, 2k): gate in the first half of the row, up in the second.
+     const IN_T* gate = x + (long long) row * 2 * k + blk * 128;
+     had128_warp_glu_in<IN_T>(gate, gate + k,
+                              a_had + (long long) row * k + blk * 128,
+-                             suh + (long long) e * k + blk * 128, lane);
++                             suh + (long long) e * k + blk * 128, lane, limit);
+ }
+ 
+ void exl3_moe_glu_had_in(const at::Tensor& x, at::Tensor& out, const at::Tensor& suh,
+                          const at::Tensor& expert_ids, const at::Tensor& n_rows,
+-                         int64_t block_m)
++                         int64_t block_m, double limit,
++                         const std::optional<at::Tensor>& sorted_ids,
++                         int64_t m_valid, bool skip_padding)
+ {
+     const at::cuda::OptionalCUDAGuard guard(x.device());
+     TORCH_CHECK(out.scalar_type() == at::kHalf, "exl3_moe_glu_had_in: out must be float16");
+@@ -345,22 +351,33 @@
+                 "exl3_moe_glu_had_in: expert_ids covers ", expert_ids.numel() * block_m,
+                 " rows but x has ", rows);
+ 
+-    long long total_warps = (long long) rows * (k / 128);
+-    const int threads = 256;
+-    long long blocks = (total_warps + threads / 32 - 1) / (threads / 32);
++    const int* sids = nullptr;
++    if (sorted_ids.has_value() && sorted_ids->numel()) {
++        TORCH_CHECK(sorted_ids->scalar_type() == at::kInt,
++                    "exl3_moe_glu_had_in: sorted_ids must be int32");
++        TORCH_CHECK(sorted_ids->numel() >= rows,
++                    "exl3_moe_glu_had_in: sorted_ids smaller than rows");
++        sids = sorted_ids->data_ptr<int>();
++    }
++
++    const int blocks_per_row = k / 128;
++    const int threads = blocks_per_row <= 8 ? blocks_per_row * 32 : 256;
++    const int warps_per_block = threads / 32;
++    dim3 grid((unsigned) rows,
++              (unsigned) ((blocks_per_row + warps_per_block - 1) / warps_per_block));
+     auto stream = at::cuda::getCurrentCUDAStream();
+     const int* nr = n_rows.numel() ? n_rows.data_ptr<int>() : nullptr;
+ 
+     if (x.scalar_type() == at::kHalf)
+-        exl3_moe_glu_had_in_kernel<half><<<(unsigned) blocks, threads, 0, stream>>>(
++        exl3_moe_glu_had_in_kernel<half><<<grid, threads, 0, stream>>>(
+             (const half*) x.data_ptr(), (half*) out.data_ptr(),
+-            (const half*) suh.data_ptr(), expert_ids.data_ptr<int>(), nr,
+-            rows, k, (int) block_m);
++            (const half*) suh.data_ptr(), expert_ids.data_ptr<int>(), nr, sids,
++            rows, k, (int) block_m, (float) limit, (int) m_valid, skip_padding);
+     else if (x.scalar_type() == at::kBFloat16)
+-        exl3_moe_glu_had_in_kernel<__nv_bfloat16><<<(unsigned) blocks, threads, 0, stream>>>(
++        exl3_moe_glu_had_in_kernel<__nv_bfloat16><<<grid, threads, 0, stream>>>(
+             (const __nv_bfloat16*) x.data_ptr(), (half*) out.data_ptr(),
+-            (const half*) suh.data_ptr(), expert_ids.data_ptr<int>(), nr,
+-            rows, k, (int) block_m);
++            (const half*) suh.data_ptr(), expert_ids.data_ptr<int>(), nr, sids,
++            rows, k, (int) block_m, (float) limit, (int) m_valid, skip_padding);
+     else
+         TORCH_CHECK(false, "exl3_moe_glu_had_in: x must be float16 or bfloat16");
+     C10_CUDA_KERNEL_LAUNCH_CHECK();

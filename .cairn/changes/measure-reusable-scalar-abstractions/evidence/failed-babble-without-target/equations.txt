@@ -1,0 +1,2 @@
+mul8-as-shl3: (@ (@ u64Mul ?x) word8) => (@ (@ u64Shl ?x) word3)
+add-zero: (@ (@ u64Add ?x) word0) => ?x

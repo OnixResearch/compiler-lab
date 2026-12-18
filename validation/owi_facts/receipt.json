@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": [155, 156, 157],
+  "checks": {
+    "abstract_facts": false,
+    "benchmark": false,
+    "feedback": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Owi toolchain is available.",
+    "No abstract invariant or division fact was imported.",
+    "No search or worker benchmark ran.",
+    "No counterexample feedback campaign ran.",
+    "The default lanes stay unchanged."
+  ]
+}

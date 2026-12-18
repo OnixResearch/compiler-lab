@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "seed": 39,
+  "inputs": [[0, 0], [18446744073709551615, 1], [5, 7]],
+  "steps": [{"kind": "scalar", "op": "add", "immediate": 0}],
+  "contract": {
+    "precondition": "\\x y:int64. T",
+    "predicate": "\\x y r:int64. val r < 18446744073709551616",
+    "proof": []
+  }
+}

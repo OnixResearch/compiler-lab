@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "0bf56b9a43f5197c8d9bd7bf0c0648b1f2967d52",
+  "paper": {
+    "arxiv": "2611.26563",
+    "version": 1,
+    "title": "You Have Mail: Set-Theoretic Types for Actors"
+  },
+  "pins": {
+    "prototype": {
+      "repository": "https://github.com/castagnag/elixir-process-types",
+      "revision": "2cda5f21a99f5d6f92004be6da0d498c36fb6add",
+      "version": "0.2.0",
+      "license": "Apache-2.0"
+    },
+    "vendor": {
+      "repository": "https://github.com/gldubc/elixir",
+      "revision": "3db494d4039b5786e92167cc18368aa4ba36733f"
+    },
+    "elixir": {
+      "series": "1.20.4",
+      "version": "Elixir 1.20.4 (compiled with Erlang/OTP 28)",
+      "requirement": "~> 1.20.4"
+    }
+  },
+  "host": {
+    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64"
+  },
+  "commands": [
+    "mix test",
+    "mix typecheck examples/server_decorated.exs",
+    "mix typecheck examples/server_errors.exs"
+  ],
+  "generated_at": "2026-11-22T20:06:56+00:00",
+  "cases": {
+    "test_suite": {
+      "expect": {
+        "exit_code": 0,
+        "passed": 239,
+        "excluded": 1
+      },
+      "observed": {
+        "exit_code": 0,
+        "passed": 239,
+        "excluded": 1
+      },
+      "match": true
+    },
+    "accepted": {
+      "file": "examples/server_decorated.exs",
+      "expect": {
+        "exit_code": 0,
+        "marker": true
+      },
+      "observed": {
+        "exit_code": 0,
+        "marker": true
+      },
+      "match": true
+    },
+    "rejected": {
+      "file": "examples/server_errors.exs",
+      "expect": {
+        "exit_code": 1,
+        "error_lines": [
+          55,
+          56,
+          57,
+          58
+        ]
+      },
+      "observed": {
+        "exit_code": 1,
+        "error_lines": [
+          55,
+          56,
+          57,
+          58
+        ]
+      },
+      "match": true
+    }
+  },
+  "all_match": true,
+  "limitations": [
+    "The prototype checks types and never runs the program.",
+    "The run uses the authors' test suite and two pinned examples.",
+    "The HEX dependency fetch reports security advisories for the prototype dependencies.",
+    "The authors' timing figures are not pass or fail targets.",
+    "The arm is default off and does not add an Elixir comparison lane."
+  ]
+}

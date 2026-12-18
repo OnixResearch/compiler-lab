@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "issue": 76,
+  "catalog": "obligations.json",
+  "sources": 6,
+  "obligations": 5,
+  "proved": 5,
+  "unproved": 0,
+  "controls_implemented": 5,
+  "problems": [],
+  "outcome": "pass",
+  "limit": "A proved status needs a source theorem and a replayable bundle. Sampled agreement is not proof."
+}

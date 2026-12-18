@@ -1,0 +1,231 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "external-seed",
+    "source": "seed.rs",
+    "origin": "authored",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "bin",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 24,
+        "end": 29,
+        "original_blake3": "bf86b54491bea21252f9a48baccb08446b3ca7e095b33e6f1d081856185a11f6"
+      },
+      {
+        "start": 43,
+        "end": 48,
+        "original_blake3": "6dffbe3b6001c05227e209927495a830287621d90d840203bf03152cf03d9234"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 9,
+    "compiles": 1
+  },
+  "candidates": [
+    {
+      "id": "positive-multi",
+      "source": "positive-multi.rs",
+      "source_blake3": "e50e7f42709cfd4fbc813911a71129f4a1af8d087b5044e48a0a1f27e54441bc",
+      "edits": [
+        {
+          "start": 24,
+          "end": 29,
+          "before": "1 + 2",
+          "after": "2 + 3"
+        },
+        {
+          "start": 43,
+          "end": 48,
+          "before": "a * 4",
+          "after": "a * 8"
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "two regions"
+      }
+    },
+    {
+      "id": "negative-overlap",
+      "source": "negative-overlap.rs",
+      "source_blake3": "be47852e41d2a8920d5ef88b0a49aab08b8a821dad5fa10eff829ee321b06879",
+      "edits": [
+        {
+          "start": 24,
+          "end": 29,
+          "before": "1 + 2",
+          "after": "2 + 3"
+        },
+        {
+          "start": 26,
+          "end": 29,
+          "before": "+ 2",
+          "after": "3"
+        }
+      ],
+      "producer": {
+        "kind": "authored"
+      }
+    },
+    {
+      "id": "negative-outside",
+      "source": "negative-outside.rs",
+      "source_blake3": "51dc4dc39eefa585990324d29f448832d2d04e3b78384ed2476cc939f7b73e0d",
+      "edits": [
+        {
+          "start": 24,
+          "end": 29,
+          "before": "1 + 2",
+          "after": "2 + 3"
+        },
+        {
+          "start": 0,
+          "end": 7,
+          "before": "fn main",
+          "after": "fn main2"
+        }
+      ],
+      "producer": {
+        "kind": "authored"
+      }
+    },
+    {
+      "id": "negative-changed",
+      "source": "negative-changed.rs",
+      "source_blake3": "fad90b647669a451134759657f44911b535317a9e6ae9ee6be48d9ca1944f2f6",
+      "edits": [
+        {
+          "start": 24,
+          "end": 29,
+          "before": "1 + 2",
+          "after": "2 + 3"
+        },
+        {
+          "start": 43,
+          "end": 48,
+          "before": "a * 4",
+          "after": "a * 8"
+        }
+      ],
+      "producer": {
+        "kind": "authored"
+      }
+    },
+    {
+      "id": "positive-multi",
+      "source": "negative-overlap.rs",
+      "source_blake3": "be47852e41d2a8920d5ef88b0a49aab08b8a821dad5fa10eff829ee321b06879",
+      "edits": [
+        {
+          "start": 24,
+          "end": 29,
+          "before": "1 + 2",
+          "after": "2 + 3"
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "duplicate id"
+      }
+    },
+    {
+      "id": "negative-truncated",
+      "source": "negative-truncated.rs",
+      "source_blake3": "6823584745266600287d4bbe54a0bc088fe82dc75520cb49b281e1bb8555f622",
+      "edits": [
+        {
+          "start": 24,
+          "end": 29,
+          "before": "1 + 2",
+          "after": "2 + 3"
+        },
+        {
+          "start": 43,
+          "end": 48,
+          "before": "a * 4",
+          "after": "a * 8"
+        }
+      ],
+      "producer": {
+        "kind": "authored"
+      }
+    },
+    {
+      "id": "negative-stale",
+      "source": "positive-multi.rs",
+      "source_blake3": "e50e7f42709cfd4fbc813911a71129f4a1af8d087b5044e48a0a1f27e54441bc",
+      "edits": [
+        {
+          "start": 24,
+          "end": 29,
+          "before": "1 * 2",
+          "after": "2 + 3"
+        },
+        {
+          "start": 43,
+          "end": 48,
+          "before": "a * 4",
+          "after": "a * 8"
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "wrong preimage"
+      }
+    },
+    {
+      "id": "positive-adjacent",
+      "source": "positive-adjacent.rs",
+      "source_blake3": "9d4decb7dddd8ba5842a52d56df2ad7a5e5ac00c482089a28dc97f52089d5aa9",
+      "edits": [
+        {
+          "start": 24,
+          "end": 27,
+          "before": "1 +",
+          "after": "7 +"
+        },
+        {
+          "start": 27,
+          "end": 29,
+          "before": " 2",
+          "after": " 9"
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "adjacent spans"
+      }
+    },
+    {
+      "id": "negative-nested",
+      "source": "negative-nested.rs",
+      "source_blake3": "9d4decb7dddd8ba5842a52d56df2ad7a5e5ac00c482089a28dc97f52089d5aa9",
+      "edits": [
+        {
+          "start": 24,
+          "end": 29,
+          "before": "1 + 2",
+          "after": "7 + 9"
+        },
+        {
+          "start": 26,
+          "end": 28,
+          "before": "+ ",
+          "after": "- "
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "nested spans"
+      }
+    }
+  ]
+}

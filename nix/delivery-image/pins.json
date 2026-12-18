@@ -1,0 +1,22 @@
+{
+  "platform": "linux/amd64",
+  "gcc": {
+    "tag": "14.3.0-bookworm",
+    "version": "14.3.0",
+    "index": "sha256:5e927c284bf55a7dc796262e311a0703344f62f41f5621eb56843111b1d37e15",
+    "manifest": "sha256:a689e29bc3adf4663ef9a141d23081252764d1319c63f591a027bd6fd676f4c1",
+    "config": "sha256:f3d916a4884034b89cb6148781f07d8c92d94b6c6dc1b74dcbec3475d16400da"
+  },
+  "node": {
+    "tag": "22.23.5-bookworm-slim",
+    "version": "22.23.5",
+    "index": "sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb",
+    "manifest": "sha256:d20a7b8b4184bf74fe77499b5460a3d69e582bc733d50287e40c3fe791764851",
+    "config": "sha256:98e6ef9c5dee87d59cef96a25b0f01181723ebe990154dec2025f3ddcddb4f5f"
+  },
+  "probes": {
+    "c": {"option": "--c-compiler", "tool": "/usr/local/bin/gcc", "source": "gcc", "fixture": "fixture.c"},
+    "cpp": {"option": "--cpp-compiler", "tool": "/usr/local/bin/g++", "source": "gcc", "fixture": "fixture.cpp"},
+    "javascript": {"option": "--node", "tool": "/usr/local/bin/node", "source": "node", "fixture": "fixture.js"}
+  }
+}

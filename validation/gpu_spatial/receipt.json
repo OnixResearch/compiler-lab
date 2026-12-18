@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 213,
+  "checks": {
+    "cuda_driver": false,
+    "green_contexts": false,
+    "sm_partition": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No CUDA driver or device is available on the host.",
+    "No SM partition, stream baseline, or spatial pipeline ran.",
+    "The default lanes stay unchanged."
+  ]
+}

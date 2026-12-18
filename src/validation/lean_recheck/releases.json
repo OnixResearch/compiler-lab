@@ -1,0 +1,22 @@
+{
+  "lean-4.33.1-darwin.zip": {
+    "url": "https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-darwin.zip",
+    "sha256": "fe0b865ec22fdbbcad583417be2a67349683b82395d3d415fa8776f228740fc7"
+  },
+  "lean-4.33.1-darwin_aarch64.zip": {
+    "url": "https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-darwin_aarch64.zip",
+    "sha256": "557e9976f853138716ac82b645aab9d75e2bf9ea893113b5a438e4eeb78ed47d"
+  },
+  "lean-4.33.1-linux.zip": {
+    "url": "https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-linux.zip",
+    "sha256": "0376ac87487246b40dd077268c097e701f552e94c6d020d2373b50c7444fa22f"
+  },
+  "lean-4.33.1-linux_aarch64.zip": {
+    "url": "https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-linux_aarch64.zip",
+    "sha256": "02968637d34adfe887c8e2a2b1a6c895c16bc162727d060079fd15f189b734b0"
+  },
+  "lean-4.33.1-windows.zip": {
+    "url": "https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-windows.zip",
+    "sha256": "c39360867edfff6b090f20c16e18581c969ce839b71e813d76022ec04ec73e4d"
+  }
+}

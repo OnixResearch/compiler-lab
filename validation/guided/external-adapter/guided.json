@@ -1,0 +1,147 @@
+{
+  "schema": 6,
+  "requested_cases": 2,
+  "completed_cases": 2,
+  "passed_cases": 2,
+  "failed_cases": 0,
+  "coverage_failures": 0,
+  "baseline_region_entries": 11677,
+  "covered_region_entries": 11677,
+  "baseline_semantic_targets": 5,
+  "covered_semantic_targets": 7,
+  "corpus_size": 2,
+  "complete": true,
+  "passed": true,
+  "outcome": "pass",
+  "storage_limits": {
+    "max_bytes": 2147483648,
+    "min_free_bytes": 67108864
+  },
+  "storage_usage": {
+    "used_bytes": 210774934,
+    "free_bytes": 2409328640
+  },
+  "storage_limited": false,
+  "stop_reason": null,
+  "detail": "The 2 guided cases passed, and the retained corpus holds 2 cases and 11677 region entries.",
+  "results": [
+    {
+      "index": 0,
+      "seed": 1,
+      "parent": null,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 11677,
+      "total_region_entries": 11677,
+      "new_semantic_targets": 5,
+      "total_semantic_targets": 5,
+      "bundle": "/private/tmp/guided-adapter.NC6XAI/guided3/corpus/case-000000",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 9377333,
+        "semantic_ns": 384291,
+        "replay_ns": 1649254084,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 27122875,
+            "worker_capture_ns": 38089042,
+            "worker_encode_ns": 14918208,
+            "worker_decode_ns": 6366125,
+            "merge_ns": 7892751,
+            "parent_capture_ns": 12486833,
+            "parent_encode_ns": 11767542,
+            "worker_payload_bytes": 385950
+          },
+          "decode_ns": 3286000,
+          "evaluate_ns": 2563291,
+          "write_ns": 240250
+        },
+        "report_ns": 810625,
+        "total_ns": 1685489667
+      }
+    },
+    {
+      "index": 1,
+      "seed": 2,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 0,
+      "total_region_entries": 11677,
+      "new_semantic_targets": 2,
+      "total_semantic_targets": 7,
+      "bundle": "/private/tmp/guided-adapter.NC6XAI/guided3/corpus/case-000001",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 11121583,
+        "semantic_ns": 234541,
+        "replay_ns": 164666791,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 23776001,
+            "worker_capture_ns": 38654292,
+            "worker_encode_ns": 5900625,
+            "worker_decode_ns": 6642167,
+            "merge_ns": 7796125,
+            "parent_capture_ns": 8838250,
+            "parent_encode_ns": 10488750,
+            "worker_payload_bytes": 386009
+          },
+          "decode_ns": 3148459,
+          "evaluate_ns": 2528166,
+          "write_ns": 260208
+        },
+        "report_ns": 392375,
+        "total_ns": 186772333
+      }
+    }
+  ],
+  "build_cache": {
+    "key": "9e66e52e90aaffd7e70f7a1fc6d2ef2835c8c5560d260ac9f77a11fac3a18561",
+    "status": "miss",
+    "directory": "/private/tmp/guided-adapter.NC6XAI/cache",
+    "binary_blake3": "de6ce0a624c682047c931938e5126cd17daafb49892f30129fdf1263c9f818a3",
+    "publication": "published",
+    "corruption": null
+  },
+  "preparation": {
+    "input_scan_ns": 32282131625,
+    "lookup_ns": 472709,
+    "build_ns": 108122317500,
+    "mapping_ns": 7977538500,
+    "install_ns": 10011692876,
+    "total_ns": 158420097000
+  },
+  "decisions": "/private/tmp/guided-adapter.NC6XAI/guided3/decisions.json",
+  "policy_adapter_blake3": "d6d11a6d72d01e187a2dda7b297033b866761a179777a1c1c8f75553040de62c",
+  "timing": {
+    "total_ns": 160314747125,
+    "generation_ns": 20498916,
+    "semantic_ns": 618832,
+    "replay_ns": 1813920875,
+    "decode_ns": 6434459,
+    "evaluate_ns": 5091457,
+    "feedback_write_ns": 500458,
+    "report_ns": 1455250,
+    "counters": {
+      "worker_engine_ns": 50898876,
+      "worker_capture_ns": 76743334,
+      "worker_encode_ns": 20818833,
+      "worker_decode_ns": 13008292,
+      "merge_ns": 15688876,
+      "parent_capture_ns": 21325083,
+      "parent_encode_ns": 22256292,
+      "worker_payload_bytes": 771959
+    }
+  }
+}

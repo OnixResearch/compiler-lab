@@ -1,0 +1,18 @@
+--- /workspace/patches/dsv41-exl3-tp3e-wave3/attention.py	2026-09-15 03:24:18.400355107 +0000
++++ /workspace/patches/dsv41-exl3-tp3e-wave4/attention.py	2026-12-15 08:45:43.442193142 +0000
+@@ -1224,6 +1224,15 @@
+                         PADDED_TOP_K=triton.next_power_of_2(self.topk_tokens),
+                         num_warps=8,
+                     )
++                # Ensure FlashInfer AutoTuner profiles indexer.wq_b ((M, 1280) x (1280, 4096))
++                # during warmup dummy runs instead of returning early and leaving it untuned (tactic=-1).
++                try:
++                    from flashinfer.autotuner import AutoTuner
++
++                    if AutoTuner.get().is_tuning_mode:
++                        self._wq_b_proj(qr, qr_scale)
++                except Exception:
++                    pass
+                 return None, None, None
+ 
+         if self.owns_k:

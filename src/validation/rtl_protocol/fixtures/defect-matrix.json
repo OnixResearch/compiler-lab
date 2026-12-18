@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "rows": [
+    {
+      "id": "overwrite-stalled-data",
+      "contract": "ready-valid",
+      "rtl": "ready-valid-overwrite",
+      "obligation": "stable-data-during-stall",
+      "evidence": "counterexample"
+    },
+    {
+      "id": "duplicate-transfer",
+      "contract": "ready-valid",
+      "rtl": "ready-valid-duplicate",
+      "obligation": "no-fabricated-transfer",
+      "evidence": "counterexample"
+    },
+    {
+      "id": "dropped-transfer",
+      "contract": "ready-valid",
+      "rtl": "ready-valid-drop",
+      "obligation": "completed-transfer",
+      "evidence": "unreached-cover"
+    },
+    {
+      "id": "broken-reset",
+      "contract": "ready-valid",
+      "rtl": "ready-valid-broken-reset",
+      "obligation": "reset-flush",
+      "evidence": "counterexample"
+    },
+    {
+      "id": "fifo-duplicate-pointer",
+      "contract": "fifo",
+      "rtl": "fifo-duplicate",
+      "obligation": "fifo-order",
+      "evidence": "counterexample"
+    },
+    {
+      "id": "fifo-count-error",
+      "contract": "fifo",
+      "rtl": "fifo-count",
+      "obligation": "occupancy-bound",
+      "evidence": "counterexample"
+    },
+    {
+      "id": "fifo-order-probe",
+      "contract": "fifo",
+      "rtl": "fifo-order",
+      "obligation": "fifo-order",
+      "evidence": "counterexample"
+    },
+    {
+      "id": "fifo-incorrect-simultaneous-op",
+      "contract": "fifo",
+      "rtl": "fifo-simultaneous",
+      "obligation": "fifo-order",
+      "evidence": "counterexample"
+    },
+    {
+      "id": "fifo-dropped-transfer",
+      "contract": "fifo",
+      "rtl": "fifo-drop",
+      "obligation": "completed-transfer",
+      "evidence": "unreached-cover"
+    },
+    {
+      "id": "fifo-broken-reset",
+      "contract": "fifo",
+      "rtl": "fifo-broken-reset",
+      "obligation": "reset-flush",
+      "evidence": "counterexample"
+    },
+    {
+      "id": "late-handoff",
+      "contract": "late-buffer",
+      "rtl": "late-buffer-late-handoff",
+      "obligation": "no-fabricated-transfer",
+      "evidence": "counterexample"
+    }
+  ]
+}

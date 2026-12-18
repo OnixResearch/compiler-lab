@@ -1,0 +1,17 @@
+[package]
+name = "effect-lint"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+clippy_utils = { git = "https://github.com/rust-lang/rust-clippy", rev = "21baba9c10c5d179915cae82e6247bc2337872fb" }
+dylint_internal = { version = "=6.4.0", features = ["match_def_path"] }
+dylint_linting = "=6.4.0"
+serde = { version = "1", features = ["derive"] }
+
+[package.metadata.rust-analyzer]
+rustc_private = true
