@@ -7,6 +7,17 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Reclaim Linux runner disk
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo rm -rf \
+          /opt/ghc \
+          /opt/hostedtoolcache/CodeQL \
+          /usr/local/lib/android \
+          /usr/local/share/boost \
+          /usr/share/dotnet
+        df -h / /tmp
     - name: Install Nix
       shell: bash
       env:
