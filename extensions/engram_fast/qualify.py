@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compiler-Lab qualification gate for engram_fast.c (native C Engram reader + 4-way LRU cache + BF16 LUT).
+"""Compiler-Lab qualification gate for engram_fast.c v3 (io_uring + O_DIRECT + packed 4KB + 4-way LRU + BF16 LUT).
 
 Enforces correctness BEFORE timing:
 1. Exhaustive 65,536-pair domain verification of FP8 E4M3FN x UE8M0 -> BF16 LUT (0 bit differences).
@@ -7,7 +7,10 @@ Enforces correctness BEFORE timing:
    - cold misses, warm cache hits, 4-way set-associative LRU evictions,
    - duplicate row deduplication within a step,
    - padded heads (`actual_heads < local_heads`) and out-of-range unowned row IDs,
-   - large prefill-sized batch (`> 256` slots exercising heap fallback).
+   - large prefill-sized batch (`> 256` slots exercising heap fallback),
+   - page-boundary-straddling offsets (`w_off=4000`, `s_off=4092`, non-4KB EOF tail),
+   - all supported I/O modes: pread buffered, io_uring buffered (if kernel allows),
+     O_DIRECT (if filesystem allows), and packed 15-rows-per-4KB-page single-read layout.
 3. Executable negative control: 1-bit flip in BF16 output MUST be caught and rejected.
 4. Emits deterministic `summary.json` and SHA-256 `COMPLETE` receipt last.
 """
@@ -25,7 +28,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-PROFILE = "engram-fast-fp8-ue8m0-bf16-v1"
+PROFILE = "engram-fast-fp8-ue8m0-bf16-v3-iouring-odirect-packed"
 
 
 def sha256_file(path: Path) -> str:
@@ -62,28 +65,21 @@ def f32_to_bf16_rne(val: float) -> int:
     return ((bits + rounding_bias) >> 16) & 0xFFFF
 
 
-def build_reference_lut() -> list[int]:
+def build_reference_lut() -> tuple[list[int], bool, int]:
     """Build exact 65,536-entry LUT [scale_byte * 256 + fp8_byte] -> uint16 BF16 bits."""
-    # Prefer PyTorch if installed so we verify against the exact runtime kernel,
-    # and cross-check against our independent pure-Python OCP FP8/RNE oracle!
     py_lut = [0] * 65536
     for s in range(256):
-        if s == 255:
-            scale_bits = 0x7F800000  # 255 << 23 -> +inf in fp32
-        else:
-            scale_bits = s << 23
+        scale_bits = 0x7F800000 if s == 255 else (s << 23)
         scale_f = struct.unpack("<f", struct.pack("<I", scale_bits))[0]
         base = s * 256
         for w in range(256):
             wf = fp8_e4m3fn_to_f32(w)
             prod = wf * scale_f
-            # Force float32 precision before RNE to BF16
             if math.isnan(prod):
                 py_lut[base + w] = 0x7FC0
             else:
                 try:
-                    f32_bytes = struct.pack("<f", prod)
-                    f32_val = struct.unpack("<f", f32_bytes)[0]
+                    f32_val = struct.unpack("<f", struct.pack("<f", prod))[0]
                 except OverflowError:
                     f32_val = math.copysign(math.inf, prod)
                 py_lut[base + w] = f32_to_bf16_rne(f32_val)
@@ -98,12 +94,11 @@ def build_reference_lut() -> list[int]:
         scale = (s_t.to(torch.int32) << 23).view(torch.float32)
         bf16_bits = (vals * scale).to(torch.bfloat16).view(torch.uint16).tolist()
         for i in range(65536):
-            # Both NaN representations (e.g. 0x7fc0 / 0xffc0) are canonicalized as NaN
             a, b = py_lut[i], bf16_bits[i]
             a_nan = ((a & 0x7F80) == 0x7F80) and ((a & 0x007F) != 0)
             b_nan = ((b & 0x7F80) == 0x7F80) and ((b & 0x007F) != 0)
             if a_nan and b_nan:
-                py_lut[i] = b  # adopt exact PyTorch NaN payload
+                py_lut[i] = b
             elif a != b:
                 torch_mismatches += 1
         torch_checked = True
@@ -158,6 +153,15 @@ def compare_u16(actual: list[int], expected: list[int]) -> tuple[bool, int]:
     return diffs == 0, diffs
 
 
+def try_open_direct(path: Path) -> int:
+    if not hasattr(os, "O_DIRECT"):
+        return -1
+    try:
+        return os.open(str(path), os.O_RDONLY | os.O_DIRECT)
+    except OSError:
+        return -1
+
+
 def qualify(out_dir: Path) -> int:
     src = Path(__file__).resolve().parent / "engram_fast.c"
     lut, torch_checked, torch_mismatches = build_reference_lut()
@@ -170,16 +174,26 @@ def qualify(out_dir: Path) -> int:
         td_path = Path(td)
         so_path = td_path / "libengram_fast.so"
         cc = os.environ.get("CC", "gcc")
-        subprocess.check_call([cc, "-O3", "-shared", "-fPIC", "-pthread", str(src), "-o", str(so_path)])
+        subprocess.check_call([
+            cc, "-O3", "-Wall", "-Wextra", "-shared", "-fPIC", "-pthread",
+            str(src), "-o", str(so_path),
+        ])
 
         lib = ctypes.CDLL(str(so_path))
         lib.engram_init_lut.argtypes = [ctypes.POINTER(ctypes.c_uint16)]
-        lib.engram_init_pool.argtypes = [ctypes.c_int]
+        lib.engram_init_io.argtypes = [ctypes.c_int, ctypes.c_int]
+        lib.engram_init_io.restype = ctypes.c_int
+        lib.engram_io_backend.restype = ctypes.c_int
         lib.engram_table_create.argtypes = [
             ctypes.c_int, ctypes.c_int64, ctypes.c_int, ctypes.c_int64,
             ctypes.c_int64, ctypes.c_int64, ctypes.c_int32, ctypes.c_int32, ctypes.c_size_t,
         ]
         lib.engram_table_create.restype = ctypes.c_void_p
+        lib.engram_table_set_direct_fds.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+        lib.engram_table_set_packed.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int64, ctypes.c_int32, ctypes.c_int,
+        ]
+        lib.engram_table_set_packed.restype = ctypes.c_int
         lib.engram_table_destroy.argtypes = [ctypes.c_void_p]
         lib.engram_stage_batch.argtypes = [
             ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
@@ -194,20 +208,23 @@ def qualify(out_dir: Path) -> int:
 
         lut_arr = (ctypes.c_uint16 * 65536)(*lut)
         lib.engram_init_lut(lut_arr)
-        lib.engram_init_pool(8)
 
-        # Build two synthetic shard files covering all byte values 0..255 for both weights and scales
+        # Probe io_uring availability on this host/container
+        uring_available = (lib.engram_init_io(8, 1) == 1)
+
         rng = random.Random(20261215)
         dim, block_size = 256, 32
         sb = dim // block_size
+        row_stride = dim + sb
+        rpp = 4096 // row_stride  # 15 rows per 4KB page
         num_rows = 512
         tables_meta = []
-        handles = []
         fds = []
+        odirect_supported = True
         for li in range(2):
-            w_hdr = 64 + li * 32
-            s_hdr = 128 + li * 16
-            # First 256 rows exhaustively cover all 65,536 (fp8, scale) pairs across 256x256!
+            # Deliberately unaligned offsets (4000 straddles 4096 boundary for row 0; 4092 straddles for scale 0)
+            w_hdr = 4000 + li * 32
+            s_hdr = 4092 + li * 16
             w_payload = bytearray(num_rows * dim)
             s_payload = bytearray(num_rows * sb)
             for r in range(256):
@@ -220,27 +237,45 @@ def qualify(out_dir: Path) -> int:
                     w_payload[r * dim + j] = rng.randrange(0, 256)
                 for b in range(sb):
                     s_payload[r * sb + b] = rng.randrange(0, 256)
-            w_bytes = bytes(w_hdr) + bytes(w_payload)
-            s_bytes = bytes(s_hdr) + bytes(s_payload)
+            # Non-4KB-aligned trailing bytes to verify EOF-safe O_DIRECT reads
+            w_bytes = bytes(w_hdr) + bytes(w_payload) + bytes(13)
+            s_bytes = bytes(s_hdr) + bytes(s_payload) + bytes(17)
             wp = td_path / f"w_{li}.bin"
             sp = td_path / f"s_{li}.bin"
+            pp = td_path / f"packed_{li}.bin"
             wp.write_bytes(w_bytes)
             sp.write_bytes(s_bytes)
+
+            npages = (num_rows + rpp - 1) // rpp
+            packed_buf = bytearray(npages * 4096)
+            for r in range(num_rows):
+                pg = r // rpp
+                sl = r % rpp
+                off = pg * 4096 + sl * row_stride
+                packed_buf[off:off + dim] = w_payload[r * dim:(r + 1) * dim]
+                packed_buf[off + dim:off + row_stride] = s_payload[r * sb:(r + 1) * sb]
+            pp.write_bytes(bytes(packed_buf))
+
             wfd = os.open(str(wp), os.O_RDONLY)
             sfd = os.open(str(sp), os.O_RDONLY)
-            fds.extend([wfd, sfd])
+            pfd = os.open(str(pp), os.O_RDONLY)
+            wfd_dir = try_open_direct(wp)
+            sfd_dir = try_open_direct(sp)
+            pfd_dir = try_open_direct(pp)
+            if wfd_dir < 0 or sfd_dir < 0 or pfd_dir < 0:
+                odirect_supported = False
+            fds.extend([fd for fd in (wfd, sfd, pfd, wfd_dir, sfd_dir, pfd_dir) if fd >= 0])
+
             v0 = 1000 * li
             v1 = v0 + num_rows
-            # Small 64-row (16 sets x 4 ways) cache to force cold misses, hits, AND LRU evictions!
-            h = lib.engram_table_create(wfd, w_hdr, sfd, s_hdr, v0, v1, dim, block_size, 64)
-            handles.append(h)
             tables_meta.append({
+                "w_fd": wfd, "s_fd": sfd, "p_fd": pfd,
+                "w_dir_fd": wfd_dir, "s_dir_fd": sfd_dir, "p_dir_fd": pfd_dir,
                 "w_off": w_hdr, "s_off": s_hdr, "vocab_start": v0, "vocab_end": v1,
                 "dim": dim, "block_size": block_size, "w_bytes": w_bytes, "s_bytes": s_bytes,
             })
 
         scenarios = [
-            # (name, n_tokens, actual_heads, local_heads, seed)
             ("decode_cold_and_unowned_padded", 4, 7, 8, 1),
             ("decode_warm_repeat", 4, 7, 8, 1),
             ("decode_lru_eviction_churn", 32, 8, 8, 2),
@@ -248,72 +283,127 @@ def qualify(out_dir: Path) -> int:
             ("exhaustive_256x256_domain_sweep", 32, 8, 8, -1),
         ]
 
+        io_modes = [
+            ("pread_buffered", 0, False, False),
+            ("pread_packed_buffered", 0, False, True),
+        ]
+        if uring_available:
+            io_modes.append(("iouring_buffered", 1, False, False))
+            io_modes.append(("iouring_packed_buffered", 1, False, True))
+        if odirect_supported:
+            io_modes.append(("pread_odirect", 0, True, False))
+            io_modes.append(("pread_packed_odirect", 0, True, True))
+            if uring_available:
+                io_modes.append(("iouring_odirect", 1, True, False))
+                io_modes.append(("iouring_packed_odirect", 1, True, True))
+
         case_reports = []
         neg_control_passed = False
         lhi_arr = (ctypes.c_int32 * 2)(0, 1)
-        h_arr = (ctypes.c_void_p * 2)(*handles)
+        last_telemetry = {}
 
-        for name, n_tok, act_h, loc_h, seed in scenarios:
-            if seed == -1:
-                # Sweep all 256 rows (0..255) on both layers -> covers all 256*256 byte pairs!
-                hashes = []
-                for t in range(n_tok):
-                    for li in range(2):
-                        v0 = tables_meta[li]["vocab_start"]
-                        for h_idx in range(act_h):
-                            hashes.append(v0 + (t * act_h + h_idx) % 256)
-            else:
-                srng = random.Random(seed)
-                hashes = []
-                for t in range(n_tok):
-                    for li in range(2):
-                        v0 = tables_meta[li]["vocab_start"]
-                        for h_idx in range(act_h):
-                            r = srng.randrange(-5, num_rows + 5)  # includes unowned negative & >= num_rows
-                            hashes.append(v0 + r)
+        for mode_name, use_uring, use_direct, use_packed in io_modes:
+            active_backend = lib.engram_init_io(8, use_uring)
+            if active_backend != use_uring:
+                failures.append(f"mode {mode_name}: expected backend {use_uring}, got {active_backend}")
+                continue
+            handles = []
+            for tm in tables_meta:
+                h = lib.engram_table_create(
+                    tm["w_fd"], tm["w_off"], tm["s_fd"], tm["s_off"],
+                    tm["vocab_start"], tm["vocab_end"], dim, block_size, 64,
+                )
+                if use_packed:
+                    pfd = tm["p_dir_fd"] if use_direct else tm["p_fd"]
+                    rc_p = lib.engram_table_set_packed(h, pfd, 0, rpp, 1 if use_direct else 0)
+                    if rc_p != 0:
+                        failures.append(f"mode {mode_name}: engram_table_set_packed failed rc={rc_p}")
+                elif use_direct:
+                    lib.engram_table_set_direct_fds(h, tm["w_dir_fd"], tm["s_dir_fd"])
+                handles.append(h)
+            h_arr = (ctypes.c_void_p * 2)(*handles)
 
-            hash_c = (ctypes.c_int32 * len(hashes))(*hashes)
-            out_bufs = [(ctypes.c_uint16 * (n_tok * loc_h * dim))() for _ in range(2)]
-            out_ptrs = (ctypes.POINTER(ctypes.c_uint16) * 2)(*[ctypes.cast(b, ctypes.POINTER(ctypes.c_uint16)) for b in out_bufs])
+            for name, n_tok, act_h, loc_h, seed in scenarios:
+                if seed == -1:
+                    hashes = []
+                    for t in range(n_tok):
+                        for li in range(2):
+                            v0 = tables_meta[li]["vocab_start"]
+                            for h_idx in range(act_h):
+                                hashes.append(v0 + (t * act_h + h_idx) % 256)
+                else:
+                    srng = random.Random(seed)
+                    hashes = []
+                    for t in range(n_tok):
+                        for li in range(2):
+                            v0 = tables_meta[li]["vocab_start"]
+                            for h_idx in range(act_h):
+                                r = srng.randrange(-5, num_rows + 5)
+                                hashes.append(v0 + r)
 
-            rc = lib.engram_stage_batch(n_tok, 2, act_h, loc_h, hash_c, 2, h_arr, lhi_arr, out_ptrs)
-            ref_outs = reference_stage_batch(n_tok, 2, act_h, loc_h, hashes, tables_meta, [0, 1], lut)
-            total_diffs = 0
-            for li in range(2):
-                ok, diffs = compare_u16(list(out_bufs[li]), ref_outs[li])
-                total_diffs += diffs
-            passed = (rc == 0 and total_diffs == 0)
-            if not passed:
-                failures.append(f"scenario {name} failed: rc={rc} bit_diffs={total_diffs}")
-            case_reports.append({
-                "name": name, "n_tokens": n_tok, "actual_heads": act_h, "local_heads": loc_h,
-                "rc": rc, "bit_mismatches": total_diffs, "passed": passed,
-            })
+                hash_c = (ctypes.c_int32 * len(hashes))(*hashes)
+                out_bufs = [(ctypes.c_uint16 * (n_tok * loc_h * dim))() for _ in range(2)]
+                out_ptrs = (ctypes.POINTER(ctypes.c_uint16) * 2)(*[
+                    ctypes.cast(b, ctypes.POINTER(ctypes.c_uint16)) for b in out_bufs
+                ])
 
-            if name == "decode_cold_and_unowned_padded":
-                corrupted = list(out_bufs[0])
-                corrupted[-1] ^= 0x0001
-                ok_neg, diffs_neg = compare_u16(corrupted, ref_outs[0])
-                neg_control_passed = (not ok_neg and diffs_neg == 1)
-                if not neg_control_passed:
-                    failures.append("negative control failed to detect 1-bit BF16 flip")
+                rc = lib.engram_stage_batch(n_tok, 2, act_h, loc_h, hash_c, 2, h_arr, lhi_arr, out_ptrs)
+                ref_outs = reference_stage_batch(n_tok, 2, act_h, loc_h, hashes, tables_meta, [0, 1], lut)
+                total_diffs = 0
+                for li in range(2):
+                    _, diffs = compare_u16(list(out_bufs[li]), ref_outs[li])
+                    total_diffs += diffs
+                passed = (rc == 0 and total_diffs == 0)
+                if not passed:
+                    failures.append(f"mode={mode_name} scenario={name} failed: rc={rc} bit_diffs={total_diffs}")
+                case_reports.append({
+                    "mode": mode_name,
+                    "name": name,
+                    "n_tokens": n_tok,
+                    "actual_heads": act_h,
+                    "local_heads": loc_h,
+                    "rc": rc,
+                    "bit_mismatches": total_diffs,
+                    "passed": passed,
+                })
 
-        # Read telemetry counters
-        lk, ht, ms, dr, sc, sns, ions = [ctypes.c_uint64() for _ in range(7)]
-        lib.engram_get_stats(handles[0], ctypes.byref(lk), ctypes.byref(ht), ctypes.byref(ms),
-                             ctypes.byref(dr), ctypes.byref(sc), ctypes.byref(sns), ctypes.byref(ions))
-        if ht.value == 0 or ms.value == 0:
-            failures.append(f"cache telemetry invalid: hits={ht.value} misses={ms.value}")
+                if mode_name == "pread_buffered" and name == "decode_cold_and_unowned_padded":
+                    corrupted = list(out_bufs[0])
+                    corrupted[-1] ^= 0x0001
+                    ok_neg, diffs_neg = compare_u16(corrupted, ref_outs[0])
+                    neg_control_passed = (not ok_neg and diffs_neg == 1)
+                    if not neg_control_passed:
+                        failures.append("negative control failed to detect 1-bit BF16 flip")
 
-        for h in handles:
-            lib.engram_table_destroy(h)
+            lk, ht, ms, dr, sc, sns, ions = [ctypes.c_uint64() for _ in range(7)]
+            lib.engram_get_stats(
+                handles[0], ctypes.byref(lk), ctypes.byref(ht), ctypes.byref(ms),
+                ctypes.byref(dr), ctypes.byref(sc), ctypes.byref(sns), ctypes.byref(ions),
+            )
+            if ht.value == 0 or ms.value == 0:
+                failures.append(f"mode {mode_name} cache telemetry invalid: hits={ht.value} misses={ms.value}")
+            last_telemetry = {
+                "lookups": lk.value,
+                "hits": ht.value,
+                "misses": ms.value,
+                "unique_disk_reads": dr.value,
+                "stage_calls": sc.value,
+            }
+            for h in handles:
+                lib.engram_table_destroy(h)
+
         for fd in fds:
             os.close(fd)
 
     summary = {
-        "schema": 1,
+        "schema": 2,
         "profile": PROFILE,
         "source_sha256": sha256_file(src),
+        "io_capabilities": {
+            "io_uring_available": uring_available,
+            "odirect_supported_in_tmp": odirect_supported,
+            "modes_verified": [m[0] for m in io_modes],
+        },
         "exhaustive_65536_lut": {
             "entries": 65536,
             "torch_crosschecked": torch_checked,
@@ -324,22 +414,19 @@ def qualify(out_dir: Path) -> int:
             "mutation": "flip 1 LSB in final BF16 element",
             "passed": neg_control_passed,
         },
-        "cache_telemetry_layer0": {
-            "lookups": lk.value,
-            "hits": ht.value,
-            "misses": ms.value,
-            "unique_disk_reads": dr.value,
-            "stage_calls": sc.value,
-        },
+        "cache_telemetry_layer0": last_telemetry,
         "passed": len(failures) == 0,
         "failures": failures,
-        "performance": "untimed correctness qualification; serving timing runs separately",
+        "performance": "untimed correctness qualification; physical NVMe timing runs separately",
     }
     summary_path = out_dir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     complete = {"passed": summary["passed"], "summary_sha256": sha256_file(summary_path)}
     (out_dir / "COMPLETE").write_text(json.dumps(complete, indent=2) + "\n", encoding="utf-8")
-    print(f"EngramFast qualification: {'PASS' if summary['passed'] else 'FAIL'} (torch_checked={torch_checked}, hits={ht.value}/{lk.value})")
+    print(
+        f"EngramFast v3 qualification: {'PASS' if summary['passed'] else 'FAIL'} "
+        f"(modes={len(io_modes)}, io_uring={uring_available}, odirect={odirect_supported}, torch={torch_checked})"
+    )
     return 0 if summary["passed"] else 1
 
 
