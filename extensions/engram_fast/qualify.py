@@ -246,15 +246,31 @@ def qualify(out_dir: Path) -> int:
             wp.write_bytes(w_bytes)
             sp.write_bytes(s_bytes)
 
-            npages = (num_rows + rpp - 1) // rpp
-            packed_buf = bytearray(npages * 4096)
-            for r in range(num_rows):
-                pg = r // rpp
-                sl = r % rpp
-                off = pg * 4096 + sl * row_stride
-                packed_buf[off:off + dim] = w_payload[r * dim:(r + 1) * dim]
-                packed_buf[off + dim:off + row_stride] = s_payload[r * sb:(r + 1) * sb]
-            pp.write_bytes(bytes(packed_buf))
+            # Use the real streaming C packer binary (`engram_pack.c`) when present so
+            # the packer itself is bit-exact qualified end-to-end with engram_fast.c!
+            pack_src = Path(__file__).resolve().parent / "engram_pack.c"
+            pack_bin = td_path / "engram_pack"
+            if pack_src.exists():
+                if not pack_bin.exists():
+                    subprocess.check_call([cc, "-O3", "-Wall", "-Wextra", str(pack_src), "-o", str(pack_bin)])
+                # Combine w_bytes + s_bytes into one synthetic safetensors-like file with non-4KB offsets
+                comb_path = td_path / f"combined_{li}.bin"
+                comb_s_off = len(w_bytes) + s_hdr
+                comb_path.write_bytes(w_bytes + s_bytes)
+                subprocess.check_call([
+                    str(pack_bin), str(comb_path), str(w_hdr), str(comb_s_off),
+                    "0", str(num_rows), str(dim), str(block_size), str(pp),
+                ], stdout=subprocess.DEVNULL)
+            else:
+                npages = (num_rows + rpp - 1) // rpp
+                packed_buf = bytearray(npages * 4096)
+                for r in range(num_rows):
+                    pg = r // rpp
+                    sl = r % rpp
+                    off = pg * 4096 + sl * row_stride
+                    packed_buf[off:off + dim] = w_payload[r * dim:(r + 1) * dim]
+                    packed_buf[off + dim:off + row_stride] = s_payload[r * sb:(r + 1) * sb]
+                pp.write_bytes(bytes(packed_buf))
 
             wfd = os.open(str(wp), os.O_RDONLY)
             sfd = os.open(str(sp), os.O_RDONLY)
