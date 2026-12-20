@@ -1,8 +1,9 @@
 //! End-to-end CLI integration tests for `compiler-lab validate vein-equiv`.
 
 use std::fs;
+use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 fn cli() -> Command {
     Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
@@ -476,4 +477,340 @@ pub fn impure_log(x: u32) -> u32 {
         file_bytes_1, file_bytes_2,
         "MIR JSON output must be byte-deterministic"
     );
+}
+
+#[test]
+fn vein_equiv_cli_emit_mir_manifest_handles_multi_module_cargo_crate() {
+    let work = tempfile::tempdir().expect("tempdir");
+    let crate_dir = work.path().join("multi-mod-demo");
+    fs::create_dir_all(crate_dir.join("src")).expect("create src dir");
+    let manifest_path = crate_dir.join("Cargo.toml");
+    fs::write(
+        &manifest_path,
+        r#"[package]
+name = "multi-mod-demo"
+version = "0.1.0"
+edition = "2024"
+"#,
+    )
+    .expect("write Cargo.toml");
+    fs::write(
+        crate_dir.join("src/lib.rs"),
+        r#"pub mod math;
+pub mod io_helper;
+
+use crate::math::add_u32;
+
+pub fn double_add(a: u32, b: u32) -> u32 {
+    add_u32(a, b).wrapping_mul(2)
+}
+"#,
+    )
+    .expect("write src/lib.rs");
+    fs::write(
+        crate_dir.join("src/math.rs"),
+        r#"pub fn add_u32(a: u32, b: u32) -> u32 {
+    a.wrapping_add(b)
+}
+
+pub fn inc_mut(x: &mut u32) {
+    *x = x.wrapping_add(1);
+}
+"#,
+    )
+    .expect("write src/math.rs");
+    fs::write(
+        crate_dir.join("src/io_helper.rs"),
+        r#"pub fn log_val(x: u32) -> u32 {
+    println!("{x}");
+    x
+}
+"#,
+    )
+    .expect("write src/io_helper.rs");
+
+    let out_1 = work.path().join("out-manifest-1");
+    let explicit_mir_out = work.path().join("exported/multi-mod-mir.json");
+    let res_1 = cli()
+        .args([
+            "validate",
+            "vein-equiv",
+            "--emit-mir-manifest",
+            manifest_path.to_str().unwrap(),
+            "--emit-mir-package",
+            "multi-mod-demo",
+            "--repo",
+            "demo-workspace",
+            "--mir-out",
+            explicit_mir_out.to_str().unwrap(),
+            "--out",
+            out_1.to_str().unwrap(),
+            "--min-free-mib",
+            "0",
+            "--timeout-ms",
+            "120000",
+            "--json",
+        ])
+        .output()
+        .expect("run --emit-mir-manifest #1");
+    assert_eq!(
+        res_1.status.code(),
+        Some(0),
+        "--emit-mir-manifest must exit 0.\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&res_1.stdout),
+        String::from_utf8_lossy(&res_1.stderr)
+    );
+
+    let stdout_json: serde_json::Value =
+        serde_json::from_slice(&res_1.stdout).expect("--emit-mir-manifest --json must parse");
+    let session_bytes = fs::read(out_1.join("vein-mir.json")).expect("read vein-mir.json");
+    let explicit_bytes = fs::read(&explicit_mir_out).expect("read --mir-out JSON");
+    assert_eq!(
+        session_bytes, explicit_bytes,
+        "session vein-mir.json and --mir-out must be identical"
+    );
+    let file_json: serde_json::Value =
+        serde_json::from_slice(&session_bytes).expect("vein-mir.json must parse");
+    assert_eq!(stdout_json, file_json);
+    assert_eq!(file_json["schema_version"], 1);
+
+    let fns = file_json["functions"]
+        .as_array()
+        .expect("functions must be an array");
+    assert!(
+        fns.len() >= 4,
+        "expected >= 4 functions from multi-module crate: {file_json}"
+    );
+
+    let double_add = fns
+        .iter()
+        .find(|f| f["symbol"] == "double_add")
+        .expect("double_add present");
+    assert_eq!(double_add["repo"], "demo-workspace");
+    assert_eq!(double_add["crate_name"], "multi_mod_demo");
+    assert_eq!(double_add["path"], "src/lib.rs");
+    assert_eq!(double_add["is_pure"], true);
+
+    let math_add = fns
+        .iter()
+        .find(|f| f["symbol"].as_str().is_some_and(|s| s == "add_u32" || s.ends_with("::add_u32")))
+        .expect("math::add_u32 present");
+    assert_eq!(math_add["path"], "src/math.rs");
+    assert_eq!(math_add["is_pure"], true);
+    assert_eq!(math_add["has_mut_ref"], false);
+
+    let math_inc = fns
+        .iter()
+        .find(|f| f["symbol"].as_str().is_some_and(|s| s == "inc_mut" || s.ends_with("::inc_mut")))
+        .expect("math::inc_mut present");
+    assert_eq!(math_inc["path"], "src/math.rs");
+    assert_eq!(math_inc["is_pure"], true);
+    assert_eq!(math_inc["has_mut_ref"], true);
+
+    let io_log = fns
+        .iter()
+        .find(|f| f["symbol"].as_str().is_some_and(|s| s == "log_val" || s.ends_with("::log_val")))
+        .expect("io_helper::log_val present");
+    assert_eq!(io_log["path"], "src/io_helper.rs");
+    assert_eq!(io_log["is_pure"], false);
+
+    // Determinism check: second invocation emits identical `vein-mir.json`.
+    let out_2 = work.path().join("out-manifest-2");
+    let res_2 = cli()
+        .args([
+            "validate",
+            "vein-equiv",
+            "--emit-mir-manifest",
+            manifest_path.to_str().unwrap(),
+            "--emit-mir-package",
+            "multi-mod-demo",
+            "--repo",
+            "demo-workspace",
+            "--out",
+            out_2.to_str().unwrap(),
+            "--min-free-mib",
+            "0",
+            "--timeout-ms",
+            "120000",
+        ])
+        .output()
+        .expect("run --emit-mir-manifest #2");
+    assert_eq!(res_2.status.code(), Some(0));
+    let session_bytes_2 = fs::read(out_2.join("vein-mir.json")).expect("read vein-mir.json #2");
+    assert_eq!(
+        session_bytes, session_bytes_2,
+        "whole-crate MIR JSON must be byte-deterministic"
+    );
+}
+
+#[test]
+fn vein_equiv_cli_serve_jsonl_handles_sequential_valid_and_invalid_requests() {
+    let Some(lean_bin) = host_lean_bin() else {
+        return;
+    };
+    let work = tempfile::tempdir().expect("tempdir");
+
+    let valid_bv = work.path().join("ValidBv.lean");
+    fs::write(
+        &valid_bv,
+        r#"-- Header comment before import
+import Std.Tactic.BVDecide
+
+namespace ServeOk
+theorem equiv_range (x lo hi : UInt32) :
+    (!(x < lo || x > hi)) = (x >= lo && x <= hi) := by
+  bv_decide
+end ServeOk
+"#,
+    )
+    .expect("write valid_bv");
+
+    let valid_rfl = work.path().join("ValidRfl.lean");
+    fs::write(
+        &valid_rfl,
+        r#"import Std.Tactic.BVDecide
+
+theorem equiv_id (x : UInt32) : x = x := rfl
+"#,
+    )
+    .expect("write valid_rfl");
+
+    let sneaky_cert = work.path().join("SneakyServe.lean");
+    fs::write(
+        &sneaky_cert,
+        r#"import Lean
+namespace SneakyServe
+open Lean Elab Command in
+run_cmd liftCoreM do
+  Lean.addDecl (.axiomDecl {
+    name := `SneakyServe.bad_ax
+    levelParams := []
+    type := mkConst ``False
+    isUnsafe := false
+  })
+theorem forged : False := SneakyServe.bad_ax
+end SneakyServe
+"#,
+    )
+    .expect("write sneaky_cert");
+
+    let out_serve = work.path().join("out-serve");
+    let mut child = cli()
+        .args([
+            "validate",
+            "vein-equiv",
+            "--serve",
+            "--lean-bin",
+            lean_bin.to_str().unwrap(),
+            "--out",
+            out_serve.to_str().unwrap(),
+            "--min-free-mib",
+            "0",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn --serve");
+
+    let mut stdin = child.stdin.take().expect("child stdin");
+    let stdout = child.stdout.take().expect("child stdout");
+    let mut reader = BufReader::new(stdout);
+
+    let mut send_and_recv = |line: &str| -> serde_json::Value {
+        writeln!(stdin, "{line}").expect("write request line");
+        stdin.flush().expect("flush request line");
+        let mut resp_line = String::new();
+        let n = reader
+            .read_line(&mut resp_line)
+            .expect("read response line");
+        assert!(n > 0, "server closed stdout prematurely");
+        serde_json::from_str(&resp_line).unwrap_or_else(|e| {
+            panic!("server emitted invalid JSONL `{resp_line}`: {e}");
+        })
+    };
+
+    // 1. Valid 3-axiom cert via cert_path (hits pre-warmed Std.Tactic.BVDecide snapshot).
+    let r1 = send_and_recv(
+        &serde_json::json!({
+            "id": "req-1-valid-path",
+            "cert_path": valid_bv
+        })
+        .to_string(),
+    );
+    assert_eq!(r1["id"], "req-1-valid-path");
+    assert_eq!(r1["passed"], true, "valid cert must pass: {r1}");
+    assert_eq!(r1["axiom_audit_passed"], true);
+    assert_eq!(r1["server_warm"], true);
+    assert_eq!(r1["theorem_count"], 1);
+
+    // 2. Valid inline cert via cert_source.
+    let r2 = send_and_recv(
+        &serde_json::json!({
+            "id": "req-2-valid-inline",
+            "cert_source": "import Std.Tactic.BVDecide\ntheorem comm_add (x y : UInt32) : x + y = y + x := by\n  bv_decide\n"
+        })
+        .to_string(),
+    );
+    assert_eq!(r2["id"], "req-2-valid-inline");
+    assert_eq!(r2["passed"], true, "valid inline cert must pass: {r2}");
+    assert_eq!(r2["server_warm"], true);
+
+    // 3. Forbidden `sorry` cert -> rejected without crashing loop.
+    let r3 = send_and_recv(
+        &serde_json::json!({
+            "id": "req-3-sorry",
+            "cert_source": "theorem bad : False := by sorry\n"
+        })
+        .to_string(),
+    );
+    assert_eq!(r3["id"], "req-3-sorry");
+    assert_eq!(r3["passed"], false);
+    assert_eq!(r3["outcome"], "fail");
+    assert!(
+        r3["forbidden_token_findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["token"] == "sorry")
+    );
+
+    // 4. Sneaky custom axiom caught by `#print axioms` -> passed: false, unapproved_axioms populated.
+    let r4 = send_and_recv(
+        &serde_json::json!({
+            "id": "req-4-sneaky-axiom",
+            "cert_path": sneaky_cert
+        })
+        .to_string(),
+    );
+    assert_eq!(r4["id"], "req-4-sneaky-axiom");
+    assert_eq!(r4["passed"], false, "sneaky axiom must fail: {r4}");
+    assert_eq!(r4["lean_passed"], true);
+    assert_eq!(r4["axiom_audit_passed"], false);
+    assert_eq!(
+        r4["unapproved_axioms"],
+        serde_json::json!(["SneakyServe.bad_ax"])
+    );
+
+    // 5. Malformed JSON line -> fail-closed JSONL response, server stays alive.
+    let r5 = send_and_recv("{not-valid-json");
+    assert_eq!(r5["passed"], false);
+    assert_eq!(r5["outcome"], "fail");
+
+    // 6. Batch request after errors -> proves persistent server loop is still healthy.
+    let r6 = send_and_recv(
+        &serde_json::json!({
+            "id": "req-6-batch-after-errors",
+            "certs": [valid_bv, valid_rfl]
+        })
+        .to_string(),
+    );
+    assert_eq!(r6["id"], "req-6-batch-after-errors");
+    assert_eq!(r6["passed"], true, "batch after errors must pass: {r6}");
+    assert_eq!(r6["cert_count"], 2);
+    assert_eq!(r6["passed_cert_count"], 2);
+
+    drop(stdin);
+    let status = child.wait().expect("wait --serve exit");
+    assert_eq!(status.code(), Some(0), "--serve must exit 0 cleanly on EOF");
 }

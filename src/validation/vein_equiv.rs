@@ -8,15 +8,16 @@ use super::{
 use crate::process::{ProcessOutput, ProcessStatus};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fmt::Write as _;
 use std::fs;
-use std::io::Write as _;
+use std::io::{BufRead, BufReader, Read as _, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::time::Instant;
 
 const SCHEMA: u32 = 1;
 const REPORT_KIND: &str = "compiler-lab-vein-equiv-report";
@@ -46,22 +47,45 @@ pub struct Options {
         alias = "certs",
         alias = "batch-certs",
         num_args = 1..,
-        required_unless_present = "emit_mir",
-        conflicts_with = "emit_mir"
+        required_unless_present_any = ["emit_mir", "emit_mir_manifest", "serve"],
+        conflicts_with_all = ["emit_mir", "emit_mir_manifest", "serve"]
     )]
     pub certs: Vec<PathBuf>,
     /// Export `rustc --edition 2024 --crate-type lib --emit=mir` for a `.rs` file or crate directory into Vein MIR JSON.
-    #[arg(long = "emit-mir")]
+    #[arg(
+        long = "emit-mir",
+        group = "mir_source",
+        conflicts_with_all = ["emit_mir_manifest", "serve"]
+    )]
     pub emit_mir: Option<PathBuf>,
-    /// Optional explicit output JSON file path for `--emit-mir` (defaults to `<out>/vein-mir.json`).
-    #[arg(long = "mir-out", requires = "emit_mir")]
+    /// Export whole-crate MIR via `cargo rustc --manifest-path <PATH> [-p <CRATE>] --lib -- --emit=mir` into Vein MIR JSON.
+    #[arg(
+        long = "emit-mir-manifest",
+        alias = "manifest-path",
+        group = "mir_source",
+        conflicts_with_all = ["emit_mir", "serve"]
+    )]
+    pub emit_mir_manifest: Option<PathBuf>,
+    /// Optional Cargo package name (`-p <CRATE>`) for `--emit-mir-manifest` (defaults to the manifest's lib package).
+    #[arg(
+        long = "emit-mir-package",
+        short = 'p',
+        alias = "package",
+        requires = "emit_mir_manifest"
+    )]
+    pub emit_mir_package: Option<String>,
+    /// Optional explicit output JSON file path for `--emit-mir` / `--emit-mir-manifest` (defaults to `<out>/vein-mir.json`).
+    #[arg(long = "mir-out", requires = "mir_source")]
     pub mir_out: Option<PathBuf>,
-    /// Repository label recorded in exported `--emit-mir` JSON.
-    #[arg(long = "repo", requires = "emit_mir")]
+    /// Repository label recorded in exported MIR JSON.
+    #[arg(long = "repo", requires = "mir_source")]
     pub repo: Option<String>,
-    /// Crate name recorded in exported `--emit-mir` JSON.
-    #[arg(long = "crate-name", requires = "emit_mir")]
+    /// Crate name recorded in exported MIR JSON.
+    #[arg(long = "crate-name", requires = "mir_source")]
     pub crate_name: Option<String>,
+    /// Run a persistent JSONL stdin/stdout Lean 4 proof audit server.
+    #[arg(long = "serve", conflicts_with_all = ["emit_mir", "emit_mir_manifest"])]
+    pub serve: bool,
     /// Explicit path to the Lean 4 executable (defaults to `lean` on PATH or `$HOME/.elan/bin/lean`).
     #[arg(long)]
     pub lean_bin: Option<PathBuf>,
@@ -215,10 +239,16 @@ impl Report {
 }
 
 pub fn run(options: Options) -> Result<bool> {
+    if options.serve {
+        return run_serve(&options);
+    }
     let mut session = options.common.session()?;
     session.write("vein-equiv-request.json", &options)?;
     if let Some(emit_mir_path) = options.emit_mir.clone() {
         return run_emit_mir(&mut session, &options, &emit_mir_path);
+    }
+    if let Some(manifest_path) = options.emit_mir_manifest.clone() {
+        return run_emit_mir_manifest(&mut session, &options, &manifest_path);
     }
     let report = if options.certs.len() == 1 {
         evaluate(&mut session, &options, &options.certs[0])?
@@ -226,7 +256,7 @@ pub fn run(options: Options) -> Result<bool> {
         let mut report = Report::base(PathBuf::new());
         report.outcome = Outcome::Fail;
         report.detail = Some(sentence(
-            "At least one --cert <PATH> is required when --emit-mir is not set".to_owned(),
+            "At least one --cert <PATH> is required when --emit-mir, --emit-mir-manifest, and --serve are not set".to_owned(),
         ));
         report
     } else {
@@ -248,18 +278,12 @@ fn run_emit_mir(session: &mut Session, options: &Options, input_path: &Path) -> 
             function_count: 0,
             pure_function_count: 0,
             rustc_bin: None,
+            cargo_bin: None,
             detail: Some(sentence(
                 "No `rustc` executable was found on PATH, $CARGO_HOME/bin/rustc, or $HOME/.cargo/bin/rustc".to_owned(),
             )),
         };
-        let (ok, val) = session.finish_quiet(&outcome, false)?;
-        if options.json {
-            let mut stdout = std::io::stdout().lock();
-            serde_json::to_writer_pretty(&mut stdout, &val)?;
-            writeln!(stdout)?;
-            stdout.flush()?;
-        }
-        return Ok(ok);
+        return emit_mir_finish(session, options, &outcome, None);
     };
 
     let (outcome, payload) = vein_mir::export_mir_with_rustc(
@@ -270,10 +294,56 @@ fn run_emit_mir(session: &mut Session, options: &Options, input_path: &Path) -> 
         options.crate_name.as_deref(),
         options.mir_out.as_deref(),
     )?;
-    let (final_passed, final_value) = session.finish_quiet(&outcome, outcome.passed)?;
+    emit_mir_finish(session, options, &outcome, payload.as_ref())
+}
+
+fn run_emit_mir_manifest(
+    session: &mut Session,
+    options: &Options,
+    manifest_path: &Path,
+) -> Result<bool> {
+    let Some(cargo_bin) = resolve_cargo_binary() else {
+        let outcome = vein_mir::MirExportOutcome {
+            outcome: Outcome::Unavailable,
+            passed: false,
+            source_path: manifest_path.to_path_buf(),
+            mir_json_path: options
+                .mir_out
+                .clone()
+                .unwrap_or_else(|| session.root.join("vein-mir.json")),
+            function_count: 0,
+            pure_function_count: 0,
+            rustc_bin: None,
+            cargo_bin: None,
+            detail: Some(sentence(
+                "No `cargo` executable was found on PATH, $CARGO_HOME/bin/cargo, or $HOME/.cargo/bin/cargo".to_owned(),
+            )),
+        };
+        return emit_mir_finish(session, options, &outcome, None);
+    };
+
+    let request = vein_mir::CargoMirRequest {
+        cargo_bin: &cargo_bin,
+        manifest_path,
+        package: options.emit_mir_package.as_deref(),
+        repo_override: options.repo.as_deref(),
+        crate_override: options.crate_name.as_deref(),
+        mir_out_override: options.mir_out.as_deref(),
+    };
+    let (outcome, payload) = vein_mir::export_mir_with_cargo_manifest(session, &request)?;
+    emit_mir_finish(session, options, &outcome, payload.as_ref())
+}
+
+fn emit_mir_finish(
+    session: &Session,
+    options: &Options,
+    outcome: &vein_mir::MirExportOutcome,
+    payload: Option<&vein_mir::MirExportPayload>,
+) -> Result<bool> {
+    let (final_passed, final_value) = session.finish_quiet(outcome, outcome.passed)?;
     if options.json {
         let mut stdout = std::io::stdout().lock();
-        if let Some(ref mir_payload) = payload {
+        if let Some(mir_payload) = payload {
             serde_json::to_writer_pretty(&mut stdout, mir_payload)?;
         } else {
             serde_json::to_writer_pretty(&mut stdout, &final_value)?;
@@ -591,8 +661,40 @@ fn precheck_cert(
     index: usize,
     cert_path: &Path,
 ) -> std::result::Result<PreparedCert, Box<CertBatchEntry>> {
+    let cert_bytes_vec = match fs::read(cert_path) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return Err(Box::new(CertBatchEntry {
+                cert_path: cert_path.to_path_buf(),
+                outcome: Outcome::Unavailable,
+                passed: false,
+                cert_blake3: None,
+                cert_sha256: None,
+                cert_bytes: None,
+                forbidden_token_findings: Vec::new(),
+                theorem_count: 0,
+                theorems: Vec::new(),
+                observed_axioms: Vec::new(),
+                unapproved_axioms: Vec::new(),
+                lean_passed: false,
+                axiom_audit_passed: false,
+                detail: Some(sentence(format!(
+                    "The Lean certificate is unreadable at {}: {error}",
+                    cert_path.display()
+                ))),
+            }));
+        }
+    };
+    precheck_cert_bytes(index, cert_path.to_path_buf(), cert_bytes_vec)
+}
+
+fn precheck_cert_bytes(
+    index: usize,
+    cert_path: PathBuf,
+    cert_bytes_vec: Vec<u8>,
+) -> std::result::Result<PreparedCert, Box<CertBatchEntry>> {
     let mut entry = CertBatchEntry {
-        cert_path: cert_path.to_path_buf(),
+        cert_path: cert_path.clone(),
         outcome: Outcome::Fail,
         passed: false,
         cert_blake3: None,
@@ -608,17 +710,6 @@ fn precheck_cert(
         detail: None,
     };
 
-    let cert_bytes_vec = match fs::read(cert_path) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            entry.outcome = Outcome::Unavailable;
-            entry.detail = Some(sentence(format!(
-                "The Lean certificate is unreadable at {}: {error}",
-                cert_path.display()
-            )));
-            return Err(Box::new(entry));
-        }
-    };
     let cert_blake3 = blake3_hex(&cert_bytes_vec);
     let cert_sha256 = sha256_hex(&cert_bytes_vec);
     let cert_bytes = cert_bytes_vec.len() as u64;
@@ -1253,6 +1344,897 @@ fn resolve_rustc_binary() -> Option<PathBuf> {
         }
     }
     None
+}
+
+fn resolve_cargo_binary() -> Option<PathBuf> {
+    if let Some(path) = find_executable_on_path("cargo") {
+        return Some(path);
+    }
+    if let Some(cargo_home) = env::var_os("CARGO_HOME").filter(|v| !v.is_empty()) {
+        let candidate = PathBuf::from(cargo_home).join("bin/cargo");
+        if executable(&candidate) {
+            return Some(candidate);
+        }
+    }
+    if let Some(home) = env::var_os("HOME").filter(|v| !v.is_empty()) {
+        let candidate = PathBuf::from(home).join(".cargo/bin/cargo");
+        if executable(&candidate) {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Persistent Lean 4 JSONL server (`validate vein-equiv --serve`)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Deserialize)]
+struct ServeRequest {
+    #[serde(default)]
+    id: Option<serde_json::Value>,
+    #[serde(default)]
+    cert_path: Option<PathBuf>,
+    #[serde(default)]
+    cert_source: Option<String>,
+    #[serde(default)]
+    certs: Vec<PathBuf>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct ServeResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<serde_json::Value>,
+    #[serde(flatten)]
+    report: Report,
+    elapsed_ms: u64,
+    server_warm: bool,
+}
+
+struct OpenDoc {
+    uri: String,
+    version: i64,
+}
+
+struct LspDiag {
+    line: u64,
+    character: u64,
+    severity: u64,
+    message: String,
+}
+
+struct LspCheckOutput {
+    had_errors: bool,
+    first_error: Option<String>,
+    mentions_sorry: bool,
+    info_stdout: String,
+    reused_warm_header: bool,
+}
+
+struct PersistentLeanServer {
+    lean_bin: PathBuf,
+    lean_bin_blake3: Option<String>,
+    lean_version: Option<String>,
+    work_dir: PathBuf,
+    child: Option<Child>,
+    stdin: Option<ChildStdin>,
+    stdout: Option<BufReader<ChildStdout>>,
+    next_rpc_id: i64,
+    next_doc_id: usize,
+    docs: BTreeMap<String, OpenDoc>,
+}
+
+impl PersistentLeanServer {
+    fn new(lean_bin: PathBuf, work_dir: PathBuf) -> Self {
+        let lean_bin_blake3 = hash_file(&lean_bin).ok();
+        let lean_version = probe_lean_version_quick(&lean_bin);
+        Self {
+            lean_bin,
+            lean_bin_blake3,
+            lean_version,
+            work_dir,
+            child: None,
+            stdin: None,
+            stdout: None,
+            next_rpc_id: 1,
+            next_doc_id: 0,
+            docs: BTreeMap::new(),
+        }
+    }
+
+    fn ensure_started(&mut self) -> Result<()> {
+        if self.child.is_some() {
+            return Ok(());
+        }
+        fs::create_dir_all(&self.work_dir)?;
+        let mut child = Command::new(&self.lean_bin)
+            .arg("--server")
+            .env("LEAN_ABORT_ON_PANIC", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .with_context(|| {
+                format!(
+                    "Failed to spawn persistent Lean 4 server at {}",
+                    self.lean_bin.display()
+                )
+            })?;
+        let stdin = child
+            .stdin
+            .take()
+            .context("Failed to capture stdin of persistent Lean 4 server")?;
+        let stdout = child
+            .stdout
+            .take()
+            .context("Failed to capture stdout of persistent Lean 4 server")?;
+        self.child = Some(child);
+        self.stdin = Some(stdin);
+        self.stdout = Some(BufReader::new(stdout));
+        self.docs.clear();
+
+        let init_id = self.alloc_rpc_id();
+        self.send_lsp(&serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": init_id,
+            "method": "initialize",
+            "params": {
+                "processId": std::process::id(),
+                "rootUri": serde_json::Value::Null,
+                "capabilities": {}
+            }
+        }))?;
+        // Wait for initialize response.
+        loop {
+            let msg = self.recv_lsp()?;
+            if msg.get("id").and_then(serde_json::Value::as_i64) == Some(init_id) {
+                break;
+            }
+        }
+        self.send_lsp(&serde_json::json!({
+            "jsonrpc": "2.0",
+            "method": "initialized",
+            "params": {}
+        }))?;
+
+        // Pre-warm the standard Vein `import Std.Tactic.BVDecide` header snapshot.
+        let _ = self.check_document(
+            "import Std.Tactic.BVDecide",
+            "import Std.Tactic.BVDecide\n",
+        );
+        Ok(())
+    }
+
+    fn shutdown(&mut self) {
+        self.stdin = None;
+        self.stdout = None;
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        self.docs.clear();
+    }
+
+    fn alloc_rpc_id(&mut self) -> i64 {
+        let id = self.next_rpc_id;
+        self.next_rpc_id += 1;
+        id
+    }
+
+    fn send_lsp(&mut self, value: &serde_json::Value) -> Result<()> {
+        let stdin = self
+            .stdin
+            .as_mut()
+            .context("Persistent Lean 4 server stdin is closed")?;
+        let body = serde_json::to_vec(value)?;
+        write!(stdin, "Content-Length: {}\r\n\r\n", body.len())?;
+        stdin.write_all(&body)?;
+        stdin.flush()?;
+        Ok(())
+    }
+
+    fn recv_lsp(&mut self) -> Result<serde_json::Value> {
+        let stdout = self
+            .stdout
+            .as_mut()
+            .context("Persistent Lean 4 server stdout is closed")?;
+        let mut content_length: Option<usize> = None;
+        let mut line = String::new();
+        loop {
+            line.clear();
+            let n = stdout.read_line(&mut line)?;
+            if n == 0 {
+                anyhow::bail!("Persistent Lean 4 server exited unexpectedly (EOF on stdout)");
+            }
+            let trimmed = line.trim_end_matches(['\r', '\n']);
+            if trimmed.is_empty() {
+                break;
+            }
+            if let Some((k, v)) = trimmed.split_once(':')
+                && k.trim().eq_ignore_ascii_case("content-length")
+            {
+                content_length = Some(
+                    v.trim()
+                        .parse::<usize>()
+                        .context("Invalid Content-Length header from Lean 4 server")?,
+                );
+            }
+        }
+        let len = content_length.context("Missing Content-Length header from Lean 4 server")?;
+        let mut buf = vec![0u8; len];
+        stdout.read_exact(&mut buf)?;
+        let parsed: serde_json::Value =
+            serde_json::from_slice(&buf).context("Invalid JSON-RPC payload from Lean 4 server")?;
+        Ok(parsed)
+    }
+
+    fn check_document(&mut self, header_key: &str, full_source: &str) -> Result<LspCheckOutput> {
+        self.ensure_started()?;
+        let (uri, version, reused_warm_header) = if let Some(doc) = self.docs.get_mut(header_key) {
+            doc.version += 1;
+            let uri = doc.uri.clone();
+            let version = doc.version;
+            (uri, version, true)
+        } else {
+            let idx = self.next_doc_id;
+            self.next_doc_id += 1;
+            let file_path = self.work_dir.join(format!("serve_slot_{idx}.lean"));
+            let uri = format!("file://{}", file_path.to_string_lossy());
+            self.docs.insert(
+                header_key.to_owned(),
+                OpenDoc {
+                    uri: uri.clone(),
+                    version: 1,
+                },
+            );
+            (uri, 1, false)
+        };
+
+        let send_res = if reused_warm_header {
+            self.send_lsp(&serde_json::json!({
+                "jsonrpc": "2.0",
+                "method": "textDocument/didChange",
+                "params": {
+                    "textDocument": {
+                        "uri": uri,
+                        "version": version
+                    },
+                    "contentChanges": [{ "text": full_source }]
+                }
+            }))
+        } else {
+            self.send_lsp(&serde_json::json!({
+                "jsonrpc": "2.0",
+                "method": "textDocument/didOpen",
+                "params": {
+                    "textDocument": {
+                        "uri": uri,
+                        "languageId": "lean4",
+                        "version": version,
+                        "text": full_source
+                    }
+                }
+            }))
+        };
+        if let Err(err) = send_res {
+            self.shutdown();
+            return Err(err);
+        }
+
+        let wait_id = self.alloc_rpc_id();
+        if let Err(err) = self.send_lsp(&serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": wait_id,
+            "method": "textDocument/waitForDiagnostics",
+            "params": {
+                "uri": uri,
+                "version": version
+            }
+        })) {
+            self.shutdown();
+            return Err(err);
+        }
+
+        let mut latest_diags: Vec<LspDiag> = Vec::new();
+        loop {
+            let msg = match self.recv_lsp() {
+                Ok(m) => m,
+                Err(err) => {
+                    self.shutdown();
+                    return Err(err);
+                }
+            };
+            if msg.get("id").and_then(serde_json::Value::as_i64) == Some(wait_id) {
+                break;
+            }
+            if msg.get("method").and_then(serde_json::Value::as_str)
+                == Some("textDocument/publishDiagnostics")
+                && let Some(params) = msg.get("params")
+                && params.get("uri").and_then(serde_json::Value::as_str) == Some(uri.as_str())
+                && params.get("version").and_then(serde_json::Value::as_i64) == Some(version)
+                && let Some(arr) = params
+                    .get("diagnostics")
+                    .and_then(serde_json::Value::as_array)
+            {
+                latest_diags.clear();
+                for d in arr {
+                    let line = d
+                        .pointer("/range/start/line")
+                        .and_then(serde_json::Value::as_u64)
+                        .unwrap_or(0);
+                    let character = d
+                        .pointer("/range/start/character")
+                        .and_then(serde_json::Value::as_u64)
+                        .unwrap_or(0);
+                    let severity = d
+                        .get("severity")
+                        .and_then(serde_json::Value::as_u64)
+                        .unwrap_or(1);
+                    let message = d
+                        .get("message")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .to_owned();
+                    latest_diags.push(LspDiag {
+                        line,
+                        character,
+                        severity,
+                        message,
+                    });
+                }
+            }
+        }
+
+        latest_diags.sort_by_key(|d| (d.line, d.character));
+        let mut had_errors = false;
+        let mut first_error = None;
+        let mut mentions_sorry = false;
+        let mut info_stdout = String::new();
+        for d in &latest_diags {
+            if d.message.contains("declaration uses 'sorry'") {
+                mentions_sorry = true;
+            }
+            if d.severity == 1 {
+                had_errors = true;
+                if first_error.is_none() {
+                    first_error = Some(d.message.trim().to_owned());
+                }
+            } else if d.severity == 3 {
+                info_stdout.push_str(&d.message);
+                if !d.message.ends_with('\n') {
+                    info_stdout.push('\n');
+                }
+            }
+        }
+
+        Ok(LspCheckOutput {
+            had_errors,
+            first_error,
+            mentions_sorry,
+            info_stdout,
+            reused_warm_header,
+        })
+    }
+}
+
+impl Drop for PersistentLeanServer {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+fn probe_lean_version_quick(lean_bin: &Path) -> Option<String> {
+    let out = Command::new(lean_bin).arg("--version").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(str::to_owned)
+}
+
+fn build_normalized_single_audited_source(
+    cert_src: &str,
+    theorems: &[DeclaredTheorem],
+    marker_prefix: &str,
+) -> (String, String) {
+    let (imports, body) = split_lean_imports_and_body(cert_src);
+    let header_key = imports.join("\n");
+    let mut out = String::new();
+    for imp in &imports {
+        let _ = writeln!(out, "{imp}");
+    }
+    if !imports.is_empty() {
+        out.push('\n');
+    }
+    out.push_str(&body);
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str("\n-- [compiler-lab validate vein-equiv independent axiom audit]\n");
+    for (idx, thm) in theorems.iter().enumerate() {
+        let _ = writeln!(
+            out,
+            "#eval _root_.IO.println \"{marker_prefix}_{idx}\"\n#print axioms _root_.{}",
+            thm.full_name
+        );
+    }
+    let _ = writeln!(out, "#eval _root_.IO.println \"{marker_prefix}_END\"");
+    (header_key, out)
+}
+
+fn run_serve(options: &Options) -> Result<bool> {
+    let session = options.common.session()?;
+    let work_dir = session.root.join("serve-lean-workspace");
+    let mut server: Option<PersistentLeanServer> = match resolve_lean_binary(options.lean_bin.as_deref()) {
+        Ok(lean_bin) => {
+            let mut srv = PersistentLeanServer::new(lean_bin, work_dir);
+            let _ = srv.ensure_started();
+            Some(srv)
+        }
+        Err(_) => None,
+    };
+
+    let stdin = std::io::stdin();
+    let stdout = std::io::stdout();
+    let mut out_lock = stdout.lock();
+
+    for line_res in stdin.lock().lines() {
+        let raw_line = match line_res {
+            Ok(line) => line,
+            Err(error) => {
+                let mut report = Report::base(PathBuf::new());
+                report.outcome = Outcome::Fail;
+                report.detail = Some(sentence(format!("Failed reading stdin: {error}")));
+                let resp = ServeResponse {
+                    id: None,
+                    report,
+                    elapsed_ms: 0,
+                    server_warm: false,
+                };
+                serde_json::to_writer(&mut out_lock, &resp)?;
+                writeln!(out_lock)?;
+                out_lock.flush()?;
+                break;
+            }
+        };
+
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        let started = Instant::now();
+        let response = match serde_json::from_str::<ServeRequest>(trimmed) {
+            Ok(req) => handle_serve_request(options, &mut server, req, started),
+            Err(error) => {
+                let mut report = Report::base(PathBuf::new());
+                report.outcome = Outcome::Fail;
+                report.detail = Some(sentence(format!("Invalid JSONL request: {error}")));
+                ServeResponse {
+                    id: None,
+                    report,
+                    elapsed_ms: started.elapsed().as_millis() as u64,
+                    server_warm: false,
+                }
+            }
+        };
+
+        serde_json::to_writer(&mut out_lock, &response)?;
+        writeln!(out_lock)?;
+        out_lock.flush()?;
+    }
+
+    if let Some(mut srv) = server {
+        srv.shutdown();
+    }
+    Ok(true)
+}
+
+fn handle_serve_request(
+    options: &Options,
+    server: &mut Option<PersistentLeanServer>,
+    req: ServeRequest,
+    started: Instant,
+) -> ServeResponse {
+    let id = req.id.clone();
+    if !req.certs.is_empty() {
+        let (report, warm) = evaluate_serve_batch(options, server, &req.certs);
+        return ServeResponse {
+            id,
+            report,
+            elapsed_ms: started.elapsed().as_millis() as u64,
+            server_warm: warm,
+        };
+    }
+
+    let prepared_res = if let Some(source) = req.cert_source {
+        let virtual_path = req
+            .cert_path
+            .unwrap_or_else(|| PathBuf::from("<inline-cert>"));
+        precheck_cert_bytes(0, virtual_path, source.into_bytes())
+    } else if let Some(path) = req.cert_path {
+        precheck_cert(0, &path)
+    } else {
+        let mut report = Report::base(PathBuf::new());
+        report.outcome = Outcome::Fail;
+        report.detail = Some(sentence(
+            "Serve request must specify `cert_path`, `cert_source`, or non-empty `certs`"
+                .to_owned(),
+        ));
+        return ServeResponse {
+            id,
+            report,
+            elapsed_ms: started.elapsed().as_millis() as u64,
+            server_warm: false,
+        };
+    };
+
+    match prepared_res {
+        Err(failed_entry) => {
+            let report = report_from_single_entry(*failed_entry, server.as_ref());
+            ServeResponse {
+                id,
+                report,
+                elapsed_ms: started.elapsed().as_millis() as u64,
+                server_warm: false,
+            }
+        }
+        Ok(prepared) => {
+            let Some(srv) = server.as_mut() else {
+                let mut report = Report::base(prepared.cert_path);
+                report.outcome = Outcome::Unavailable;
+                report.cert_blake3 = Some(prepared.cert_blake3);
+                report.cert_sha256 = Some(prepared.cert_sha256);
+                report.cert_bytes = Some(prepared.cert_bytes);
+                report.theorem_count = prepared.theorems.len();
+                report.detail = Some(sentence(
+                    resolve_lean_binary(options.lean_bin.as_deref())
+                        .err()
+                        .map(|e| format!("{e:#}"))
+                        .unwrap_or_else(|| "Lean 4 executable is unavailable".to_owned()),
+                ));
+                return ServeResponse {
+                    id,
+                    report,
+                    elapsed_ms: started.elapsed().as_millis() as u64,
+                    server_warm: false,
+                };
+            };
+
+            let (entry, warm) = verify_prepared_cert_with_server(srv, &prepared);
+            let report = report_from_single_entry(entry, Some(srv));
+            ServeResponse {
+                id,
+                report,
+                elapsed_ms: started.elapsed().as_millis() as u64,
+                server_warm: warm,
+            }
+        }
+    }
+}
+
+fn report_from_single_entry(
+    entry: CertBatchEntry,
+    server: Option<&PersistentLeanServer>,
+) -> Report {
+    let mut report = Report::base(entry.cert_path);
+    report.outcome = entry.outcome;
+    report.passed = entry.passed;
+    report.cert_blake3 = entry.cert_blake3;
+    report.cert_sha256 = entry.cert_sha256;
+    report.cert_bytes = entry.cert_bytes;
+    report.forbidden_token_findings = entry.forbidden_token_findings;
+    report.theorem_count = entry.theorem_count;
+    report.theorems = entry.theorems;
+    report.observed_axioms = entry.observed_axioms;
+    report.unapproved_axioms = entry.unapproved_axioms;
+    report.lean_passed = entry.lean_passed;
+    report.axiom_audit_passed = entry.axiom_audit_passed;
+    report.detail = entry.detail;
+    if let Some(srv) = server {
+        report.lean_bin = Some(srv.lean_bin.clone());
+        report.lean_bin_blake3 = srv.lean_bin_blake3.clone();
+        report.lean_version = srv.lean_version.clone();
+    }
+    report
+}
+
+fn verify_prepared_cert_with_server(
+    srv: &mut PersistentLeanServer,
+    cert: &PreparedCert,
+) -> (CertBatchEntry, bool) {
+    let mut entry = CertBatchEntry {
+        cert_path: cert.cert_path.clone(),
+        outcome: Outcome::Fail,
+        passed: false,
+        cert_blake3: Some(cert.cert_blake3.clone()),
+        cert_sha256: Some(cert.cert_sha256.clone()),
+        cert_bytes: Some(cert.cert_bytes),
+        forbidden_token_findings: Vec::new(),
+        theorem_count: cert.theorems.len(),
+        theorems: Vec::new(),
+        observed_axioms: Vec::new(),
+        unapproved_axioms: Vec::new(),
+        lean_passed: false,
+        axiom_audit_passed: false,
+        detail: None,
+    };
+
+    let marker_prefix = format!(
+        "COMPILER_LAB_VEIN_SERVE_{}_{}",
+        cert.index,
+        &cert.cert_blake3[..16.min(cert.cert_blake3.len())]
+    );
+    let (header_key, audited_src) =
+        build_normalized_single_audited_source(&cert.cert_src, &cert.theorems, &marker_prefix);
+
+    let lsp_out = match srv.check_document(&header_key, &audited_src) {
+        Ok(out) => out,
+        Err(error) => {
+            entry.outcome = Outcome::Fail;
+            entry.detail = Some(sentence(format!("Lean 4 server execution failed: {error:#}")));
+            return (entry, false);
+        }
+    };
+
+    if lsp_out.had_errors {
+        entry.outcome = Outcome::Fail;
+        entry.detail = Some(sentence(format!(
+            "Lean 4 verification failed: {}",
+            lsp_out
+                .first_error
+                .unwrap_or_else(|| "unknown elaboration error".to_owned())
+        )));
+        return (entry, lsp_out.reused_warm_header);
+    }
+    entry.lean_passed = true;
+
+    let (theorem_audits, observed, unapproved) =
+        audit_axioms_output(&lsp_out.info_stdout, &cert.theorems, &marker_prefix);
+    entry.theorems = theorem_audits;
+    entry.observed_axioms = observed.into_iter().collect();
+    entry.unapproved_axioms = unapproved.into_iter().collect();
+
+    let all_ok = !entry.theorems.is_empty()
+        && entry.theorems.iter().all(|t| t.passed)
+        && entry.unapproved_axioms.is_empty()
+        && !lsp_out.mentions_sorry;
+    entry.axiom_audit_passed = all_ok;
+
+    if all_ok {
+        entry.outcome = Outcome::Pass;
+        entry.passed = true;
+    } else {
+        entry.outcome = Outcome::Fail;
+        let reason = if !entry.unapproved_axioms.is_empty() {
+            format!(
+                "Axiom audit rejected unapproved axiom(s): [{}]",
+                entry.unapproved_axioms.join(", ")
+            )
+        } else if lsp_out.mentions_sorry {
+            "Lean reported a declaration using 'sorry'".to_owned()
+        } else if let Some(first_fail) = entry.theorems.iter().find(|t| !t.passed) {
+            first_fail
+                .detail
+                .clone()
+                .unwrap_or_else(|| format!("Axiom audit failed for theorem `{}`", first_fail.name))
+        } else {
+            "Axiom audit did not verify all declared theorems".to_owned()
+        };
+        entry.detail = Some(sentence(reason));
+    }
+
+    (entry, lsp_out.reused_warm_header)
+}
+
+fn evaluate_serve_batch(
+    options: &Options,
+    server: &mut Option<PersistentLeanServer>,
+    cert_paths: &[PathBuf],
+) -> (Report, bool) {
+    let mut report = Report::base(cert_paths[0].clone());
+    report.cert_count = Some(cert_paths.len());
+
+    let mut slots: Vec<Option<CertBatchEntry>> = vec![None; cert_paths.len()];
+    let mut ready: Vec<PreparedCert> = Vec::new();
+    for (idx, path) in cert_paths.iter().enumerate() {
+        match precheck_cert(idx, path) {
+            Ok(p) => ready.push(p),
+            Err(failed) => slots[idx] = Some(*failed),
+        }
+    }
+
+    let mut any_warm = false;
+    let mut fallback_used = false;
+
+    if !ready.is_empty() {
+        let Some(srv) = server.as_mut() else {
+            report.outcome = Outcome::Unavailable;
+            report.detail = Some(sentence(
+                resolve_lean_binary(options.lean_bin.as_deref())
+                    .err()
+                    .map(|e| format!("{e:#}"))
+                    .unwrap_or_else(|| "Lean 4 executable is unavailable".to_owned()),
+            ));
+            for cert in &ready {
+                slots[cert.index] = Some(CertBatchEntry {
+                    cert_path: cert.cert_path.clone(),
+                    outcome: Outcome::Unavailable,
+                    passed: false,
+                    cert_blake3: Some(cert.cert_blake3.clone()),
+                    cert_sha256: Some(cert.cert_sha256.clone()),
+                    cert_bytes: Some(cert.cert_bytes),
+                    forbidden_token_findings: Vec::new(),
+                    theorem_count: cert.theorems.len(),
+                    theorems: Vec::new(),
+                    observed_axioms: Vec::new(),
+                    unapproved_axioms: Vec::new(),
+                    lean_passed: false,
+                    axiom_audit_passed: false,
+                    detail: report.detail.clone(),
+                });
+            }
+            return (assemble_serve_batch_report(report, slots, false), false);
+        };
+
+        report.lean_bin = Some(srv.lean_bin.clone());
+        report.lean_bin_blake3 = srv.lean_bin_blake3.clone();
+        report.lean_version = srv.lean_version.clone();
+
+        if ready.len() >= 2 {
+            let batch_hash = {
+                let mut joined = String::new();
+                for cert in &ready {
+                    joined.push_str(&cert.cert_blake3);
+                }
+                blake3_hex(joined.as_bytes())
+            };
+            let batch_marker = format!(
+                "COMPILER_LAB_VEIN_SERVE_BATCH_{}",
+                &batch_hash[..16.min(batch_hash.len())]
+            );
+            let combined_src = build_batch_audited_source(&ready, &batch_marker);
+            let (imports, _) = split_lean_imports_and_body(&combined_src);
+            let header_key = imports.join("\n");
+
+            let batch_ok = match srv.check_document(&header_key, &combined_src) {
+                Ok(out) if !out.had_errors && !out.mentions_sorry => {
+                    any_warm |= out.reused_warm_header;
+                    let mut batch_entries = Vec::with_capacity(ready.len());
+                    let mut all_clean = true;
+                    for (slot_idx, cert) in ready.iter().enumerate() {
+                        let cert_marker = format!("{batch_marker}_C{slot_idx}");
+                        let ns_prefix = format!("CompilerLabBatch_{slot_idx}");
+                        let (theorem_audits, observed, unapproved) =
+                            audit_axioms_output_with_namespace(
+                                &out.info_stdout,
+                                &cert.theorems,
+                                &cert_marker,
+                                Some(&ns_prefix),
+                            );
+                        if theorem_audits.is_empty()
+                            || !theorem_audits.iter().all(|t| t.passed)
+                            || !unapproved.is_empty()
+                        {
+                            all_clean = false;
+                            break;
+                        }
+                        batch_entries.push((
+                            cert.index,
+                            CertBatchEntry {
+                                cert_path: cert.cert_path.clone(),
+                                outcome: Outcome::Pass,
+                                passed: true,
+                                cert_blake3: Some(cert.cert_blake3.clone()),
+                                cert_sha256: Some(cert.cert_sha256.clone()),
+                                cert_bytes: Some(cert.cert_bytes),
+                                forbidden_token_findings: Vec::new(),
+                                theorem_count: cert.theorems.len(),
+                                theorems: theorem_audits,
+                                observed_axioms: observed.into_iter().collect(),
+                                unapproved_axioms: Vec::new(),
+                                lean_passed: true,
+                                axiom_audit_passed: true,
+                                detail: None,
+                            },
+                        ));
+                    }
+                    if all_clean {
+                        for (idx, entry) in batch_entries {
+                            slots[idx] = Some(entry);
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+                _ => false,
+            };
+
+            if !batch_ok {
+                fallback_used = true;
+                for cert in &ready {
+                    let (entry, warm) = verify_prepared_cert_with_server(srv, cert);
+                    any_warm |= warm;
+                    slots[cert.index] = Some(entry);
+                }
+            }
+        } else if let Some(only) = ready.first() {
+            let (entry, warm) = verify_prepared_cert_with_server(srv, only);
+            any_warm |= warm;
+            slots[only.index] = Some(entry);
+        }
+    }
+
+    (
+        assemble_serve_batch_report(report, slots, fallback_used),
+        any_warm,
+    )
+}
+
+fn assemble_serve_batch_report(
+    mut report: Report,
+    slots: Vec<Option<CertBatchEntry>>,
+    fallback_used: bool,
+) -> Report {
+    let entries: Vec<CertBatchEntry> = slots.into_iter().flatten().collect();
+    let passed_count = entries.iter().filter(|e| e.passed).count();
+    let failed_count = entries.len().saturating_sub(passed_count);
+
+    let mut observed_all = BTreeSet::new();
+    let mut unapproved_all = BTreeSet::new();
+    let mut all_theorems = Vec::new();
+    let mut all_forbidden = Vec::new();
+    let mut total_theorems = 0usize;
+    for entry in &entries {
+        total_theorems += entry.theorem_count;
+        all_theorems.extend(entry.theorems.iter().cloned());
+        all_forbidden.extend(entry.forbidden_token_findings.iter().cloned());
+        for ax in &entry.observed_axioms {
+            observed_all.insert(ax.clone());
+        }
+        for ax in &entry.unapproved_axioms {
+            unapproved_all.insert(ax.clone());
+        }
+    }
+
+    report.batch_mode = Some(if fallback_used {
+        "fallback-per-cert".to_owned()
+    } else {
+        "single-process-batch".to_owned()
+    });
+    report.batch_fallback_used = Some(fallback_used);
+    report.cert_count = Some(entries.len());
+    report.passed_cert_count = Some(passed_count);
+    report.failed_cert_count = Some(failed_count);
+    report.theorem_count = total_theorems;
+    report.theorems = all_theorems;
+    report.forbidden_token_findings = all_forbidden;
+    report.observed_axioms = observed_all.into_iter().collect();
+    report.unapproved_axioms = unapproved_all.into_iter().collect();
+    report.lean_passed = !entries.is_empty() && entries.iter().all(|e| e.lean_passed);
+    report.axiom_audit_passed = !entries.is_empty() && entries.iter().all(|e| e.axiom_audit_passed);
+
+    let all_passed = failed_count == 0 && !entries.is_empty();
+    if all_passed {
+        report.outcome = Outcome::Pass;
+        report.passed = true;
+    } else {
+        let first_bad = entries.iter().find(|e| !e.passed);
+        report.outcome = first_bad.map(|e| e.outcome).unwrap_or(Outcome::Fail);
+        report.detail = Some(sentence(format!(
+            "Batch verification failed: {failed_count} of {} certificate(s) failed ({})",
+            entries.len(),
+            first_bad
+                .and_then(|e| e.detail.as_deref())
+                .unwrap_or("see per-cert entries")
+        )));
+    }
+    report.certs = entries;
+    report
 }
 
 fn find_executable_on_path(name: &str) -> Option<PathBuf> {
@@ -2154,9 +3136,12 @@ end Outer.Inner
             common: test_common(out),
             certs,
             emit_mir: None,
+            emit_mir_manifest: None,
+            emit_mir_package: None,
             mir_out: None,
             repo: None,
             crate_name: None,
+            serve: false,
             lean_bin,
             kani_harness: None,
             require_kani: false,
@@ -2471,5 +3456,25 @@ fn check_equiv() {
         assert_eq!(report_req["passed"], false);
         assert_eq!(report_req["outcome"], "unavailable");
         Ok(())
+    }
+
+    #[test]
+    fn normalized_single_audited_source_canonicalizes_import_header_for_warm_reuse() {
+        let cert_src = r#"-- Leading comment before import
+import Std.Tactic.BVDecide
+
+theorem t (x : UInt32) : x = x := rfl
+"#;
+        let thms = vec![DeclaredTheorem {
+            full_name: "t".to_owned(),
+            line: 4,
+            is_root_qualified: false,
+        }];
+        let (header_key, audited) = build_normalized_single_audited_source(cert_src, &thms, "M");
+        assert_eq!(header_key, "import Std.Tactic.BVDecide");
+        assert!(audited.starts_with("import Std.Tactic.BVDecide\n"));
+        assert!(audited.contains("#eval _root_.IO.println \"M_0\""));
+        assert!(audited.contains("#print axioms _root_.t"));
+        assert!(audited.contains("#eval _root_.IO.println \"M_END\""));
     }
 }

@@ -48,6 +48,8 @@ pub struct MirExportOutcome {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rustc_bin: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub cargo_bin: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
 }
 
@@ -198,6 +200,7 @@ pub fn export_mir_with_rustc(
                     function_count: 0,
                     pure_function_count: 0,
                     rustc_bin: Some(rustc_bin.to_path_buf()),
+                    cargo_bin: None,
                     detail: Some(sentence(format!("{error:#}"))),
                 },
                 None,
@@ -251,6 +254,7 @@ pub fn export_mir_with_rustc(
                     function_count: 0,
                     pure_function_count: 0,
                     rustc_bin: Some(rustc_bin.to_path_buf()),
+                    cargo_bin: None,
                     detail: Some(sentence(format!(
                         "rustc --emit=mir failed to launch: {error:#}"
                     ))),
@@ -270,6 +274,7 @@ pub fn export_mir_with_rustc(
                 function_count: 0,
                 pure_function_count: 0,
                 rustc_bin: Some(rustc_bin.to_path_buf()),
+                cargo_bin: None,
                 detail: Some(sentence(format!(
                     "rustc --emit=mir failed: {}",
                     first_rustc_diagnostic(&output)
@@ -301,7 +306,8 @@ pub fn export_mir_with_rustc(
         if let Some(parent) = explicit_out.parent().filter(|p| !p.as_os_str().is_empty()) {
             fs::create_dir_all(parent)?;
         }
-        let encoded = serde_json::to_vec_pretty(&payload)?;
+        let mut encoded = serde_json::to_vec_pretty(&payload)?;
+        encoded.push(b'\n');
         fs::write(explicit_out, encoded)?;
     }
 
@@ -317,10 +323,502 @@ pub fn export_mir_with_rustc(
             function_count,
             pure_function_count,
             rustc_bin: Some(rustc_bin.to_path_buf()),
+            cargo_bin: None,
             detail: None,
         },
         Some(payload),
     ))
+}
+
+/// Parameters for whole-crate Cargo MIR extraction via `cargo rustc --lib -- --emit=mir`.
+pub struct CargoMirRequest<'a> {
+    pub cargo_bin: &'a Path,
+    pub manifest_path: &'a Path,
+    pub package: Option<&'a str>,
+    pub repo_override: Option<&'a str>,
+    pub crate_override: Option<&'a str>,
+    pub mir_out_override: Option<&'a Path>,
+}
+
+struct TempDirGuard {
+    path: PathBuf,
+}
+
+impl TempDirGuard {
+    fn new(prefix: &str) -> Result<Self> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let pid = std::process::id();
+        let path = std::env::temp_dir().join(format!("{prefix}-{pid}-{seq}"));
+        if path.exists() {
+            let _ = fs::remove_dir_all(&path);
+        }
+        fs::create_dir_all(&path)
+            .with_context(|| format!("Failed to create temporary directory {}", path.display()))?;
+        Ok(Self { path })
+    }
+}
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+struct ResolvedManifest {
+    manifest_path: PathBuf,
+    crate_root: PathBuf,
+    inferred_repo: String,
+    inferred_crate: String,
+}
+
+fn resolve_cargo_manifest(
+    input: &Path,
+    package_override: Option<&str>,
+) -> Result<ResolvedManifest> {
+    let manifest_path = if input.is_dir() {
+        let candidate = input.join("Cargo.toml");
+        if candidate.is_file() {
+            candidate
+        } else {
+            anyhow::bail!(
+                "Directory {} does not contain a Cargo.toml manifest",
+                input.display()
+            );
+        }
+    } else if input.is_file() {
+        input.to_path_buf()
+    } else {
+        anyhow::bail!("Cargo manifest does not exist: {}", input.display());
+    };
+
+    let toml_text = fs::read_to_string(&manifest_path).with_context(|| {
+        format!(
+            "Failed to read Cargo manifest at {}",
+            manifest_path.display()
+        )
+    })?;
+    let parsed: toml::Value = toml::from_str(&toml_text).with_context(|| {
+        format!(
+            "Failed to parse Cargo manifest at {}",
+            manifest_path.display()
+        )
+    })?;
+
+    let manifest_dir = manifest_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+
+    let pkg_name_from_toml = parsed
+        .get("package")
+        .and_then(|p| p.get("name"))
+        .and_then(toml::Value::as_str)
+        .map(str::to_owned);
+    let lib_name_from_toml = parsed
+        .get("lib")
+        .and_then(|l| l.get("name"))
+        .and_then(toml::Value::as_str)
+        .map(str::to_owned);
+
+    let dir_name = manifest_dir
+        .file_name()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("local")
+        .to_owned();
+
+    let (crate_root, inferred_crate) = if let Some(pkg) = package_override {
+        let same_as_manifest = pkg_name_from_toml.as_deref() == Some(pkg);
+        if same_as_manifest {
+            let cname = lib_name_from_toml
+                .as_deref()
+                .map(sanitize_crate_name)
+                .unwrap_or_else(|| sanitize_crate_name(pkg));
+            (manifest_dir.clone(), cname)
+        } else if let Some((member_dir, member_crate)) =
+            find_workspace_member(&manifest_dir, &parsed, pkg)
+        {
+            (member_dir, member_crate)
+        } else {
+            (manifest_dir.clone(), sanitize_crate_name(pkg))
+        }
+    } else {
+        let cname = lib_name_from_toml
+            .as_deref()
+            .or(pkg_name_from_toml.as_deref())
+            .map(sanitize_crate_name)
+            .unwrap_or_else(|| sanitize_crate_name(&dir_name));
+        (manifest_dir.clone(), cname)
+    };
+
+    Ok(ResolvedManifest {
+        manifest_path,
+        crate_root,
+        inferred_repo: dir_name,
+        inferred_crate,
+    })
+}
+
+fn find_workspace_member(
+    workspace_root: &Path,
+    parsed_workspace: &toml::Value,
+    target_package: &str,
+) -> Option<(PathBuf, String)> {
+    let members = parsed_workspace
+        .get("workspace")
+        .and_then(|w| w.get("members"))
+        .and_then(toml::Value::as_array)?;
+    for entry in members {
+        let Some(rel) = entry.as_str() else {
+            continue;
+        };
+        if rel.contains('*') {
+            continue;
+        }
+        let member_dir = workspace_root.join(rel);
+        let member_toml = member_dir.join("Cargo.toml");
+        let Ok(text) = fs::read_to_string(&member_toml) else {
+            continue;
+        };
+        let Ok(val) = toml::from_str::<toml::Value>(&text) else {
+            continue;
+        };
+        let pkg = val
+            .get("package")
+            .and_then(|p| p.get("name"))
+            .and_then(toml::Value::as_str);
+        if pkg == Some(target_package) {
+            let cname = val
+                .get("lib")
+                .and_then(|l| l.get("name"))
+                .and_then(toml::Value::as_str)
+                .map(sanitize_crate_name)
+                .unwrap_or_else(|| sanitize_crate_name(target_package));
+            return Some((member_dir, cname));
+        }
+    }
+    None
+}
+
+/// Invoke `cargo rustc --manifest-path <PATH> [-p <CRATE>] --lib -- --emit=mir` in a
+/// private temporary `CARGO_TARGET_DIR` and parse the emitted `.mir` file(s) into Vein MIR JSON.
+pub fn export_mir_with_cargo_manifest(
+    session: &mut Session,
+    request: &CargoMirRequest<'_>,
+) -> Result<(MirExportOutcome, Option<MirExportPayload>)> {
+    let default_mir_json = request
+        .mir_out_override
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| session.root.join("vein-mir.json"));
+
+    let resolved = match resolve_cargo_manifest(request.manifest_path, request.package) {
+        Ok(r) => r,
+        Err(error) => {
+            return Ok((
+                MirExportOutcome {
+                    outcome: Outcome::Unavailable,
+                    passed: false,
+                    source_path: request.manifest_path.to_path_buf(),
+                    mir_json_path: default_mir_json,
+                    function_count: 0,
+                    pure_function_count: 0,
+                    rustc_bin: None,
+                    cargo_bin: Some(request.cargo_bin.to_path_buf()),
+                    detail: Some(sentence(format!("{error:#}"))),
+                },
+                None,
+            ));
+        }
+    };
+
+    let repo = request
+        .repo_override
+        .unwrap_or(&resolved.inferred_repo)
+        .to_owned();
+    let crate_name = request
+        .crate_override
+        .map(sanitize_crate_name)
+        .unwrap_or_else(|| resolved.inferred_crate.clone());
+
+    let canonical_manifest = resolved
+        .manifest_path
+        .canonicalize()
+        .unwrap_or_else(|_| resolved.manifest_path.clone());
+
+    let temp_target = TempDirGuard::new("compiler-lab-vein-mir")?;
+    let mut cmd = Command::new(request.cargo_bin);
+    cmd.env("RUSTC_WRAPPER", "")
+        .env("CARGO_BUILD_RUSTC_WRAPPER", "")
+        .env("CARGO_TARGET_DIR", &temp_target.path)
+        .arg("rustc")
+        .arg("--manifest-path")
+        .arg(&canonical_manifest);
+    if let Some(pkg) = request.package {
+        cmd.arg("-p").arg(pkg);
+    }
+    cmd.args(["--lib", "--", "--emit=mir", "-A", "warnings"]);
+
+    let output = match session.run("cargo-rustc-emit-mir", &mut cmd) {
+        Ok(out) => out,
+        Err(error) => {
+            return Ok((
+                MirExportOutcome {
+                    outcome: Outcome::from_error(&error),
+                    passed: false,
+                    source_path: resolved.manifest_path,
+                    mir_json_path: default_mir_json,
+                    function_count: 0,
+                    pure_function_count: 0,
+                    rustc_bin: None,
+                    cargo_bin: Some(request.cargo_bin.to_path_buf()),
+                    detail: Some(sentence(format!(
+                        "cargo rustc --lib -- --emit=mir failed to launch: {error:#}"
+                    ))),
+                },
+                None,
+            ));
+        }
+    };
+
+    if !process_passed(&output) {
+        return Ok((
+            MirExportOutcome {
+                outcome: Outcome::from_process(&output),
+                passed: false,
+                source_path: resolved.manifest_path,
+                mir_json_path: default_mir_json,
+                function_count: 0,
+                pure_function_count: 0,
+                rustc_bin: None,
+                cargo_bin: Some(request.cargo_bin.to_path_buf()),
+                detail: Some(sentence(format!(
+                    "cargo rustc --lib -- --emit=mir failed: {}",
+                    first_rustc_diagnostic(&output)
+                ))),
+            },
+            None,
+        ));
+    }
+
+    let deps_dir = temp_target.path.join("debug/deps");
+    let mir_files = locate_emitted_mir_files(&deps_dir, &resolved.inferred_crate)?;
+    if mir_files.is_empty() {
+        return Ok((
+            MirExportOutcome {
+                outcome: Outcome::Fail,
+                passed: false,
+                source_path: resolved.manifest_path,
+                mir_json_path: default_mir_json,
+                function_count: 0,
+                pure_function_count: 0,
+                rustc_bin: None,
+                cargo_bin: Some(request.cargo_bin.to_path_buf()),
+                detail: Some(sentence(format!(
+                    "cargo rustc --lib -- --emit=mir succeeded but no .mir files were found under {}",
+                    deps_dir.display()
+                ))),
+            },
+            None,
+        ));
+    }
+
+    let fn_index = SourceFnIndex::from_crate_root(&resolved.crate_root);
+    let mut combined_functions = Vec::new();
+    for mir_file in &mir_files {
+        let mir_text = fs::read_to_string(mir_file).with_context(|| {
+            format!("Failed to read emitted MIR file at {}", mir_file.display())
+        })?;
+        let partial = parse_rustc_textual_mir_with_index(&mir_text, &fn_index, &repo, &crate_name);
+        combined_functions.extend(partial.functions);
+    }
+    sort_mir_functions(&mut combined_functions);
+
+    let payload = MirExportPayload {
+        schema_version: MIR_BRIDGE_SCHEMA_VERSION,
+        functions: combined_functions,
+    };
+
+    session.write("vein-mir.json", &payload)?;
+    if let Some(explicit_out) = request.mir_out_override {
+        if let Some(parent) = explicit_out.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(parent)?;
+        }
+        let mut encoded = serde_json::to_vec_pretty(&payload)?;
+        encoded.push(b'\n');
+        fs::write(explicit_out, encoded)?;
+    }
+
+    let function_count = payload.functions.len();
+    let pure_function_count = payload.functions.iter().filter(|f| f.is_pure).count();
+
+    Ok((
+        MirExportOutcome {
+            outcome: Outcome::Pass,
+            passed: true,
+            source_path: resolved.manifest_path,
+            mir_json_path: default_mir_json,
+            function_count,
+            pure_function_count,
+            rustc_bin: None,
+            cargo_bin: Some(request.cargo_bin.to_path_buf()),
+            detail: None,
+        },
+        Some(payload),
+    ))
+}
+
+fn locate_emitted_mir_files(deps_dir: &Path, crate_stem: &str) -> Result<Vec<PathBuf>> {
+    if !deps_dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut all_mir = Vec::new();
+    for entry in fs::read_dir(deps_dir)
+        .with_context(|| format!("Failed to read Cargo deps directory {}", deps_dir.display()))?
+    {
+        let path = entry?.path();
+        if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("mir") {
+            all_mir.push(path);
+        }
+    }
+    all_mir.sort();
+
+    let dash_prefix = format!("{crate_stem}-");
+    let matching: Vec<PathBuf> = all_mir
+        .iter()
+        .filter(|path| {
+            path.file_stem()
+                .and_then(|s| s.to_str())
+                .is_some_and(|stem| stem == crate_stem || stem.starts_with(&dash_prefix))
+        })
+        .cloned()
+        .collect();
+
+    if matching.is_empty() {
+        Ok(all_mir)
+    } else {
+        Ok(matching)
+    }
+}
+
+struct SourceFnIndex {
+    qualified: HashMap<(String, String), (String, usize)>,
+    by_short_name: HashMap<String, (String, usize)>,
+    default_path: String,
+}
+
+impl SourceFnIndex {
+    fn from_single_file(source_text: &str, path: &str) -> Self {
+        let mut by_short_name = HashMap::new();
+        for (name, line) in index_source_fn_lines(source_text) {
+            by_short_name.insert(name, (path.to_owned(), line));
+        }
+        Self {
+            qualified: HashMap::new(),
+            by_short_name,
+            default_path: path.to_owned(),
+        }
+    }
+
+    fn from_crate_root(crate_root: &Path) -> Self {
+        let mut rs_files = Vec::new();
+        let src_dir = crate_root.join("src");
+        if src_dir.is_dir() {
+            collect_rs_files(&src_dir, &mut rs_files);
+        }
+        rs_files.sort();
+
+        let mut qualified = HashMap::new();
+        let mut by_short_name = HashMap::new();
+        for file in &rs_files {
+            let Ok(text) = fs::read_to_string(file) else {
+                continue;
+            };
+            let rel = file
+                .strip_prefix(crate_root)
+                .unwrap_or(file)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let mod_prefix = module_prefix_from_rel_path(&rel);
+            for (name, line) in index_source_fn_lines(&text) {
+                qualified
+                    .entry((mod_prefix.clone(), name.clone()))
+                    .or_insert_with(|| (rel.clone(), line));
+                by_short_name.entry(name).or_insert((rel.clone(), line));
+            }
+        }
+
+        let default_path = if crate_root.join("src/lib.rs").is_file() {
+            "src/lib.rs".to_owned()
+        } else if crate_root.join("src/main.rs").is_file() {
+            "src/main.rs".to_owned()
+        } else {
+            "Cargo.toml".to_owned()
+        };
+
+        Self {
+            qualified,
+            by_short_name,
+            default_path,
+        }
+    }
+
+    fn resolve(&self, symbol: &str) -> (String, usize) {
+        let segments: Vec<&str> = symbol.split("::").collect();
+        let short_name = segments.last().copied().unwrap_or(symbol);
+        if segments.len() > 1 {
+            let mod_prefix: String = segments[..segments.len() - 1]
+                .iter()
+                .copied()
+                .filter(|seg| !seg.starts_with('<'))
+                .collect::<Vec<_>>()
+                .join("::");
+            if let Some(hit) = self
+                .qualified
+                .get(&(mod_prefix, short_name.to_owned()))
+                .cloned()
+            {
+                return hit;
+            }
+        } else if let Some(hit) = self
+            .qualified
+            .get(&(String::new(), short_name.to_owned()))
+            .cloned()
+        {
+            return hit;
+        }
+        self.by_short_name
+            .get(short_name)
+            .cloned()
+            .unwrap_or_else(|| (self.default_path.clone(), 1))
+    }
+}
+
+fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    paths.sort();
+    for path in paths {
+        if path.is_dir() {
+            collect_rs_files(&path, out);
+        } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+            out.push(path);
+        }
+    }
+}
+
+fn module_prefix_from_rel_path(rel: &str) -> String {
+    let stripped = rel.strip_prefix("src/").unwrap_or(rel);
+    if stripped == "lib.rs" || stripped == "main.rs" {
+        return String::new();
+    }
+    let without_ext = stripped.strip_suffix(".rs").unwrap_or(stripped);
+    let without_mod = without_ext.strip_suffix("/mod").unwrap_or(without_ext);
+    without_mod.replace('/', "::")
 }
 
 fn first_rustc_diagnostic(output: &ProcessOutput) -> String {
@@ -349,7 +847,16 @@ pub fn parse_rustc_textual_mir(
     crate_name: &str,
     path: &str,
 ) -> MirExportPayload {
-    let fn_lines = index_source_fn_lines(source_text);
+    let fn_index = SourceFnIndex::from_single_file(source_text, path);
+    parse_rustc_textual_mir_with_index(mir_text, &fn_index, repo, crate_name)
+}
+
+fn parse_rustc_textual_mir_with_index(
+    mir_text: &str,
+    fn_index: &SourceFnIndex,
+    repo: &str,
+    crate_name: &str,
+) -> MirExportPayload {
     let mut functions = Vec::new();
     let lines: Vec<&str> = mir_text.lines().collect();
     let mut idx = 0usize;
@@ -381,18 +888,13 @@ pub fn parse_rustc_textual_mir(
                 && !type_contains_impure_marker(&header.return_type)
                 && !ops_contain_impure_effect(&normalized_mir_ops);
 
-            let short_name = header
-                .symbol
-                .rsplit("::")
-                .next()
-                .unwrap_or(header.symbol.as_str());
-            let line = fn_lines.get(short_name).copied().unwrap_or(1);
+            let (path, line) = fn_index.resolve(&header.symbol);
 
             functions.push(MirFunctionSummary {
                 repo: repo.to_owned(),
                 crate_name: crate_name.to_owned(),
                 symbol: header.symbol,
-                path: path.to_owned(),
+                path,
                 line,
                 param_types: header.param_types,
                 return_type: header.return_type,
@@ -406,6 +908,15 @@ pub fn parse_rustc_textual_mir(
         }
     }
 
+    sort_mir_functions(&mut functions);
+
+    MirExportPayload {
+        schema_version: MIR_BRIDGE_SCHEMA_VERSION,
+        functions,
+    }
+}
+
+fn sort_mir_functions(functions: &mut [MirFunctionSummary]) {
     functions.sort_by(|a, b| {
         (
             a.repo.as_str(),
@@ -422,11 +933,6 @@ pub fn parse_rustc_textual_mir(
                 b.symbol.as_str(),
             ))
     });
-
-    MirExportPayload {
-        schema_version: MIR_BRIDGE_SCHEMA_VERSION,
-        functions,
-    }
 }
 
 struct MirFnHeader {
@@ -802,5 +1308,39 @@ fn impure_print(_1: u32) -> u32 {
             .find(|f| f.symbol == "impure_print")
             .unwrap();
         assert!(!impure.is_pure);
+    }
+
+    #[test]
+    fn module_prefix_and_source_fn_index_resolve_multi_module_paths() {
+        assert_eq!(module_prefix_from_rel_path("src/lib.rs"), "");
+        assert_eq!(module_prefix_from_rel_path("src/math.rs"), "math");
+        assert_eq!(module_prefix_from_rel_path("src/nested/mod.rs"), "nested");
+        assert_eq!(module_prefix_from_rel_path("src/a/b.rs"), "a::b");
+
+        let work = tempfile::tempdir().unwrap();
+        fs::create_dir_all(work.path().join("src/nested")).unwrap();
+        fs::write(
+            work.path().join("src/lib.rs"),
+            "pub mod math;\npub mod nested;\npub fn top_fn(x: u32) -> u32 { x }\n",
+        )
+        .unwrap();
+        fs::write(
+            work.path().join("src/math.rs"),
+            "\npub fn helper(x: u32) -> u32 { x.wrapping_add(1) }\n",
+        )
+        .unwrap();
+        fs::write(
+            work.path().join("src/nested/mod.rs"),
+            "pub fn helper(x: u32) -> u32 { x.wrapping_add(2) }\n",
+        )
+        .unwrap();
+
+        let index = SourceFnIndex::from_crate_root(work.path());
+        assert_eq!(index.resolve("top_fn"), ("src/lib.rs".to_owned(), 3));
+        assert_eq!(index.resolve("math::helper"), ("src/math.rs".to_owned(), 2));
+        assert_eq!(
+            index.resolve("nested::helper"),
+            ("src/nested/mod.rs".to_owned(), 1)
+        );
     }
 }
