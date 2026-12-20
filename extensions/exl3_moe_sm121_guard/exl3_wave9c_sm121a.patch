@@ -1,0 +1,158 @@
+--- /home/brittonr/exl3build/src-wave4/src/cuda_exl3/csrc/gemm.cu	2026-12-15 08:44:59.585207004 +0000
++++ /home/brittonr/exl3build/src-wave9/src/cuda_exl3/csrc/gemm.cu	2026-12-20 22:00:52.118849263 +0000
+@@ -466,9 +466,12 @@
+                                        svh + n_off + n0, lane, moe_weights[idx]);
+         }
+         else
++        {
++            if (moe_sorted_ids && moe_sorted_ids[grow] >= moe_m_valid) continue;
+             had128_warp_out<OUT_T>(sh_c + r * Cfg::C_STRIDE,
+                                    C + (size_t) grow * ldc + n_off + n0,
+                                    svh + n_off + n0, lane);
++        }
+     }
+ }
+ 
+--- /home/brittonr/exl3build/src-wave4/src/cuda_exl3/csrc/hadamard.cu	2026-12-15 08:44:59.585018939 +0000
++++ /home/brittonr/exl3build/src-wave9/src/cuda_exl3/csrc/hadamard.cu	2026-12-20 22:23:30.830700639 +0000
+@@ -85,6 +85,42 @@
+ // ---------------------------------------------------------------------------
+ 
+ template <typename IN_T>
++__global__ void exl3_moe_had_in_compact_kernel(const IN_T* __restrict__ x,
++                                               half* __restrict__ a_had,
++                                               const half* __restrict__ suh,
++                                               const int* __restrict__ sorted_ids,
++                                               const int* __restrict__ expert_ids,
++                                               const int* __restrict__ n_rows,
++                                               int rows, int k, int groups, int block_m,
++                                               int top_k, int m_valid)
++{
++    const int blocks_per_row = k / 128;
++    const int warps_per_block = blockDim.x / 32;
++    const int bm = (int) blockIdx.x;
++    const int blk = (int) blockIdx.y * warps_per_block + (int) (threadIdx.x >> 5);
++    if (blk >= blocks_per_row) return;
++    const int row0 = bm * block_m;
++    if (row0 >= rows) return;
++    if (n_rows && row0 >= *n_rows) return;
++    const int e = expert_ids[bm];
++    if (e < 0) return;
++
++    const int lane = threadIdx.x & 31;
++    const int row_end = (row0 + block_m < rows) ? (row0 + block_m) : rows;
++    for (int row = row0; row < row_end; ++row)
++    {
++        const int idx = sorted_ids[row];
++        if (idx >= m_valid) continue;
++        const int token = idx / top_k;
++        const IN_T* src = x + (long long) token * k + blk * 128;
++        const long long dst = (long long) row * k + blk * 128;
++        for (int g = 0; g < groups; ++g)
++            had128_warp_in<IN_T>(src, a_had + (long long) g * rows * k + dst,
++                                 suh + ((long long) e * groups + g) * k + blk * 128, lane);
++    }
++}
++
++template <typename IN_T>
+ __global__ void exl3_moe_had_in_kernel(const IN_T* __restrict__ x,
+                                        half* __restrict__ a_had,
+                                        const half* __restrict__ suh,
+@@ -176,12 +212,29 @@
+     const int threads = 256;
+     const int bpr = k / 128;
+     dim3 blocks((unsigned) rows,
+-                (unsigned) ((bpr + threads / 32 - 1) / (threads / 32)));
++                (unsigned) (((k / 128) + threads / 32 - 1) / (threads / 32)));
+     auto stream = at::cuda::getCurrentCUDAStream();
+     const int* nr = n_rows.numel() ? n_rows.data_ptr<int>() : nullptr;
+     const int* sids = sorted_ids.numel() ? sorted_ids.data_ptr<int>() : nullptr;
+ 
+-    if (x.scalar_type() == at::kHalf)
++    if (skip_padding && sids && block_m == 16 && (((k / 128) + 7) / 8) >= 2)
++    {
++        dim3 cblocks((unsigned) ((rows + (int) block_m - 1) / (int) block_m),
++                     (unsigned) (((k / 128) + threads / 32 - 1) / (threads / 32)));
++        if (x.scalar_type() == at::kHalf)
++            exl3_moe_had_in_compact_kernel<half><<<cblocks, threads, 0, stream>>>(
++                (const half*) x.data_ptr(), (half*) out.data_ptr(), (const half*) suh.data_ptr(),
++                sids, expert_ids.data_ptr<int>(), nr, rows, k, groups,
++                (int) block_m, (int) top_k, (int) m_valid);
++        else if (x.scalar_type() == at::kBFloat16)
++            exl3_moe_had_in_compact_kernel<__nv_bfloat16><<<cblocks, threads, 0, stream>>>(
++                (const __nv_bfloat16*) x.data_ptr(), (half*) out.data_ptr(),
++                (const half*) suh.data_ptr(), sids, expert_ids.data_ptr<int>(), nr, rows, k,
++                groups, (int) block_m, (int) top_k, (int) m_valid);
++        else
++            TORCH_CHECK(false, "exl3_moe_had_in: x must be float16 or bfloat16");
++    }
++    else if (x.scalar_type() == at::kHalf)
+         exl3_moe_had_in_kernel<half><<<blocks, threads, 0, stream>>>(
+             (const half*) x.data_ptr(), (half*) out.data_ptr(), (const half*) suh.data_ptr(),
+             sids, expert_ids.data_ptr<int>(), nr, rows, k, groups,
+@@ -295,6 +348,39 @@
+ // silu(0)*0 = 0 needs no special case.
+ // ---------------------------------------------------------------------------
+ template <typename IN_T>
++__global__ void exl3_moe_glu_had_in_compact_kernel(const IN_T* __restrict__ x,
++                                                   half* __restrict__ a_had,
++                                                   const half* __restrict__ suh,
++                                                   const int* __restrict__ expert_ids,
++                                                   const int* __restrict__ n_rows,
++                                                   const int* __restrict__ sorted_ids,
++                                                   int rows, int k, int block_m,
++                                                   float limit, int m_valid)
++{
++    const int blocks_per_row = k / 128;
++    const int warps_per_block = blockDim.x / 32;
++    const int bm = (int) blockIdx.x;
++    const int blk = (int) blockIdx.y * warps_per_block + (int) (threadIdx.x >> 5);
++    if (blk >= blocks_per_row) return;
++    const int row0 = bm * block_m;
++    if (row0 >= rows) return;
++    if (n_rows && row0 >= *n_rows) return;
++    const int e = expert_ids[bm];
++    if (e < 0) return;
++
++    const int lane = threadIdx.x & 31;
++    const int row_end = (row0 + block_m < rows) ? (row0 + block_m) : rows;
++    for (int row = row0; row < row_end; ++row)
++    {
++        if (sorted_ids[row] >= m_valid) continue;
++        const IN_T* gate = x + (long long) row * 2 * k + blk * 128;
++        had128_warp_glu_in<IN_T>(gate, gate + k,
++                                 a_had + (long long) row * k + blk * 128,
++                                 suh + (long long) e * k + blk * 128, lane, limit);
++    }
++}
++
++template <typename IN_T>
+ __global__ void exl3_moe_glu_had_in_kernel(const IN_T* __restrict__ x,
+                                            half* __restrict__ a_had,
+                                            const half* __restrict__ suh,
+@@ -368,7 +454,24 @@
+     auto stream = at::cuda::getCurrentCUDAStream();
+     const int* nr = n_rows.numel() ? n_rows.data_ptr<int>() : nullptr;
+ 
+-    if (x.scalar_type() == at::kHalf)
++    if (skip_padding && sids && block_m == 16 && m_valid >= 60)
++    {
++        dim3 cgrid((unsigned) ((rows + (int) block_m - 1) / (int) block_m),
++                   (unsigned) (((k / 128) + threads / 32 - 1) / (threads / 32)));
++        if (x.scalar_type() == at::kHalf)
++            exl3_moe_glu_had_in_compact_kernel<half><<<cgrid, threads, 0, stream>>>(
++                (const half*) x.data_ptr(), (half*) out.data_ptr(),
++                (const half*) suh.data_ptr(), expert_ids.data_ptr<int>(), nr, sids,
++                rows, k, (int) block_m, (float) limit, (int) m_valid);
++        else if (x.scalar_type() == at::kBFloat16)
++            exl3_moe_glu_had_in_compact_kernel<__nv_bfloat16><<<cgrid, threads, 0, stream>>>(
++                (const __nv_bfloat16*) x.data_ptr(), (half*) out.data_ptr(),
++                (const half*) suh.data_ptr(), expert_ids.data_ptr<int>(), nr, sids,
++                rows, k, (int) block_m, (float) limit, (int) m_valid);
++        else
++            TORCH_CHECK(false, "exl3_moe_glu_had_in: x must be float16 or bfloat16");
++    }
++    else if (x.scalar_type() == at::kHalf)
+         exl3_moe_glu_had_in_kernel<half><<<grid, threads, 0, stream>>>(
+             (const half*) x.data_ptr(), (half*) out.data_ptr(),
+             (const half*) suh.data_ptr(), expert_ids.data_ptr<int>(), nr, sids,
