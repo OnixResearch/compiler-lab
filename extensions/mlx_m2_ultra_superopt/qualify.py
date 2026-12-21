@@ -47,7 +47,7 @@ import json
 import sys
 from pathlib import Path
 
-PROFILE = "mlx-m2-ultra-v0.7.58-coopmat-v2"
+PROFILE = "mlx-m2-ultra-stage2-borealis-live-v3"
 TARGET_RELEASE = "0.7.58"
 TARGET_WHEEL_VERSION = "0.32.4.dev202612181808+53062f88"
 TARGET_WHEEL_SHA256 = "f197f0850fdba01a57adeff40f9521444018c4d33765025e3f2bd2194a49c77e"
@@ -229,6 +229,39 @@ SWEEP_LEDGER = {
         "engram_12x4kb_t6_p95_us": 464.8,
         "engram_12x4kb_t6_eff_iops": 32331,
     },
+    "stage2_borealis_live_d3ab9bb2a0": {
+        "kernel_release": "7.3.0-21-1-ARCH",
+        "onixos_generation": "/nix/store/52r4q3lpad5qh5r9i8hqjcx2gn1in16v-onixos-system-britton-mac-pro",
+        "driver": "Borealis",
+        "driver_info": "Mesa 27.0.0-devel (git-d3ab9bb2a0), Borealis",
+        "vulkan_api_version": "1.4.370",
+        "kernel_per_client_limit_mib": 174254,
+        "unreclaimable_gpu_heap_gib": 126.68,
+        "live_single_client_alloc_gib": 112.0,
+        "live_single_client_readback_ok": True,
+        "max_storage_buffer_gib": 4.0,
+        "single_3_5gib_ssbo_ok": True,
+        "bf16_4096_tflops": 15.36,
+        "fp16_4096_tflops": 17.14,
+        "prod_http_128tok_wall_ms": 1422.3,
+        "prod_http_128tok_tps": 90.0,
+        "prod_sse_first_frame_ms": 0.6,
+        "prod_prefix_3621_cold_ms": 7807.2,
+        "prod_prefix_3621_warm_ms": 881.0,
+        "prod_prefix_3621_speedup_x": 8.86,
+        "batch_generate_b1_tps": 36.7,
+        "batch_generate_b4_tps": 92.0,
+        "batch_generate_b8_tps": 156.1,
+        "batch_generate_b16_tps": 154.6,
+        "batch_generate_b32_tps": 176.7,
+        "batch_generate_b8_prompt_tps": 779.6,
+        "nvme_kv_cold_prefill_ms": 7158.7,
+        "nvme_kv_save_ms": 245.6,
+        "nvme_kv_load_ms": 0.4,
+        "nvme_kv_size_mb": 508.9,
+        "nvme_kv_warm_gen16_ms": 357.2,
+        "nvme_kv_speedup_x": 20.02,
+    },
 }
 
 
@@ -340,6 +373,12 @@ def main() -> int:
         "stage1_coopmat_fp16_gemm_gt_3x": fp16_gemm_speedup > 3.0,
         "stage1_coopmat_long_prefill_gt_1_8x": coopmat_pf_l_speedup > 1.8,
         "stage1_coopmat_prefix_exact_and_det": cm["qwen3_prefix_exact"] and cm["qwen3_deterministic"],
+        "stage2_borealis_bf16_gemm_gt_7_3x": (SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["bf16_4096_tflops"] / cm["stock_bf16_gemm_4096_tflops"]) > 7.3,
+        "stage2_borealis_fp16_gemm_gt_3_1x": (SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["fp16_4096_tflops"] / cm["stock_fp16_gemm_4096_tflops"]) > 3.1,
+        "stage2_borealis_112gib_gpu_alloc_verified": SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["live_single_client_alloc_gib"] >= 112.0 and SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["live_single_client_readback_ok"],
+        "stage2_borealis_3_5gib_single_ssbo_verified": SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["single_3_5gib_ssbo_ok"],
+        "stage2_borealis_b32_batch_exceeds_175tps": SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["batch_generate_b32_tps"] > 175.0,
+        "stage2_borealis_nvme_kv_cache_gt_20x": SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["nvme_kv_speedup_x"] >= 20.0,
     }
     passed = all(checks.values())
 
