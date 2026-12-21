@@ -294,7 +294,7 @@ SWEEP_LEDGER = {
         },
     },
     "stage3_full_silicon_hw_perf_v5": {
-        "onixos_generation": "/nix/store/33b2j1y619g5c0p2ihb5slcw21rvlraq-onixos-system-britton-mac-pro",
+        "onixos_generation": "/nix/store/na2d522ii4nj50xvbd232wqwahq2v2q8-onixos-system-britton-mac-pro",
         "kernel_params": [
             "aurora.client_mem_limit_pct=90",
             "aurora.mem_limit_pct=90",
@@ -317,10 +317,16 @@ SWEEP_LEDGER = {
         "amx_4cluster_rust_prepack_fp32_tflops": 3.52,
         "amx_4cluster_rust_prepack_int8_i16_tops": 11.525,
         "amx_4cluster_rust_prepack_int8_i32_tops": 6.063,
+        "amx_4cluster_rust_prepack_int4_lut_i16_tops": 11.840,
+        "amx_4cluster_rust_prepack_int4_lut_i32_tops": 6.137,
+        "amx_4cluster_rust_prepack_xnor_1bit_i16_tops": 149.233,
+        "amx_4cluster_rust_prepack_xnor_1bit_i32_tops": 87.122,
         "amx_4cluster_rust_fp32_max_abs_err": 0.0,
         "amx_4cluster_rust_bf16_f32_max_abs_err": 0.0,
         "amx_4cluster_rust_int8_i32_max_abs_err": 0.0,
         "amx_4cluster_rust_int8_i16_max_abs_err": 0.0,
+        "amx_4cluster_rust_int4_lut_max_abs_err": 0.0,
+        "amx_4cluster_rust_xnor_1bit_max_abs_err": 0.0,
         "hetero_gpu_plus_4xamx_8192_fp16_tflops": 27.20,
         "hetero_gpu_plus_4xamx_8192_fp16_speedup_vs_gpu": 1.483,
         "hetero_gpu_plus_4xamx_8192_bf16_tflops": 25.50,
@@ -494,6 +500,14 @@ def main() -> int:
         and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_bf16_tflops"] > 10.0,
         "stage3_amx_4cluster_matint_int8_exceeds_11tops_i16_and_6tops_i32": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_int8_i16_tops"] > 11.0
         and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_int8_i32_tops"] > 6.0,
+        "stage3_amx_4cluster_hw_int4_lut_beats_int8_at_half_bw_bit_exact": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_int4_lut_i16_tops"]
+        > SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_int8_i16_tops"]
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_int4_lut_i32_tops"]
+        > SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_int8_i32_tops"]
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_int4_lut_max_abs_err"] == 0.0,
+        "stage3_amx_4cluster_xnor_1bit_exceeds_145tops_i16_and_85tops_i32": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_xnor_1bit_i16_tops"] > 145.0
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_xnor_1bit_i32_tops"] > 85.0
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_xnor_1bit_max_abs_err"] == 0.0,
         "stage3_hetero_gpu_plus_4xamx_fp16_exceeds_27tflops": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_fp16_tflops"] > 27.0
         and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_fp16_speedup_vs_gpu"] > 1.48,
         "stage3_hetero_gpu_plus_4xamx_bf16_exceeds_25_5tflops": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_bf16_tflops"] >= 25.5
