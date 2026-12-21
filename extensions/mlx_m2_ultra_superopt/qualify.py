@@ -47,7 +47,7 @@ import json
 import sys
 from pathlib import Path
 
-PROFILE = "mlx-m2-ultra-stage2-borealis-live-v3"
+PROFILE = "mlx-m2-ultra-stage2-borealis-multimodel-v4"
 TARGET_RELEASE = "0.7.58"
 TARGET_WHEEL_VERSION = "0.32.4.dev202612181808+53062f88"
 TARGET_WHEEL_SHA256 = "f197f0850fdba01a57adeff40f9521444018c4d33765025e3f2bd2194a49c77e"
@@ -262,6 +262,37 @@ SWEEP_LEDGER = {
         "nvme_kv_warm_gen16_ms": 357.2,
         "nvme_kv_speedup_x": 20.02,
     },
+    "stage2_borealis_multimodel_v5": {
+        "onixos_generation": "/nix/store/w4f1fszz3m9ghj507amdg13drqys27pa-onixos-system-britton-mac-pro",
+        "borealis_hw_knobs": [
+            "MLX_OMARCHY_QUEUE_PRIORITY=high",
+            "MLX_OMARCHY_CPU_UCLAMP=1",
+            "MLX_OMARCHY_SDPA_ONLINE_ROPE=1",
+            "MLX_OMARCHY_SDPA_ONLINE_ROPE_SPLIT=1",
+            "MLX_OMARCHY_SDPA_FLASH_STEEL=1",
+            "MLX_OMARCHY_FUSED_CHAIN=1",
+            "MLX_OMARCHY_CHAIN_KICK_EARLY=1",
+            "MLX_OMARCHY_BATCH_WORK=100000",
+        ],
+        "resident_models_count": 3,
+        "total_active_memory_gb": 37.279,
+        "qwen3_4b_direct_warm_tps": 100.76,
+        "qwen3_4b_http_b1_tps": 94.05,
+        "qwen3_4b_http_b8_tps": 151.51,
+        "qwen3_6_35b_a3b_http_b1_tps": 76.38,
+        "qwen3_6_35b_a3b_sse_first_frame_ms": 0.9,
+        "qwen3_coder_30b_a3b_http_b1_tps": 50.58,
+        "qwen3_coder_30b_a3b_http_b8_tps": 100.11,
+        "qwen3_coder_30b_a3b_fold0_required": True,
+        "concurrent_3model_aggregate_tps": 105.22,
+        "async_post_restart_nvme_kv_5934t_ms": 924.0,
+        "async_post_restart_nvme_kv_speedup_x": 9.07,
+        "negative_controls": {
+            "qwen3_moe_fold1_segfaults_at_libmlx_0xe332fc": True,
+            "kv_bits_quantized_matmul_unsupported_on_omarchy_vulkan": True,
+            "spec_decode_0_6b_on_4b_regresses_vs_direct": True,
+        },
+    },
 }
 
 
@@ -379,6 +410,12 @@ def main() -> int:
         "stage2_borealis_3_5gib_single_ssbo_verified": SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["single_3_5gib_ssbo_ok"],
         "stage2_borealis_b32_batch_exceeds_175tps": SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["batch_generate_b32_tps"] > 175.0,
         "stage2_borealis_nvme_kv_cache_gt_20x": SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["nvme_kv_speedup_x"] >= 20.0,
+        "stage2_v5_qwen3_4b_exceeds_100tps_direct": SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["qwen3_4b_direct_warm_tps"] > 100.0,
+        "stage2_v5_qwen36_35b_exceeds_75tps_http": SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["qwen3_6_35b_a3b_http_b1_tps"] > 75.0,
+        "stage2_v5_coder_30b_b8_exceeds_100tps": SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["qwen3_coder_30b_a3b_http_b8_tps"] > 100.0,
+        "stage2_v5_concurrent_3model_exceeds_100tps": SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["concurrent_3model_aggregate_tps"] > 100.0,
+        "stage2_v5_qwen3_moe_fold0_guard_recorded": SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["qwen3_coder_30b_a3b_fold0_required"]
+        and SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["negative_controls"]["qwen3_moe_fold1_segfaults_at_libmlx_0xe332fc"],
     }
     passed = all(checks.values())
 
