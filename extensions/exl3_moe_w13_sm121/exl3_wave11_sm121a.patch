@@ -1,0 +1,90 @@
+--- /home/brittonr/exl3build/src-wave9/src/cuda_exl3/csrc/gemm.cu	2026-12-20 22:00:52.118849263 +0000
++++ /home/brittonr/exl3build/src-wave11-prod/src/cuda_exl3/csrc/gemm.cu	2026-12-21 02:56:22.025081292 +0000
+@@ -319,7 +319,7 @@
+     {
+         int slot = (kt - kt_begin) % STAGES;
+         cp_async_wait<STAGES - 2>();
+-        __syncthreads();
++        if constexpr (NWARPS > 1) __syncthreads();
+ 
+         // Prefetch into the buffer just retired by iteration kt-1.
+         int nxt_kt = kt + STAGES - 1;
+@@ -371,7 +371,7 @@
+         // once every split has landed.
+         if constexpr (Cfg::SPLIT_STAGED)
+         {
+-            __syncthreads();
++            if constexpr (NWARPS > 1) __syncthreads();
+             float* sh_f = (float*) smem;
+ #pragma unroll
+             for (int mb = 0; mb < Cfg::MBLK; ++mb)
+@@ -389,7 +389,7 @@
+                     p1[1] = A_::getf(frag_c[mb][nb], 3);
+                 }
+             }
+-            __syncthreads();
++            if constexpr (NWARPS > 1) __syncthreads();
+ 
+             // Consecutive threads hit consecutive addresses, so each warp's
+             // atomics coalesce into whole cache lines.
+@@ -431,7 +431,7 @@
+ 
+     // Non-split: this block owns the whole k extent for a full 128-wide output
+     // group, so the Hadamard and svh fold in here -- no second pass, no scratch.
+-    __syncthreads();
++    if constexpr (NWARPS > 1) __syncthreads();
+     half* sh_c = (half*) smem;
+ 
+ #pragma unroll
+@@ -450,7 +450,7 @@
+             p1[1] = A_::geth(frag_c[mb][nb], 3);
+         }
+     }
+-    __syncthreads();
++    if constexpr (NWARPS > 1) __syncthreads();
+ 
+     for (int r = warp; r < BM; r += NWARPS)
+     {
+@@ -641,7 +641,7 @@
+ }
+ 
+ template <int BITS, int CB, int BM, bool SPLIT, typename OUT_T, int WARP_N_, int ST_,
+-          bool H_ACC = false, int BK = BK_>
++          bool H_ACC = false, int BK = BK_, int NW_OV = NW_>
+ void launch(const half* A, const uint16_t* Bq, OUT_T* C, const half* svh, int m, int k,
+             int n, int ldc, int n_off, int n_tiles_full, float* acc, int split,
+             ShardMap smap, cudaStream_t stream, const int* expert_ids = nullptr,
+@@ -650,8 +650,8 @@
+             const float* moe_weights = nullptr, int moe_top_k = 0,
+             int moe_m_valid = 0)
+ {
+-    using Cfg = cuda_exl3::GemmCfg<BITS, CB, BM, BN_, BK, NW_, ST_, WARP_N_>;
+-    auto fn = cuda_exl3::exl3_gemm_m_kernel<BITS, CB, BM, BN_, BK, NW_, ST_, SPLIT, OUT_T,
++    using Cfg = cuda_exl3::GemmCfg<BITS, CB, BM, BN_, BK, NW_OV, ST_, WARP_N_>;
++    auto fn = cuda_exl3::exl3_gemm_m_kernel<BITS, CB, BM, BN_, BK, NW_OV, ST_, SPLIT, OUT_T,
+                                             WARP_N_, H_ACC>;
+     raise_smem((const void*) fn, Cfg::SMEM);
+     int kt_total = k / BK;
+@@ -838,6 +838,22 @@
+         else             { VE3_ONE(BM_, WN_, ST32, 32) }                               \
+         return;                                                                        \
+     }
++    if constexpr (BITS == 3 && CB == 2 && std::is_same_v<OUT_T, __nv_bfloat16>)
++    {
++        static const bool enable_w13_nw2 = [] {
++            const char* e = exl3_env("CUDA_EXL3_W13_NW2");
++            return !(e && e[0] == '0');
++        }();
++        if (enable_w13_nw2 && bm == 16 && split == 1 && expert_ids != nullptr
++            && (k % 64 == 0) && k >= 2048 && n <= 2048)
++        {
++            launch<3, 2, 16, false, __nv_bfloat16, 64, 2, false, 64, 2>(
++                A, Bq, C, svh, m, k, n, ldc, n_off, n_tiles_full, acc, 1, smap, stream,
++                expert_ids, b_expert_stride, svh_expert_stride, n_rows,
++                moe_sorted_ids, moe_weights, moe_top_k, moe_m_valid);
++            return;
++        }
++    }
+     VE3_BM(16, 16, 2, 4) VE3_BM(32, 16, 3, 4) VE3_BM(64, 16, 3, 4) VE3_BM(128, 16, 2, 3)
+ #undef VE3_BM
+ #undef VE3_ONE
