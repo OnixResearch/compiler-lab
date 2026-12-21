@@ -47,19 +47,26 @@ import json
 import sys
 from pathlib import Path
 
-PROFILE = "mlx-m2-ultra-v0.7.58-superopt-v1"
+PROFILE = "mlx-m2-ultra-v0.7.58-coopmat-v2"
 TARGET_RELEASE = "0.7.58"
 TARGET_WHEEL_VERSION = "0.32.4.dev202612181808+53062f88"
 TARGET_WHEEL_SHA256 = "f197f0850fdba01a57adeff40f9521444018c4d33765025e3f2bd2194a49c77e"
+STAGE1_COOPMAT_ICD_VERSION = "0.7.40-5"
+STAGE1_COOPMAT_ICD_GIT_SHA = "439dc032d7"
+STAGE1_COOPMAT_ICD_SHA256 = "a1ed1771880d4568c3af124a77157ebb2e89265e40e85460eb0d56476b113562"
+STAGE2_BOREALIS_ICD_GIT_SHA = "d3ab9bb2a0"
+STAGE2_BOREALIS_ICD_SHA256 = "6515134dc43a7976983a8b16355f7aeebb80068f96975eeeeda98e6324ca3cbc"
 BASELINE_RELEASE = "0.7.55"
 BASELINE_WHEEL_VERSION = "0.32.4.dev202611272152+d75a3d0a"
 V55_TRACE_ABI_BYTES = 10 * 8
 V58_TRACE_ABI_BYTES = 11 * 8
 TRACE_DISPATCH_INDEX = 4
 HONEYKRISP_MAX_STORAGE_BUFFER_RANGE = (1 << 31) - 1  # 2,147,483,647 bytes
+BOREALIS_MAX_STORAGE_BUFFER_RANGE = (1 << 32) - 1    # 4,294,967,295 bytes (G14D UINT32_MAX)
 M2_ULTRA_UNIFIED_RAM_GIB = 189.0
 M2_ULTRA_BANDWIDTH_GBS = 800.0
-HONEYKRISP_REPORTED_TOTAL_MEMORY_BYTES = 66_571_993_088  # ~66.57 GB Vulkan working-set cap
+HONEYKRISP_MEASURED_STREAM_GBS = 547.6
+HONEYKRISP_REPORTED_TOTAL_MEMORY_BYTES = 66_571_993_088  # 62.00 GiB linux-asahi VA cap
 
 SWEEP_LEDGER = {
     "hardware": {
@@ -162,7 +169,44 @@ SWEEP_LEDGER = {
         {"variant": "D16_norm_pair_sg", "reason": "regressed decode 91.1 -> 84.3 tok/s (-7.5%)"},
         {"variant": "B5_batch_nodes_4096", "reason": "regressed long prefill 457.8 -> 387.4 tok/s (-15.4%)"},
         {"variant": "12_vram_weights", "reason": "no gain on unified memory (70.0 vs 70.2 tok/s)"},
+        {
+            "variant": "in_memory_fp16_cast_on_bf16_qwen3",
+            "reason": "mixed tradeoff: +15.8% prefill (425.4->492.5) and +6.0% short decode, but -44.8% long-context decode (73.9->40.8) because fused online SDPA decode is BF16-specialized",
+        },
+        {
+            "variant": "borealis_27_0_on_stock_linux_asahi_7_3_7",
+            "reason": "enumerates CoopMat + 4 GiB SSBO cleanly, but linux-asahi drm/asahi rejects Borealis 27.0 extended compute vkQueueSubmit with EINVAL; requires paired linux-aurora kernel",
+        },
     ],
+    "stage1_coopmat_icd_439dc032d7": {
+        "driver_info": "Mesa 26.3.0-devel (git-439dc032d7)",
+        "cooperative_matrix_f16_8": 1,
+        "cooperative_matrix_bf16_8": 1,
+        "cooperative_matrix_f32_8": 1,
+        "stream_add_768mb_gbs": 529.8,
+        "stock_fp16_gemm_4096_tflops": 5.43,
+        "coopmat_fp16_gemm_4096_tflops": 16.50,
+        "stock_bf16_gemm_4096_tflops": 2.09,
+        "coopmat_bf16_gemm_4096_tflops": 15.17,
+        "qwen3_short_25t_pf_tps": 158.2,
+        "qwen3_short_25t_dec_tps": 89.8,
+        "qwen3_long_1696t_pf_tps": 746.9,
+        "qwen3_long_1696t_dec_tps": 78.6,
+        "qwen3_prefix_cold_ms": 2575.0,
+        "qwen3_prefix_warm_ms": 639.2,
+        "qwen3_prefix_speedup_x": 4.03,
+        "qwen3_prefix_exact": True,
+        "qwen3_deterministic": True,
+        "dsv41_dense_engram_wkv_m16_ms": 1.06,
+        "dsv41_dense_lm_head_m16_ms": 3.41,
+        "dsv41_dense_lm_head_m256_ms": 18.55,
+        "dsv41_moe_40l_m1_ms": 18.7,
+        "dsv41_moe_40l_m4_ms": 42.8,
+        "dsv41_moe_40l_m4_gbs": 446.0,
+        "dsv41_moe_40l_m5_ms": 50.4,
+        "dsv41_moe_40l_m16_ms": 131.9,
+        "dsv41_moe_40l_m64_ms": 487.5,
+    },
     "deepseek_v41_moe_40l_ms": {
         "M1": {"v55": 71.6, "v58_default": 19.5, "v58_bw100k": 19.4, "v58_bw100k_gbs": 246.0},
         "M4": {"v55": 222.5, "v58_default": 51.8, "v58_bw100k": 44.6, "v58_bw100k_gbs": 428.0},
@@ -264,10 +308,16 @@ def main() -> int:
     dispatch_reduction = v58_def["dispatches_per_tok"] - champ["dispatches_per_tok"]
     moe_m5_speedup = SWEEP_LEDGER["deepseek_v41_moe_40l_ms"]["M5"]["v55"] / SWEEP_LEDGER["deepseek_v41_moe_40l_ms"]["M5"]["v58_bw100k"]
     moe_m16_speedup = SWEEP_LEDGER["deepseek_v41_moe_40l_ms"]["M16"]["v55"] / SWEEP_LEDGER["deepseek_v41_moe_40l_ms"]["M16"]["v58_bw100k"]
+    cm = SWEEP_LEDGER["stage1_coopmat_icd_439dc032d7"]
+    bf16_gemm_speedup = cm["coopmat_bf16_gemm_4096_tflops"] / cm["stock_bf16_gemm_4096_tflops"]
+    fp16_gemm_speedup = cm["coopmat_fp16_gemm_4096_tflops"] / cm["stock_fp16_gemm_4096_tflops"]
+    coopmat_pf_l_speedup = cm["qwen3_long_1696t_pf_tps"] / base["pf_l_tps"]
+    borealis_unsharded_gate_fits = unsharded_gate["bytes_per_bank"] <= BOREALIS_MAX_STORAGE_BUFFER_RANGE
 
     checks = {
         "sharding_unsharded_w13_rejected": not unsharded_w13["fits"],
         "sharding_unsharded_gate_rejected": not unsharded_gate["fits"],
+        "sharding_borealis_4gib_unsharded_gate_fits": borealis_unsharded_gate_fits,
         "sharding_3x128_gate_fits": sharded_gate_3x128["fits"],
         "sharding_3x128_down_fits": sharded_down_3x128["fits"],
         "abi_v55_80b_ok": abi_v55_ok,
@@ -286,6 +336,10 @@ def main() -> int:
         "dsv41_moe_m5_speedup_gt_5x": moe_m5_speedup > 5.0,
         "dsv41_moe_m16_speedup_gt_5_5x": moe_m16_speedup > 5.5,
         "apple_nvme_engram_step_sub_1ms": SWEEP_LEDGER["apple_nvme_engram_odirect"]["engram_12x4kb_t6_p50_us"] < 1000.0,
+        "stage1_coopmat_bf16_gemm_gt_7x": bf16_gemm_speedup > 7.0,
+        "stage1_coopmat_fp16_gemm_gt_3x": fp16_gemm_speedup > 3.0,
+        "stage1_coopmat_long_prefill_gt_1_8x": coopmat_pf_l_speedup > 1.8,
+        "stage1_coopmat_prefix_exact_and_det": cm["qwen3_prefix_exact"] and cm["qwen3_deterministic"],
     }
     passed = all(checks.values())
 
