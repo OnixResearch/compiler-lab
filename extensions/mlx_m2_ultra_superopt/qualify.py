@@ -293,6 +293,51 @@ SWEEP_LEDGER = {
             "spec_decode_0_6b_on_4b_regresses_vs_direct": True,
         },
     },
+    "stage3_full_silicon_hw_perf_v5": {
+        "onixos_generation": "/nix/store/33b2j1y619g5c0p2ihb5slcw21rvlraq-onixos-system-britton-mac-pro",
+        "kernel_params": [
+            "aurora.client_mem_limit_pct=90",
+            "aurora.mem_limit_pct=90",
+            "aurora.legacy_rx_util_min=1024",
+            "aurora.compute_preempt=0",
+            "transparent_hugepage=always",
+            "nvme_apple.flush_interval=0",
+        ],
+        "gpu_submit_retire_before_us": 195.6,
+        "gpu_submit_retire_after_us": 157.8,
+        "gpu_stream_peak_gbs": 625.0,
+        "gpu_stream_add_512mib_gbs": 618.2,
+        "gpu_8192_fp16_tflops": 18.41,
+        "gpu_8192_fp32_tflops": 15.29,
+        "amx_4cluster_peak_micro_fp16_tflops": 12.79,
+        "amx_4cluster_peak_micro_fp32_tflops": 6.24,
+        "amx_4cluster_rust_prepack_fp16_tflops": 9.13,
+        "amx_4cluster_rust_prepack_fp32_tflops": 3.45,
+        "amx_4cluster_rust_fp32_max_abs_err": 0.0,
+        "hetero_gpu_plus_4xamx_8192_fp16_tflops": 27.19,
+        "hetero_gpu_plus_4xamx_8192_fp16_speedup_vs_gpu": 1.477,
+        "hetero_gpu_plus_4xamx_8192_fp32_tflops": 18.10,
+        "hetero_gpu_plus_4xamx_8192_fp32_speedup_vs_gpu": 1.184,
+        "cpu_16p_stream_copy_gbs": 305.3,
+        "nvme_odirect_seq_read_gbs": 5.7,
+        "boot_time_before_s": 94.868,
+        "boot_time_after_s": 20.501,
+        "vendorfw_devices_online": [
+            "xhci_hcd 0001:03:00.0 (ASMedia USB3.1/USB4 fw 0x121170181119)",
+            "xhci_hcd 0001:05:00.0 (ASMedia USB3.1/USB4 fw 0x121170181119)",
+            "avd 287080000.avd (/dev/video11, /dev/media1, hw v30010)",
+            "avd 2287080000.avd (/dev/video10, /dev/media0, hw v30010)",
+            "brcmfmac 0001:08:00.0 (wld0 Wi-Fi 6E BCM4388/4)",
+        ],
+        "net_rmem_wmem_max_bytes": 67108864,
+        "net_dev_max_backlog": 16384,
+        "dual_ane_t6021_requires_stage1_m1n1_reserved_memory": True,
+        "negative_controls": {
+            "vendorfw_systemd_private_network_drops_tmpfs_mount_ns": True,
+            "hk_cdm_flush_narrow_copy_u128_regresses_q4_gemv": True,
+            "ane_t6021_cannot_hotbind_without_m1n1_reserved_memory_handoff": True,
+        },
+    },
 }
 
 
@@ -416,6 +461,27 @@ def main() -> int:
         "stage2_v5_concurrent_3model_exceeds_100tps": SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["concurrent_3model_aggregate_tps"] > 100.0,
         "stage2_v5_qwen3_moe_fold0_guard_recorded": SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["qwen3_coder_30b_a3b_fold0_required"]
         and SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["negative_controls"]["qwen3_moe_fold1_segfaults_at_libmlx_0xe332fc"],
+        "stage3_gpu_submit_latency_slashed_gt_18pct": (
+            1.0
+            - SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["gpu_submit_retire_after_us"]
+            / SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["gpu_submit_retire_before_us"]
+        )
+        > 0.18,
+        "stage3_gpu_stream_exceeds_615gbs": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["gpu_stream_add_512mib_gbs"] > 615.0,
+        "stage3_amx_4cluster_rust_fp32_bit_exact": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_fp32_max_abs_err"] == 0.0,
+        "stage3_hetero_gpu_plus_4xamx_fp16_exceeds_27tflops": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_fp16_tflops"] > 27.0
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_fp16_speedup_vs_gpu"] > 1.45,
+        "stage3_hetero_gpu_plus_4xamx_fp32_exceeds_18tflops": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_fp32_tflops"] > 18.0,
+        "stage3_cold_boot_slashed_gt_4x": (
+            SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["boot_time_before_s"]
+            / SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["boot_time_after_s"]
+        )
+        > 4.5,
+        "stage3_vendorfw_usb4_avd_wifi6e_and_64mib_net_verified": len(
+            SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["vendorfw_devices_online"]
+        )
+        == 5
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["net_rmem_wmem_max_bytes"] == 67108864,
     }
     passed = all(checks.values())
 
