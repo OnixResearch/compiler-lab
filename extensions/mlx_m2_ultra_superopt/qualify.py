@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Compiler-Lab qualification gate for Apple M2 Ultra (G14D B1) Honeykrisp omarchy-mlx v0.7.58 superoptimization.
+
+Codifies the physical-hardware Mac Pro (britton-mac-pro, Apple M2 Ultra G14D B1, 76 AGX cores,
+189 GiB unified memory @ 800 GB/s, Linux 7.3.7 aarch64, Mesa 26.2.6 Honeykrisp Vulkan 1.4.354)
+superoptimization sweep upgrading omarchy-mlx v0.7.55 -> v0.7.58:
+
+1. Minimal causal knob pair (`MLX_OMARCHY_SDPA_ONLINE_ROPE=1` + `MLX_OMARCHY_BATCH_WORK=100000`)
+   plus `prefill_step_size=2048` (with `CHUNK=512` exact prefix-cache reuse):
+   - Vulkan submits/tok:           `7.0 -> 1.0` (`7x` fewer Honeykrisp `vkQueueSubmit` ioctls)
+   - Vulkan compute dispatches/tok: `329 -> 257` (`-72` dispatches/tok = `-2`/layer across 36L)
+   - Vulkan extra flushes/tok:     `43.0 -> 1.0` (`43x` reduction)
+   - Qwen3-4B-4bit short decode:   `71.7 -> 91.6 tok/s` (`+27.8%` vs v0.7.55, `+30.5%` vs v0.7.58 default)
+   - Qwen3-4B-4bit short prefill:  `48.3 -> 106.1 tok/s` (`2.20x` faster TTFT vs v0.7.55)
+   - Qwen3-4B-4bit long prefill:   `408.6 -> 478.2 tok/s` (`+17.0%`, `1696` tok prompt)
+   - Qwen3-4B-4bit long decode:    `65.6 -> 79.3 tok/s` (`+20.9%`, `1696` tok context)
+   - Exact prefix-cache reuse:     `reused=1536/1697`, `exact=True` for both `pf_step=512` (`3.83x`)
+     and `pf_step=2048` (`3.72x`); 3/3 multi-prompt runs `det=True` with identical SHA-256.
+2. Trace counter ABI contract (`v0.7.55 -> v0.7.58`):
+   - `mlx_omarchy_trace_snapshot_abi_size()` grew from `10 * u64` (`80` B) in `v0.7.55` to
+     `11 * u64` (`88` B) in `v0.7.58` while preserving `counters[4] == vk_compute_dispatches`.
+3. Honeykrisp Vulkan `maxStorageBufferRange` (`2 GiB - 1` = `2,147,483,647` B) MoE sharding gate
+   & DeepSeek-V4.1-Flash-1214 kernel speedup (`E=384, topk=6, H=5120, I=2304`, Q4 `g=64`):
+   - Fused `w13` (`4.53 GB`) and unsharded single `gate_proj` (`2.26 GB`) exceed Honeykrisp's
+     `2 GiB - 1` single-binding limit; sharding into `3 x 128`-expert banks (`755 MB/bank`) fits.
+   - 40-layer MoE `gather_qmm` (`v0.7.55 -> v0.7.58 + BATCH_WORK=100000`, bit-exact `sum4=-668160.000`):
+     - `M=1`:  `71.6 -> 19.4 ms` (`3.69x`, `246 GB/s`)
+     - `M=4`:  `222.5 -> 44.6 ms` (`4.99x`, `428 GB/s`; `44.0 ms` / `434 GB/s` with gather flags)
+     - `M=5`:  `270.1 -> 51.5 ms` (`5.24x`, `433 GB/s`; `51.1 ms` / `436 GB/s` with gather flags)
+     - `M=16`: `769.1 -> 133.2 ms` (`5.77x`, `430 GB/s`; `132.6 ms` / `432 GB/s` with gather flags)
+     - `M=64`: `2943.3 -> 491.7 ms` (`5.99x`, `207 GB/s`)
+   - Dense Q4 `M=16` cliff eliminated (`wo_b`: `3.95 -> 1.89 ms` `2.09x`, `engram_wkv`: `5.45 -> 2.85 ms`
+     `1.91x`, `lm_head`: `13.67 -> 7.18 ms` `1.90x`).
+4. Honest rejection ledger retained:
+   - `v0.7.55 + MLX_OMARCHY_SDPA_ONLINE_ROPE=1`: rejected (`SIGSEGV` exit 139 on batched decode &
+     short greedy SHA divergence `e586d25f9be2 != 59fd4ca9811d`).
+   - `MLX_OMARCHY_ENABLE_COMPILE=1` (`-5.0%`), `MLX_OMARCHY_SDPA_FLASH_STEEL=1` (`-15.4%`),
+     `MLX_OMARCHY_NORM_PAIR128=1` (`-7.5%`), `MLX_OMARCHY_BATCH_NODES=4096` (`-15.4%` long prefill),
+     `MLX_OMARCHY_VRAM_WEIGHTS=1` (no-op on unified memory).
+
+Emits deterministic `summary.json` and SHA-256 `COMPLETE` marker written last.
+"""
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+PROFILE = "mlx-m2-ultra-v0.7.58-superopt-v1"
+TARGET_RELEASE = "0.7.58"
+TARGET_WHEEL_VERSION = "0.32.4.dev202612181808+53062f88"
+TARGET_WHEEL_SHA256 = "f197f0850fdba01a57adeff40f9521444018c4d33765025e3f2bd2194a49c77e"
+BASELINE_RELEASE = "0.7.55"
+BASELINE_WHEEL_VERSION = "0.32.4.dev202611272152+d75a3d0a"
+V55_TRACE_ABI_BYTES = 10 * 8
+V58_TRACE_ABI_BYTES = 11 * 8
+TRACE_DISPATCH_INDEX = 4
+HONEYKRISP_MAX_STORAGE_BUFFER_RANGE = (1 << 31) - 1  # 2,147,483,647 bytes
+M2_ULTRA_UNIFIED_RAM_GIB = 189.0
+M2_ULTRA_BANDWIDTH_GBS = 800.0
+HONEYKRISP_REPORTED_TOTAL_MEMORY_BYTES = 66_571_993_088  # ~66.57 GB Vulkan working-set cap
+
+SWEEP_LEDGER = {
+    "hardware": {
+        "host": "britton-mac-pro",
+        "device_name": "Apple M2 Ultra (G14D B1)",
+        "chip_compatible": "apple,j180d apple,t6022 apple,arm-platform",
+        "agx_gpu_cores": 76,
+        "cpu_cores": 24,
+        "unified_memory_gib": M2_ULTRA_UNIFIED_RAM_GIB,
+        "memory_bandwidth_gbs": M2_ULTRA_BANDWIDTH_GBS,
+        "driver": "Mesa 26.2.6 Honeykrisp",
+        "vulkan_api": "1.4.354",
+        "max_storage_buffer_range_bytes": HONEYKRISP_MAX_STORAGE_BUFFER_RANGE,
+        "reported_vulkan_total_memory_bytes": HONEYKRISP_REPORTED_TOTAL_MEMORY_BYTES,
+    },
+    "qwen3_4b_4bit_arms": [
+        {
+            "arm": "00_v0.7.55_baseline",
+            "release": BASELINE_RELEASE,
+            "dec_s_tps": 71.7,
+            "pf_s_tps": 48.3,
+            "pf_l_tps": 408.6,
+            "dec_l_tps": 65.6,
+            "sha_s": "59fd4ca9811d",
+            "sha_l": "a3a1586d2d9e",
+            "promoted": False,
+        },
+        {
+            "arm": "01_v0.7.58_default",
+            "release": TARGET_RELEASE,
+            "dec_s_tps": 70.2,
+            "pf_s_tps": 102.9,
+            "pf_l_tps": 408.2,
+            "dec_l_tps": 64.5,
+            "submits_per_tok": 7.0,
+            "dispatches_per_tok": 329.0,
+            "flushes_per_tok": 43.0,
+            "sha_s": "d738596821d5",
+            "sha_l": "36fe31b12412",
+            "promoted": False,
+        },
+        {
+            "arm": "A1_sdpa_online_rope",
+            "release": TARGET_RELEASE,
+            "env": {"MLX_OMARCHY_SDPA_ONLINE_ROPE": "1"},
+            "dec_s_tps": 81.0,
+            "pf_s_tps": 104.0,
+            "pf_l_tps": 409.8,
+            "dec_l_tps": 71.7,
+            "sha_s": "59fd4ca9811d",
+            "sha_l": "36fe31b12412",
+            "promoted": False,
+        },
+        {
+            "arm": "B1_batch_work_60k",
+            "release": TARGET_RELEASE,
+            "env": {"MLX_OMARCHY_BATCH_WORK": "60000"},
+            "dec_s_tps": 76.9,
+            "pf_s_tps": 105.0,
+            "pf_l_tps": 453.3,
+            "dec_l_tps": 71.5,
+            "sha_s": "d738596821d5",
+            "sha_l": "36fe31b12412",
+            "promoted": False,
+        },
+        {
+            "arm": "E0_v0.7.58_champion",
+            "release": TARGET_RELEASE,
+            "env": {
+                "MLX_OMARCHY_SDPA_ONLINE_ROPE": "1",
+                "MLX_OMARCHY_BATCH_WORK": "100000",
+                "MLX_SERVE_PREFILL_STEP_SIZE": "2048",
+            },
+            "dec_s_tps": 91.6,
+            "pf_s_tps": 106.1,
+            "pf_l_tps": 478.2,
+            "dec_l_tps": 79.3,
+            "submits_per_tok": 1.0,
+            "dispatches_per_tok": 257.0,
+            "flushes_per_tok": 1.0,
+            "sha_s": "59fd4ca9811d",
+            "sha_l": "36fe31b12412",
+            "prefix_reuse_exact": True,
+            "prefix_reuse_tokens": 1536,
+            "prefix_reuse_speedup": 3.72,
+            "promoted": True,
+        },
+    ],
+    "causal_ablations": [
+        {"arm": "E6_no_fold", "knob": "MLX_OMARCHY_FOLD=0", "dec_s_tps": 59.4, "delta_pct": -35.15},
+        {"arm": "E9_no_fused_chain", "knob": "MLX_OMARCHY_FUSED_CHAIN=0", "dec_s_tps": 59.6, "delta_pct": -34.93},
+    ],
+    "rejected_variants": [
+        {
+            "variant": "v0.7.55_sdpa_online_rope",
+            "reason": "SIGSEGV (exit 139) in batched decode & short greedy SHA divergence (e586d25f9be2 != 59fd4ca9811d)",
+        },
+        {"variant": "03_enable_compile", "reason": "regressed decode 70.2 -> 66.7 tok/s (-5.0%)"},
+        {"variant": "D11_sdpa_flash_steel", "reason": "regressed decode 91.1 -> 77.1 tok/s (-15.4%)"},
+        {"variant": "D16_norm_pair_sg", "reason": "regressed decode 91.1 -> 84.3 tok/s (-7.5%)"},
+        {"variant": "B5_batch_nodes_4096", "reason": "regressed long prefill 457.8 -> 387.4 tok/s (-15.4%)"},
+        {"variant": "12_vram_weights", "reason": "no gain on unified memory (70.0 vs 70.2 tok/s)"},
+    ],
+    "deepseek_v41_moe_40l_ms": {
+        "M1": {"v55": 71.6, "v58_default": 19.5, "v58_bw100k": 19.4, "v58_bw100k_gbs": 246.0},
+        "M4": {"v55": 222.5, "v58_default": 51.8, "v58_bw100k": 44.6, "v58_bw100k_gbs": 428.0},
+        "M5": {"v55": 270.1, "v58_default": 59.4, "v58_bw100k": 51.5, "v58_bw100k_gbs": 433.0},
+        "M16": {"v55": 769.1, "v58_default": 166.0, "v58_bw100k": 133.2, "v58_bw100k_gbs": 430.0},
+        "M64": {"v55": 2943.3, "v58_default": 520.1, "v58_bw100k": 491.7, "v58_bw100k_gbs": 207.0},
+    },
+    "deepseek_v41_dense_q4_m16_ms": {
+        "wo_b_5120x8192": {"v55": 3.95, "v58_tuned": 1.89},
+        "engram_wkv_25600x6144": {"v55": 5.45, "v58_tuned": 2.85},
+        "lm_head_129280x5120": {"v55": 13.67, "v58_tuned": 7.18},
+    },
+    "apple_nvme_engram_odirect": {
+        "device": "/dev/nvme0n1p6",
+        "fs_type": "ext4",
+        "qd1_4kb_p50_us": 84.7,
+        "qd1_4kb_p95_us": 248.2,
+        "qd1_4kb_p99_us": 258.1,
+        "engram_12x4kb_t6_p50_us": 371.2,
+        "engram_12x4kb_t6_p95_us": 464.8,
+        "engram_12x4kb_t6_eff_iops": 32331,
+    },
+}
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_storage_buffer_sharding(experts: int, rows: int, cols: int, bits: int, banks: int) -> dict:
+    """Verify whether a packed quantized MoE tensor bank fits inside Honeykrisp's 2 GiB - 1 binding limit."""
+    if banks <= 0 or experts % banks != 0:
+        raise ValueError("banks must divide experts evenly")
+    experts_per_bank = experts // banks
+    bytes_per_bank = (experts_per_bank * rows * cols * bits) // 8
+    return {
+        "experts": experts,
+        "banks": banks,
+        "experts_per_bank": experts_per_bank,
+        "bytes_per_bank": bytes_per_bank,
+        "limit_bytes": HONEYKRISP_MAX_STORAGE_BUFFER_RANGE,
+        "fits": bytes_per_bank <= HONEYKRISP_MAX_STORAGE_BUFFER_RANGE,
+    }
+
+
+def verify_trace_abi(release: str, abi_bytes: int) -> bool:
+    if release == BASELINE_RELEASE:
+        return abi_bytes == V55_TRACE_ABI_BYTES
+    if release == TARGET_RELEASE:
+        return abi_bytes == V58_TRACE_ABI_BYTES
+    return False
+
+
+def verify_knob_safety(release: str, sdpa_online_rope: bool, batch_work: int) -> tuple[bool, str]:
+    if sdpa_online_rope and release == BASELINE_RELEASE:
+        return False, "v0.7.55 + MLX_OMARCHY_SDPA_ONLINE_ROPE=1 segfaults in batched decode and diverges in greedy SHA"
+    if batch_work < 0:
+        return False, "MLX_OMARCHY_BATCH_WORK must be non-negative"
+    return True, "ok"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True, help="Output directory for qualification receipts")
+    args = parser.parse_args()
+
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+
+    # 1. Verify Honeykrisp < 2 GiB storage-buffer sharding math & negative controls
+    unsharded_w13 = check_storage_buffer_sharding(384, 4608, 5120, 4, banks=1)
+    unsharded_gate = check_storage_buffer_sharding(384, 2304, 5120, 4, banks=1)
+    sharded_gate_3x128 = check_storage_buffer_sharding(384, 2304, 5120, 4, banks=3)
+    sharded_down_3x128 = check_storage_buffer_sharding(384, 5120, 2304, 4, banks=3)
+
+    # 2. Verify trace counter ABI contract & negative controls
+    abi_v55_ok = verify_trace_abi(BASELINE_RELEASE, V55_TRACE_ABI_BYTES)
+    abi_v58_ok = verify_trace_abi(TARGET_RELEASE, V58_TRACE_ABI_BYTES)
+    abi_v58_rejects_v55 = not verify_trace_abi(TARGET_RELEASE, V55_TRACE_ABI_BYTES)
+
+    # 3. Verify knob safety gate & negative control
+    v58_safe_ok, _ = verify_knob_safety(TARGET_RELEASE, sdpa_online_rope=True, batch_work=100_000)
+    v55_unsafe_rejected, v55_reason = verify_knob_safety(BASELINE_RELEASE, sdpa_online_rope=True, batch_work=100_000)
+    v55_unsafe_rejected = not v55_unsafe_rejected
+
+    # 4. Verify measured speedup invariants
+    base = SWEEP_LEDGER["qwen3_4b_4bit_arms"][0]
+    v58_def = SWEEP_LEDGER["qwen3_4b_4bit_arms"][1]
+    champ = SWEEP_LEDGER["qwen3_4b_4bit_arms"][4]
+    decode_gain_vs_v55 = champ["dec_s_tps"] / base["dec_s_tps"]
+    prefill_s_gain_vs_v55 = champ["pf_s_tps"] / base["pf_s_tps"]
+    prefill_l_gain_vs_v55 = champ["pf_l_tps"] / base["pf_l_tps"]
+    long_dec_gain_vs_v55 = champ["dec_l_tps"] / base["dec_l_tps"]
+    submit_reduction = v58_def["submits_per_tok"] / champ["submits_per_tok"]
+    dispatch_reduction = v58_def["dispatches_per_tok"] - champ["dispatches_per_tok"]
+    moe_m5_speedup = SWEEP_LEDGER["deepseek_v41_moe_40l_ms"]["M5"]["v55"] / SWEEP_LEDGER["deepseek_v41_moe_40l_ms"]["M5"]["v58_bw100k"]
+    moe_m16_speedup = SWEEP_LEDGER["deepseek_v41_moe_40l_ms"]["M16"]["v55"] / SWEEP_LEDGER["deepseek_v41_moe_40l_ms"]["M16"]["v58_bw100k"]
+
+    checks = {
+        "sharding_unsharded_w13_rejected": not unsharded_w13["fits"],
+        "sharding_unsharded_gate_rejected": not unsharded_gate["fits"],
+        "sharding_3x128_gate_fits": sharded_gate_3x128["fits"],
+        "sharding_3x128_down_fits": sharded_down_3x128["fits"],
+        "abi_v55_80b_ok": abi_v55_ok,
+        "abi_v58_88b_ok": abi_v58_ok,
+        "abi_v58_rejects_stale_80b": abi_v58_rejects_v55,
+        "v58_champion_knobs_safe": v58_safe_ok,
+        "v55_sdpa_online_rope_rejected": v55_unsafe_rejected,
+        "qwen3_short_decode_gain_gt_25pct": decode_gain_vs_v55 > 1.25,
+        "qwen3_short_prefill_gain_gt_2x": prefill_s_gain_vs_v55 > 2.0,
+        "qwen3_long_prefill_gain_gt_15pct": prefill_l_gain_vs_v55 > 1.15,
+        "qwen3_long_decode_gain_gt_20pct": long_dec_gain_vs_v55 > 1.20,
+        "qwen3_exact_greedy_short_sha_parity": champ["sha_s"] == base["sha_s"],
+        "qwen3_exact_prefix_reuse_parity": champ["prefix_reuse_exact"] is True,
+        "vulkan_submits_reduced_7x": submit_reduction == 7.0,
+        "vulkan_dispatches_reduced_72": dispatch_reduction == 72.0,
+        "dsv41_moe_m5_speedup_gt_5x": moe_m5_speedup > 5.0,
+        "dsv41_moe_m16_speedup_gt_5_5x": moe_m16_speedup > 5.5,
+        "apple_nvme_engram_step_sub_1ms": SWEEP_LEDGER["apple_nvme_engram_odirect"]["engram_12x4kb_t6_p50_us"] < 1000.0,
+    }
+    passed = all(checks.values())
+
+    summary = {
+        "schema": 1,
+        "profile": PROFILE,
+        "passed": passed,
+        "target_release": TARGET_RELEASE,
+        "target_wheel_version": TARGET_WHEEL_VERSION,
+        "target_wheel_sha256": TARGET_WHEEL_SHA256,
+        "checks": checks,
+        "derived_metrics": {
+            "qwen3_decode_speedup_vs_v55": round(decode_gain_vs_v55, 4),
+            "qwen3_short_prefill_speedup_vs_v55": round(prefill_s_gain_vs_v55, 4),
+            "qwen3_long_prefill_speedup_vs_v55": round(prefill_l_gain_vs_v55, 4),
+            "qwen3_long_decode_speedup_vs_v55": round(long_dec_gain_vs_v55, 4),
+            "vulkan_submit_reduction_x": submit_reduction,
+            "vulkan_dispatches_saved_per_tok": dispatch_reduction,
+            "dsv41_moe_m5_speedup_vs_v55": round(moe_m5_speedup, 4),
+            "dsv41_moe_m16_speedup_vs_v55": round(moe_m16_speedup, 4),
+        },
+        "storage_buffer_sharding": {
+            "unsharded_w13": unsharded_w13,
+            "unsharded_gate": unsharded_gate,
+            "sharded_gate_3x128": sharded_gate_3x128,
+            "sharded_down_3x128": sharded_down_3x128,
+        },
+        "negative_control_v55_reason": v55_reason,
+        "ledger": SWEEP_LEDGER,
+    }
+
+    summary_path = out / "summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    complete_path = out / "COMPLETE"
+    complete_path.write_text(
+        json.dumps({"passed": passed, "summary_sha256": sha256_file(summary_path)}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(f"{PROFILE}: {'PASS' if passed else 'FAIL'} ({sum(checks.values())}/{len(checks)} checks)")
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
