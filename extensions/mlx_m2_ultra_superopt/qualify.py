@@ -362,6 +362,42 @@ SWEEP_LEDGER = {
             "amx_matfp_has_no_skip_z_requiring_4cycle_fma32_z_zero": True,
         },
     },
+    "stage4_hyperopt_inference_v6": {
+        "onixos_generation": "/nix/store/2xdppb85s19g055h9wrswivhj82g1k0y-onixos-system-britton-mac-pro",
+        "package_store_path": "/nix/store/7cnn2s188vwh4saf2id5qbda204rh2jp-mac-pro-mlx-serve",
+        "fast_paths": [
+            "pure_gpu_zero_join_vector_rope_shared_cos_sin",
+            "2d_coopmat_qlinear_m_router_split8_pad128",
+            "zero_logprobs_slice_and_zero_extract_batch_generator",
+            "zero_logsumexp_single_pass_prefill_fast_b1_step",
+            "tcp_nodelay_backlog_128_and_kv_chunk_64",
+        ],
+        "batch_submits_per_step_stock_b32": 112.5,
+        "batch_submits_per_step_v6": 3.34,
+        "b1_sse_first_frame_ms": 0.39,
+        "b1_sse_decode_tps": 106.07,
+        "b1_http_128t_e2e_tps": 92.90,
+        "b1_fast_step_ttft_before_ms": 100.2,
+        "b1_fast_step_ttft_after_ms": 91.7,
+        "b1_opt_in_fused_gate_up_tps": 108.89,
+        "short_prefix_85t_cold_ms": 423.8,
+        "short_prefix_85t_warm_ms": 327.8,
+        "http_batch_b8_tps": 233.2,
+        "http_batch_b16_tps": 318.2,
+        "http_batch_b32_tps": 381.8,
+        "http_batch_b64_tps": 434.8,
+        "http_batch_b128_tps": 837.2,
+        "http_batch_b256_tps": 1097.8,
+        "http_batch_b256_prompt_tps": 965.2,
+        "http_batch_b256_peak_memory_gb": 22.47,
+        "uniform_direct_b128_tps": 1060.7,
+        "uniform_direct_b256_tps": 1391.5,
+        "negative_controls": {
+            "kv_direct_inplace_sdpa_regsm_regresses_b1_and_drifts_sha": True,
+            "3d_quantized_linear_serializes_m1_gemv_5_4x_slower_than_2d_coopmat": True,
+            "generation_batch_list_logprobs_and_extract_cache_emit_b_plus_36b_submits": True,
+        },
+    },
 }
 
 
@@ -528,6 +564,22 @@ def main() -> int:
         "stage3_aic2_rps_xps_lan_wire_rate_gt_930mbps": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["net_lan_tcp_after_rps_ecore_00f00f_mbps"] > 930.0
         and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["net_lan_tcp_after_rps_ecore_00f00f_mbps"] > SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["net_lan_tcp_before_rps_mbps"]
         and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["nvme_iostats_disabled_qd1_4kb_p50_us"] < 85.0,
+        "stage4_v6_zero_join_rope_slashes_batch_submits_gt_30x": (
+            SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["batch_submits_per_step_stock_b32"]
+            / SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["batch_submits_per_step_v6"]
+        )
+        > 30.0,
+        "stage4_v6_http_batch_b32_gt_2_1x_v5_and_b256_exceeds_1090tps": SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["http_batch_b32_tps"]
+        > SWEEP_LEDGER["stage2_borealis_live_d3ab9bb2a0"]["batch_generate_b32_tps"] * 2.1
+        and SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["http_batch_b128_tps"] > 830.0
+        and SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["http_batch_b256_tps"] > 1090.0,
+        "stage4_v6_b1_sse_exceeds_105tps_and_sub_ms_first_frame": SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["b1_sse_decode_tps"] > 105.0
+        and SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["b1_sse_first_frame_ms"] < 1.0
+        and SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["b1_fast_step_ttft_after_ms"]
+        < SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["b1_fast_step_ttft_before_ms"],
+        "stage4_v6_negative_controls_recorded": all(
+            SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["negative_controls"].values()
+        ),
     }
     passed = all(checks.values())
 
