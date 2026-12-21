@@ -311,31 +311,49 @@ SWEEP_LEDGER = {
         "gpu_8192_fp32_tflops": 15.29,
         "amx_4cluster_peak_micro_fp16_tflops": 12.79,
         "amx_4cluster_peak_micro_fp32_tflops": 6.24,
-        "amx_4cluster_rust_prepack_fp16_tflops": 9.13,
-        "amx_4cluster_rust_prepack_fp32_tflops": 3.45,
+        "amx_4cluster_rust_prepack_fp16_tflops": 10.487,
+        "amx_4cluster_rust_prepack_bf16_tflops": 10.465,
+        "amx_4cluster_rust_prepack_bf16_f32_tflops": 5.726,
+        "amx_4cluster_rust_prepack_fp32_tflops": 3.52,
+        "amx_4cluster_rust_prepack_int8_i16_tops": 11.525,
+        "amx_4cluster_rust_prepack_int8_i32_tops": 6.063,
         "amx_4cluster_rust_fp32_max_abs_err": 0.0,
-        "hetero_gpu_plus_4xamx_8192_fp16_tflops": 27.19,
-        "hetero_gpu_plus_4xamx_8192_fp16_speedup_vs_gpu": 1.477,
+        "amx_4cluster_rust_bf16_f32_max_abs_err": 0.0,
+        "amx_4cluster_rust_int8_i32_max_abs_err": 0.0,
+        "amx_4cluster_rust_int8_i16_max_abs_err": 0.0,
+        "hetero_gpu_plus_4xamx_8192_fp16_tflops": 27.20,
+        "hetero_gpu_plus_4xamx_8192_fp16_speedup_vs_gpu": 1.483,
+        "hetero_gpu_plus_4xamx_8192_bf16_tflops": 25.50,
+        "hetero_gpu_plus_4xamx_8192_bf16_speedup_vs_gpu": 1.573,
+        "hetero_gpu_plus_4xamx_8192_bf16_f32_tflops": 21.66,
+        "hetero_gpu_plus_4xamx_8192_bf16_f32_speedup_vs_gpu": 1.335,
         "hetero_gpu_plus_4xamx_8192_fp32_tflops": 18.10,
         "hetero_gpu_plus_4xamx_8192_fp32_speedup_vs_gpu": 1.184,
         "cpu_16p_stream_copy_gbs": 305.3,
         "nvme_odirect_seq_read_gbs": 5.7,
+        "nvme_iostats_disabled_qd1_4kb_p50_us": 83.9,
         "boot_time_before_s": 94.868,
         "boot_time_after_s": 20.501,
         "vendorfw_devices_online": [
             "xhci_hcd 0001:03:00.0 (ASMedia USB3.1/USB4 fw 0x121170181119)",
             "xhci_hcd 0001:05:00.0 (ASMedia USB3.1/USB4 fw 0x121170181119)",
-            "avd 287080000.avd (/dev/video11, /dev/media1, hw v30010)",
-            "avd 2287080000.avd (/dev/video10, /dev/media0, hw v30010)",
+            "avd 287080000.avd (/dev/video11, /dev/media1, hw v30010, HEVC/H264/VP9->NV12)",
+            "avd 2287080000.avd (/dev/video10, /dev/media0, hw v30010, HEVC/H264/VP9->NV12)",
             "brcmfmac 0001:08:00.0 (wld0 Wi-Fi 6E BCM4388/4)",
         ],
         "net_rmem_wmem_max_bytes": 67108864,
         "net_dev_max_backlog": 16384,
+        "net_lan_tcp_before_rps_mbps": 874.8,
+        "net_lan_tcp_after_rps_ecore_00f00f_mbps": 938.5,
+        "irqbalance_banned_cpulist": "4-11,16-23",
+        "irqbalance_banned_mods": ["nvme-apple", "406408000.mbox-recv", "406408000.mbox-send"],
         "dual_ane_t6021_requires_stage1_m1n1_reserved_memory": True,
         "negative_controls": {
             "vendorfw_systemd_private_network_drops_tmpfs_mount_ns": True,
             "hk_cdm_flush_narrow_copy_u128_regresses_q4_gemv": True,
             "ane_t6021_cannot_hotbind_without_m1n1_reserved_memory_handoff": True,
+            "apple_aic2_broadcasts_external_irqs_requiring_rps_xps_software_steering": True,
+            "amx_matfp_has_no_skip_z_requiring_4cycle_fma32_z_zero": True,
         },
     },
 }
@@ -468,9 +486,20 @@ def main() -> int:
         )
         > 0.18,
         "stage3_gpu_stream_exceeds_615gbs": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["gpu_stream_add_512mib_gbs"] > 615.0,
-        "stage3_amx_4cluster_rust_fp32_bit_exact": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_fp32_max_abs_err"] == 0.0,
+        "stage3_amx_4cluster_rust_fp32_bit_exact": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_fp32_max_abs_err"] == 0.0
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_bf16_f32_max_abs_err"] == 0.0
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_int8_i32_max_abs_err"] == 0.0
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_int8_i16_max_abs_err"] == 0.0,
+        "stage3_amx_4cluster_fp16_bf16_exceed_10tflops": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_fp16_tflops"] > 10.0
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_bf16_tflops"] > 10.0,
+        "stage3_amx_4cluster_matint_int8_exceeds_11tops_i16_and_6tops_i32": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_int8_i16_tops"] > 11.0
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["amx_4cluster_rust_prepack_int8_i32_tops"] > 6.0,
         "stage3_hetero_gpu_plus_4xamx_fp16_exceeds_27tflops": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_fp16_tflops"] > 27.0
-        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_fp16_speedup_vs_gpu"] > 1.45,
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_fp16_speedup_vs_gpu"] > 1.48,
+        "stage3_hetero_gpu_plus_4xamx_bf16_exceeds_25_5tflops": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_bf16_tflops"] >= 25.5
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_bf16_speedup_vs_gpu"] > 1.55,
+        "stage3_hetero_gpu_plus_4xamx_bf16_f32_exceeds_21_5tflops": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_bf16_f32_tflops"] > 21.5
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_bf16_f32_speedup_vs_gpu"] > 1.33,
         "stage3_hetero_gpu_plus_4xamx_fp32_exceeds_18tflops": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["hetero_gpu_plus_4xamx_8192_fp32_tflops"] > 18.0,
         "stage3_cold_boot_slashed_gt_4x": (
             SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["boot_time_before_s"]
@@ -482,6 +511,9 @@ def main() -> int:
         )
         == 5
         and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["net_rmem_wmem_max_bytes"] == 67108864,
+        "stage3_aic2_rps_xps_lan_wire_rate_gt_930mbps": SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["net_lan_tcp_after_rps_ecore_00f00f_mbps"] > 930.0
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["net_lan_tcp_after_rps_ecore_00f00f_mbps"] > SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["net_lan_tcp_before_rps_mbps"]
+        and SWEEP_LEDGER["stage3_full_silicon_hw_perf_v5"]["nvme_iostats_disabled_qd1_4kb_p50_us"] < 85.0,
     }
     passed = all(checks.values())
 
