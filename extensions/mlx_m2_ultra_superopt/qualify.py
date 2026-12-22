@@ -428,6 +428,43 @@ SWEEP_LEDGER = {
         "borealis_coopmat_frac128_max_abs_err": 0.0,
         "borealis_coopmat_1024_tflops": 5.129,
     },
+    "stage6_noble_coopmat32_q4_darwin_mesh_live": {
+        "noble_lang_commit": "3de9276fd0509c39f38927c2437430fb552079df",
+        "onix_darwin_commit": "a88ab0dd4ab202c6e63088367f56cd74b3d20f88",
+        "onix_core_commit": "20cb61116859b7ebef2d4614f7e5541faff48a4e",
+        "onixos_generation": "/nix/store/aw5gp0r8clzvkn29p7m64yr7gs8a71vr-onixos-system-britton-mac-pro",
+        "onixos_generation_blake3": "874c5a5189eca0a7073c8b77a57f176918c2ddc7127d34a2cc869ffc0d116a72",
+        "tcb_hygiene_gates_passed": 18,
+        "tcb_hygiene_gates_total": 18,
+        "tcb_loc_growth": 0,
+        "lean435_section8_theorems": 4,
+        "lean435_callee_saved_cbz_guard_bound": True,
+        "khronos_spirv_val_all_3_shaders_pass": True,
+        "gauntlet_live_attacks_blocked": 4,
+        "gauntlet_live_attacks_total": 4,
+        "gauntlet_admit_ms": 55.51,
+        "gauntlet_amx_int4_lut_4cluster_tops": 6.521,
+        "gauntlet_neon_16p_int4_lut_tops": 0.445,
+        "gauntlet_amx_xnor_1bit_4cluster_tops": 100.691,
+        "gauntlet_neon_16p_xnor_1bit_tops": 0.989,
+        "borealis_coopmat_32x32_arch_id": 7,
+        "borealis_coopmat_32x32_spirv_bytes": 4196,
+        "borealis_coopmat_32x32_max_abs_err": 0.0,
+        "borealis_coopmat_32x32_1024_tflops": 12.931,
+        "borealis_coopmat_32x32_2048_tflops": 13.570,
+        "borealis_coopmat_32x32_4096_tflops": 13.709,
+        "borealis_glsl_shared_16x16_1024_tflops": 3.275,
+        "borealis_coopmat_q4_arch_id": 8,
+        "borealis_coopmat_q4_spirv_bytes": 2860,
+        "borealis_coopmat_q4_group_size": 64,
+        "borealis_coopmat_q4_max_abs_err": 0.0,
+        "borealis_coopmat_q4_2048x2048x4096_tflops": 2.292,
+        "onix_darwin_npkg_v3_wx_loader_verified": True,
+        "mesh_llm_private_inference_active": True,
+        "mesh_llm_model_id": "mac-pro/qwen3-4b-4bit",
+        "mesh_llm_e2e_warm_tok_s": 60.52,
+        "mesh_llm_failed_systemd_units": 0,
+    },
 }
 
 
@@ -629,6 +666,29 @@ def main() -> int:
             and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["borealis_coopmat_int64_max_abs_err"] == 0.0
             and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["borealis_coopmat_frac128_max_abs_err"] == 0.0
             and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["borealis_coopmat_1024_tflops"] > 5.0
+        ),
+        "stage6_noble_coopmat_32x32_and_q4_bit_exact_and_spirv_val_pass": (
+            SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["tcb_hygiene_gates_passed"] == 18
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["khronos_spirv_val_all_3_shaders_pass"]
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["borealis_coopmat_32x32_max_abs_err"] == 0.0
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["borealis_coopmat_32x32_1024_tflops"] > 12.5
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["borealis_coopmat_32x32_4096_tflops"] > 13.5
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["borealis_coopmat_q4_max_abs_err"] == 0.0
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["borealis_coopmat_q4_2048x2048x4096_tflops"] > 2.0
+        ),
+        "stage6_noble_gauntlet_blocks_all_4_attacks_and_beats_16p_neon_100x_xnor": (
+            SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["gauntlet_live_attacks_blocked"] == 4
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["gauntlet_amx_int4_lut_4cluster_tops"]
+            > SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["gauntlet_neon_16p_int4_lut_tops"] * 14.0
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["gauntlet_amx_xnor_1bit_4cluster_tops"]
+            > SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["gauntlet_neon_16p_xnor_1bit_tops"] * 100.0
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["onix_darwin_npkg_v3_wx_loader_verified"]
+        ),
+        "stage6_britton_mac_pro_mesh_llm_live_pooled_inference_verified": (
+            SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["mesh_llm_private_inference_active"]
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["mesh_llm_failed_systemd_units"] == 0
+            and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["mesh_llm_e2e_warm_tok_s"] > 50.0
         ),
     }
     passed = all(checks.values())
