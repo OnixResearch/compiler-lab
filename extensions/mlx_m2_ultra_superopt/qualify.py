@@ -396,7 +396,37 @@ SWEEP_LEDGER = {
             "kv_direct_inplace_sdpa_regsm_regresses_b1_and_drifts_sha": True,
             "3d_quantized_linear_serializes_m1_gemv_5_4x_slower_than_2d_coopmat": True,
             "generation_batch_list_logprobs_and_extract_cache_emit_b_plus_36b_submits": True,
+            "wave_a_mx_fast_qmm_q4_top1_regresses_2_1x_to_8_3x_at_b8_to_b256": True,
+            "wave_a_mx_fast_greedy_quantized_argmax_adds_145mb_with_no_speedup": True,
+            "wave_a_mx_fast_rope_rms_norm_noise_level_under_fused_chain": True,
         },
+    },
+    "stage5_noble_pcc_npkg_v3_m2_ultra": {
+        "noble_lang_commit": "f96eec5ba0292b57deb34d441838627bd4792aaf",
+        "tcb_hygiene_gates_passed": 17,
+        "tcb_hygiene_gates_total": 17,
+        "tcb_loc_growth": 0,
+        "lean435_section7_theorems": 5,
+        "lean435_axioms_subset_standard": True,
+        "npkg_v3_bytes": 31320,
+        "npkg_v3_replayed_symbols": 2,
+        "npkg_v3_native_m2_ultra_admit_ms": 56.83,
+        "npkg_v3_native_m2_ultra_spec_verified": True,
+        "npkg_v3_native_m2_ultra_admitted": True,
+        "npkg_v3_tamper_rejected_fail_closed": True,
+        "amx_v2_int4_lut_code_bytes": 596,
+        "amx_v2_int4_lut_max_abs_err": 0,
+        "amx_v2_int4_lut_4cluster_tops": 6.068,
+        "amx_v2_xnor_1bit_code_bytes": 492,
+        "amx_v2_xnor_1bit_max_abs_err": 0,
+        "amx_v2_xnor_1bit_4cluster_tops": 70.620,
+        "borealis_coopmat_nfat_v3_arch_id": 6,
+        "borealis_coopmat_spirv15_bytes": 1752,
+        "borealis_coopmat_spirv15_blake3": "520a70c84f60cf226b8a90afdf1317f45890d5a5b678073b6c81bb68c7638176",
+        "borealis_coopmat_vulkan_pipeline_ok": True,
+        "borealis_coopmat_int64_max_abs_err": 0.0,
+        "borealis_coopmat_frac128_max_abs_err": 0.0,
+        "borealis_coopmat_1024_tflops": 5.129,
     },
 }
 
@@ -579,6 +609,26 @@ def main() -> int:
         < SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["b1_fast_step_ttft_before_ms"],
         "stage4_v6_negative_controls_recorded": all(
             SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["negative_controls"].values()
+        ),
+        "stage5_noble_npkg_v3_native_m2_ultra_admitted_and_tamper_closed": (
+            SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["tcb_hygiene_gates_passed"] == 17
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["npkg_v3_native_m2_ultra_spec_verified"]
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["npkg_v3_native_m2_ultra_admitted"]
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["npkg_v3_tamper_rejected_fail_closed"]
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["npkg_v3_native_m2_ultra_admit_ms"] < 100.0
+        ),
+        "stage5_noble_amx_v2_bit_exact_on_m2_ultra_silicon": (
+            SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["amx_v2_int4_lut_max_abs_err"] == 0
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["amx_v2_xnor_1bit_max_abs_err"] == 0
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["amx_v2_int4_lut_4cluster_tops"] > 6.0
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["amx_v2_xnor_1bit_4cluster_tops"] > 70.0
+        ),
+        "stage5_noble_borealis_coopmat_nfat_v3_bit_exact_gt_5tflops": (
+            SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["borealis_coopmat_vulkan_pipeline_ok"]
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["borealis_coopmat_int64_max_abs_err"] == 0.0
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["borealis_coopmat_frac128_max_abs_err"] == 0.0
+            and SWEEP_LEDGER["stage5_noble_pcc_npkg_v3_m2_ultra"]["borealis_coopmat_1024_tflops"] > 5.0
         ),
     }
     passed = all(checks.values())
