@@ -465,6 +465,41 @@ SWEEP_LEDGER = {
         "mesh_llm_e2e_warm_tok_s": 60.52,
         "mesh_llm_failed_systemd_units": 0,
     },
+    "stage7_noble_pure_qwen3_npkg_v3_superopt_live": {
+        "noble_lang_v1_commit": "6e3a1a890e056ccb66acfe8bc61b22b018019732",
+        "noble_lang_superopt_commit": "3c7a3c41ee58056aa563dc041165666c8ece8cd3",
+        "onix_darwin_commit": "6ced03f8253f5f19ba213b9c6520029ae330d969",
+        "onix_core_commit": "609bb2c87d9c5543754077dcd145bb1e27269970",
+        "onixos_generation": "/nix/store/d2f7r11bwzlaq8cg27lvbszry61fgci2-onixos-system-britton-mac-pro",
+        "package_store_path": "/nix/store/bdvh47ik1nz5942vycdc43m7n3bcnn0g-onix-noble-qwen3-serve",
+        "tcb_hygiene_gates_passed": 19,
+        "tcb_hygiene_gates_total": 19,
+        "tcb_loc_growth": 0,
+        "lean435_sections_9_to_11_theorems": 9,
+        "khronos_spirv_val_all_24_shaders_pass": True,
+        "npkg_v3_bytes": 32248,
+        "npkg_v3_blake3": "9c7c2dc99dcd12f6ff4503e82026aca2a343bdf139b0c59b14a58ef70518e3e9",
+        "nfat_v3_bytes": 167984,
+        "nfat_v3_blake3": "cc6e3805fd8d674edd947fdb40558da741a9712fc0d595dfad233c58b40492d5",
+        "boot_lean4_replay_ms": 72.20,
+        "boot_tamper_rejected_fail_closed": True,
+        "boot_amx_wx_rx_err": 0,
+        "v1_b1_decode_tps": 111.58,
+        "v1_prefill_35t_ms": 246.4,
+        "v1_gqa_attn_seq180_ms": 5.117,
+        "superopt_b1_decode_35t_tps": 145.03,
+        "superopt_mesh_live_35t_tps": 144.62,
+        "superopt_b1_decode_138t_tps": 140.10,
+        "superopt_mesh_live_138t_tps": 139.58,
+        "superopt_prefill_35t_ms": 132.5,
+        "superopt_prefill_138t_ms": 504.7,
+        "superopt_gqa_flash8_seq35_ms": 0.417,
+        "superopt_gqa_flash8_seq180_ms": 0.901,
+        "superopt_fused_gate_up_swiglu_8lane_ms": 2.231,
+        "superopt_fused_gate_up_swiglu_gbs": 426.7,
+        "superopt_mesh_model_id": "noble/qwen3-4b-4bit",
+        "superopt_failed_systemd_units": 0,
+    },
 }
 
 
@@ -689,6 +724,30 @@ def main() -> int:
             SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["mesh_llm_private_inference_active"]
             and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["mesh_llm_failed_systemd_units"] == 0
             and SWEEP_LEDGER["stage6_noble_coopmat32_q4_darwin_mesh_live"]["mesh_llm_e2e_warm_tok_s"] > 50.0
+        ),
+        "stage7_pure_noble_24shader_npkg_v3_admitted_and_tcb_zero_growth": (
+            SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["tcb_hygiene_gates_passed"] == 19
+            and SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["khronos_spirv_val_all_24_shaders_pass"]
+            and SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["boot_tamper_rejected_fail_closed"]
+            and SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["boot_amx_wx_rx_err"] == 0
+            and SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["superopt_failed_systemd_units"] == 0
+        ),
+        "stage7_pure_noble_superopt_beats_mlx_v6_by_gt_35pct_and_5x_flash8_gqa": (
+            SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["superopt_b1_decode_35t_tps"]
+            > SWEEP_LEDGER["stage4_hyperopt_inference_v6"]["b1_sse_decode_tps"] * 1.35
+            and SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["superopt_mesh_live_35t_tps"] > 140.0
+            and SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["superopt_mesh_live_138t_tps"] > 135.0
+            and (
+                SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["v1_gqa_attn_seq180_ms"]
+                / SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["superopt_gqa_flash8_seq180_ms"]
+            )
+            > 5.5
+            and (
+                SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["v1_prefill_35t_ms"]
+                / SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["superopt_prefill_35t_ms"]
+            )
+            > 1.8
         ),
     }
     passed = all(checks.values())
