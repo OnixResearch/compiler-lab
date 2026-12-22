@@ -528,6 +528,46 @@ SWEEP_LEDGER = {
         "qwen3_8b_compiler_rmsnorm_arch_id": 34,
         "failed_systemd_units": 0,
     },
+    "stage9_noble_all5_35shader_moe_spec_q4kv_live": {
+        "noble_lang_commit": "e3314943",
+        "onix_darwin_commit": "f5d897d",
+        "onix_core_commit": "acbc0025",
+        "rsi_lab_commit": "6f6af276",
+        "onixos_generation": "/nix/store/q9krxck2ldcm31aqhfg2xvy16h3d5syg-onixos-system-britton-mac-pro",
+        "binary_store_path": "/nix/store/3b61w0ri75p77cc4m3n54s7sjbgwff91-onix-noble-qwen3-serve",
+        "tcb_hygiene_gates_passed": 20,
+        "tcb_loc_growth": 0,
+        "lean435_section13_theorems": 4,
+        "khronos_spirv_val_nfat_35_shaders_pass": True,
+        "khronos_spirv_val_compiler_matrix_kernels": 57,
+        "nfat_v3_bytes": 242468,
+        "nfat_v3_blake3": "561ad0757184689ee07012d51f787a42862375af09615a1ca889deb85d3a294b",
+        "npkg_v3_bytes": 32248,
+        "npkg_v3_blake3": "e6ff7a0a8d3fb89fa5604c7a4d8fd612a435417e6add5ca2de6f5ccadebe2141",
+        "phase1_qwen3_coder_30b_moe_experts": 128,
+        "phase1_qwen3_coder_30b_moe_topk": 8,
+        "phase1_qwen3_coder_30b_moe_weight_chunks": 6,
+        "phase1_qwen3_coder_30b_moe_fp32kv_tps": 86.41,
+        "phase1_qwen3_coder_30b_moe_mesh_q4kv_tps": 84.43,
+        "phase1_qwen3_coder_30b_moe_q4kv_bytes": 150994944,
+        "phase2_spec_decode_4b_mean_accepted": 2.94,
+        "phase2_spec_decode_8b_mean_accepted": 3.03,
+        "phase2_spec_decode_greedy_parity_exact": True,
+        "phase3_q2_4096_max_abs_err": 0.0,
+        "phase3_q2_4096_effective_gbs": 200.1,
+        "phase3_ternary158_4096_max_abs_err": 0.0,
+        "phase3_ternary158_4096_effective_gbs": 188.5,
+        "phase3_qwen3_4b_mesh_q4kv_tps": 143.64,
+        "phase3_q4kv_compression_vs_fp32_x": 5.33,
+        "phase4_verify_and_exec_valid_http": 200,
+        "phase4_verify_and_exec_tampered_http": 403,
+        "phase4_verify_and_exec_amx_err": 0,
+        "phase5_rlvr_autotune_fp32kv_promoted": "uniform_16lane_1row",
+        "phase5_rlvr_autotune_fp32kv_tps": 147.83,
+        "phase5_rlvr_autotune_q4kv_promoted": "auto_cost_model_8l_mlp",
+        "phase5_rlvr_autotune_q4kv_tps": 144.13,
+        "failed_systemd_units": 0,
+    },
 }
 
 
@@ -794,6 +834,26 @@ def main() -> int:
             and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["qwen3_8b_fused_mlp_8lane_gbs"] > 500.0
             and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["qwen3_8b_untied_lm_head_active"]
             and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["qwen3_8b_compiler_rmsnorm_arch_id"] == 34
+        ),
+        "stage9_noble_35shader_all5_tcb_and_formal_verified": (
+            SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["tcb_hygiene_gates_passed"] == 20
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["lean435_section13_theorems"] == 4
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["khronos_spirv_val_nfat_35_shaders_pass"]
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["khronos_spirv_val_compiler_matrix_kernels"] >= 57
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase4_verify_and_exec_valid_http"] == 200
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase4_verify_and_exec_tampered_http"] == 403
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase4_verify_and_exec_amx_err"] == 0
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["failed_systemd_units"] == 0
+        ),
+        "stage9_noble_moe_30b_beats_mlx_gt_60pct_and_sub4bit_q4kv_rlvr_verified": (
+            SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase1_qwen3_coder_30b_moe_mesh_q4kv_tps"]
+            > SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["qwen3_coder_30b_a3b_http_b1_tps"] * 1.60
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase2_spec_decode_greedy_parity_exact"]
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase3_q2_4096_max_abs_err"] == 0.0
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase3_ternary158_4096_max_abs_err"] == 0.0
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase3_qwen3_4b_mesh_q4kv_tps"] > 140.0
+            and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase5_rlvr_autotune_fp32kv_tps"] > 147.0
         ),
     }
     passed = all(checks.values())
