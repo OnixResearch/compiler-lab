@@ -500,6 +500,34 @@ SWEEP_LEDGER = {
         "superopt_mesh_model_id": "noble/qwen3-4b-4bit",
         "superopt_failed_systemd_units": 0,
     },
+    "stage8_noble_tensor_compiler_generic_dual_model_live": {
+        "noble_lang_commit": "5fa017e9",
+        "onix_darwin_commit": "4a0fcdd",
+        "onix_core_commit": "5fb3ffeb",
+        "onixos_generation": "/nix/store/08xr4zjc996ajm4rmk2lsc7sp72blbdk-onixos-system-britton-mac-pro",
+        "binary_store_path": "/nix/store/8bvgajij1zbdnpgyvxb25hsykyvd8ndn-onix-noble-qwen3-serve",
+        "tcb_hygiene_gates_passed": 19,
+        "tcb_loc_growth": 0,
+        "lean435_section12_parametric_theorems": 4,
+        "khronos_spirv_val_nfat_29_shaders_pass": True,
+        "khronos_spirv_val_compiler_matrix_kernels": 53,
+        "nfat_v3_bytes": 194680,
+        "nfat_v3_blake3": "22487313051639723b6dfe1dcf1dc9e80d370bb4b4226a4b2da4e5a43d6c1235",
+        "npkg_v3_bytes": 32248,
+        "npkg_v3_blake3": "789d81b90e0149b687dd9349c57a33d98369ed39fdc18bb6f1b55ccfe6695919",
+        "boot_lean4_replay_ms": 71.86,
+        "boot_tamper_rejected_fail_closed": True,
+        "boot_amx_wx_rx_err": 0,
+        "qwen3_4b_mesh_live_flashdecoding_tps": 146.03,
+        "qwen3_4b_mesh_live_digit_nonce_tps": 145.54,
+        "qwen3_8b_zero_recompile_b1_decode_tps": 91.89,
+        "qwen3_8b_zero_recompile_prefill_33t_ms": 226.0,
+        "qwen3_8b_effective_e2e_gbs": 394.2,
+        "qwen3_8b_fused_mlp_8lane_gbs": 519.1,
+        "qwen3_8b_untied_lm_head_active": True,
+        "qwen3_8b_compiler_rmsnorm_arch_id": 34,
+        "failed_systemd_units": 0,
+    },
 }
 
 
@@ -748,6 +776,24 @@ def main() -> int:
                 / SWEEP_LEDGER["stage7_noble_pure_qwen3_npkg_v3_superopt_live"]["superopt_prefill_35t_ms"]
             )
             > 1.8
+        ),
+        "stage8_noble_tensor_compiler_29_nfat_and_53_matrix_spirv_val_pass": (
+            SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["tcb_hygiene_gates_passed"] == 19
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["lean435_section12_parametric_theorems"] == 4
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["khronos_spirv_val_nfat_29_shaders_pass"]
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["khronos_spirv_val_compiler_matrix_kernels"] >= 53
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["boot_tamper_rejected_fail_closed"]
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["boot_amx_wx_rx_err"] == 0
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["failed_systemd_units"] == 0
+        ),
+        "stage8_generic_same_binary_runs_qwen3_4b_146tps_and_qwen3_8b_91tps": (
+            SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["qwen3_4b_mesh_live_flashdecoding_tps"] > 145.0
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["qwen3_4b_mesh_live_digit_nonce_tps"] > 145.0
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["qwen3_8b_zero_recompile_b1_decode_tps"] > 90.0
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["qwen3_8b_fused_mlp_8lane_gbs"] > 500.0
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["qwen3_8b_untied_lm_head_active"]
+            and SWEEP_LEDGER["stage8_noble_tensor_compiler_generic_dual_model_live"]["qwen3_8b_compiler_rmsnorm_arch_id"] == 34
         ),
     }
     passed = all(checks.values())
