@@ -610,6 +610,54 @@ SWEEP_LEDGER = {
         "wave3_verify_exec_tampered_http": 403,
         "failed_systemd_units": 0,
     },
+    "stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12": {
+        "noble_lang_commit": "70e4e3c1",
+        "onix_darwin_commit": "3527a75",
+        "onix_core_commit": "c178a61d",
+        "rsi_lab_commit": "2e5563a4",
+        "onixos_generation": "/nix/store/nfyrj8iwl221325n0n0xndzbwxcdph1q-onixos-system-britton-mac-pro",
+        "binary_store_path": "/nix/store/vvm6np5y37ji9gc8gzjagl1vcr7irnh8-onix-noble-qwen3-serve",
+        "tcb_hygiene_gates_passed": 20,
+        "tcb_loc_growth": 0,
+        "lean435_section15_theorems": 4,
+        "khronos_spirv_val_nfat_48_shaders_pass": True,
+        "khronos_spirv_val_compiler_matrix_kernels": 57,
+        "nfat_v3_bytes": 368076,
+        "nfat_v3_blake3": "b82367a0cea27d59ad33ef1100b4b2c8b6bed22b88a23540ad1b6114b49783c1",
+        "npkg_v3_bytes": 32248,
+        "npkg_v3_blake3": "10e690eea496d362f67d48f35a2f02c9bf827ba1042bf63ef6d7a1b9db925328",
+        "deepseek_v2_lite_fp32kv_tps": 133.43,
+        "deepseek_v2_lite_q4kv_rlvr_tps": 132.34,
+        "deepseek_v2_lite_suffix_spec_tps": 157.13,
+        "deepseek_v2_lite_suffix_spec_mean_accepted": 3.41,
+        "deepseek_v2_lite_suffix_spec_parity_exact": True,
+        "deepseek_v2_lite_radix_cold_pf_ms": 303.2,
+        "deepseek_v2_lite_radix_warm_pf_ms": 71.2,
+        "deepseek_v2_lite_q2_moe_weights_gb": 4.88,
+        "deepseek_v2_lite_q2_moe_tps": 134.55,
+        "coopmat_v1_qwen3_4b_b16_tps": 123.67,
+        "coopmat_v2_coalesced_16x16x32_qwen3_4b_b16_tps": 228.03,
+        "coopmat_v2_coalesced_16x16x32_qwen3_4b_exact_b1_parity": True,
+        "coopmat_v1_deepseek_b16_tps": 156.22,
+        "coopmat_v2_coalesced_16x16x32_deepseek_b16_tps": 201.86,
+        "rsi_rlvr_gen54_4b_30b_ledger_blake3": "8e5c2b6b214e6fe214a531efe7ca91d5326aaacb99ead6b2ec58705d63bea644",
+        "rsi_rlvr_gen54_deepseek_ledger_blake3": "aa5ea9e31f4f31942c7e844747a062db1644920e13e816be1619d88f332a850b",
+        "rsi_rlvr_gen54_verify_exec_valid_http": 200,
+        "rsi_rlvr_gen54_verify_exec_tampered_http": 403,
+        "live_mesh_llm_noble_models": 3,
+        "failed_systemd_units": 0,
+        "spark_wave12_exl3_m1_all_ms_wave11": 0.1248,
+        "spark_wave12_exl3_m1_all_ms_wave12": 0.1194,
+        "spark_wave12_exl3_m16_all_ms_wave11": 1.2810,
+        "spark_wave12_exl3_m16_all_ms_wave12": 1.2471,
+        "spark_wave12_exl3_w13_max_abs_diff": 0.0,
+        "spark_wave12_dspark_lm_head_m1_gbs": 235.0,
+        "spark_wave12_dspark_lm_head_m8_ms_wave11": 1.1728,
+        "spark_wave12_dspark_lm_head_m8_ms_wave12": 0.9569,
+        "spark_wave12_dspark_lm_head_m16_ms_wave11": 2.2387,
+        "spark_wave12_dspark_lm_head_m16_ms_wave12": 1.4028,
+        "spark_wave12_dspark_lm_head_top1_pct": 100.0,
+    },
 }
 
 
@@ -923,6 +971,36 @@ def main() -> int:
             and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave2_suffix_spec_parity_b1_exact"]
             and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave3_q2_moe_30b_weights_gb"] < 9.5
             and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave3_q2_moe_30b_tps"] > 100.0
+        ),
+        "stage11_noble_48shader_deepseek_mla_coopmat_v2_gen54_and_spark_wave12_verified": (
+            SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["tcb_hygiene_gates_passed"] == 20
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["lean435_section15_theorems"] == 4
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["khronos_spirv_val_nfat_48_shaders_pass"]
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["deepseek_v2_lite_q4kv_rlvr_tps"] > 130.0
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["deepseek_v2_lite_suffix_spec_tps"] > 155.0
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["deepseek_v2_lite_suffix_spec_parity_exact"]
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["deepseek_v2_lite_q2_moe_weights_gb"] < 5.0
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["coopmat_v2_coalesced_16x16x32_qwen3_4b_b16_tps"]
+            > SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["coopmat_v1_qwen3_4b_b16_tps"] * 1.80
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["coopmat_v2_coalesced_16x16x32_qwen3_4b_exact_b1_parity"]
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["rsi_rlvr_gen54_verify_exec_valid_http"] == 200
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["rsi_rlvr_gen54_verify_exec_tampered_http"] == 403
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["live_mesh_llm_noble_models"] == 3
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["failed_systemd_units"] == 0
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["spark_wave12_exl3_m1_all_ms_wave12"]
+            < SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["spark_wave12_exl3_m1_all_ms_wave11"]
+            and SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["spark_wave12_exl3_w13_max_abs_diff"] == 0.0
+            and (
+                SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["spark_wave12_dspark_lm_head_m8_ms_wave11"]
+                / SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["spark_wave12_dspark_lm_head_m8_ms_wave12"]
+            )
+            > 1.20
+            and (
+                SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["spark_wave12_dspark_lm_head_m16_ms_wave11"]
+                / SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["spark_wave12_dspark_lm_head_m16_ms_wave12"]
+            )
+            > 1.55
         ),
     }
     passed = all(checks.values())
