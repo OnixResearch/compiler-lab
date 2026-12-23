@@ -658,6 +658,53 @@ SWEEP_LEDGER = {
         "spark_wave12_dspark_lm_head_m16_ms_wave12": 1.4028,
         "spark_wave12_dspark_lm_head_top1_pct": 100.0,
     },
+    "stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10": {
+        "noble_lang_commit": "d2029fd0",
+        "onix_darwin_commit": "db0c9f4",
+        "onix_core_commit": "8769aa7c",
+        "onixos_generation": "/nix/store/j01pl7hwlhzi0cz3xkvd4ghbd75dlkf6-onixos-system-britton-mac-pro",
+        "binary_store_path": "/nix/store/715f66q4dskghr217fpqy2z2zpasdj62-onix-noble-qwen3-serve",
+        "tcb_hygiene_gates_passed": 20,
+        "tcb_loc_growth": 0,
+        "lean435_section17_theorems": 2,
+        "nssa_gpu_production_shaders": 18,
+        "nfat_v3_total_shaders": 53,
+        "nssa_gpu_backends": 3,  # SPIR-V 1.5, Apple Metal 3.1 MSL, NVIDIA PTX 8.8 sm_121a
+        "khronos_spirv_val_nfat_53_shaders_pass": True,
+        "khronos_spirv_val_compiler_matrix_kernels": 57,
+        "nfat_v3_bytes": 386788,
+        "nfat_v3_blake3": "045a90a5b8b79416f4a1fa36e208004366ec4460adda01ad5bfc1788fad51105",
+        "npkg_v3_bytes": 32248,
+        "npkg_v3_blake3": "c03a181222c2eacf11301bcab2c8a09c28107d7b6a71af25",
+        "deepseek_unabsorbed_fp32_kv_mb_2048": 1080.0,
+        "deepseek_absorbed_latent_fp32_kv_mb_2048": 121.5,
+        "deepseek_absorbed_latent_kv_mb_4096": 243.0,
+        "deepseek_old_q4_kv_mb_4096": 405.0,
+        "deepseek_absorbed_vs_fp32_exact_token_parity": True,
+        "deepseek_absorbed_b1_to_b16_exact_b1_parity": True,
+        "deepseek_absorbed_b1_to_b16_all_slots_identical": True,
+        "deepseek_absorbed_b1_vanilla_tps": 141.91,
+        "deepseek_absorbed_b8_agg_tps": 201.25,
+        "deepseek_absorbed_b16_agg_tps": 200.69,
+        "deepseek_absorbed_radix_cold_pf_ms": 381.9,
+        "deepseek_absorbed_radix_warm_pf_ms": 78.1,
+        "deepseek_suffix_spec_max_draft": 7,
+        "deepseek_suffix_spec_mean_acc_d7": 2.89,
+        "deepseek_suffix_spec_mean_acc_d3": 2.43,
+        "qwen3_4b_b8_agg_tps": 237.58,
+        "qwen3_4b_b8_exact_b1_parity": True,
+        "qwen3_4b_radix_cold_pf_ms": 383.5,
+        "qwen3_4b_radix_warm_pf_ms": 29.0,
+        "qwen3_coder_30b_b8_agg_tps": 147.17,
+        "qwen3_coder_30b_b1_to_b16_exact_b1_parity": True,
+        "gb10_ptxas_sm121a_kernels_passed": 19,
+        "gb10_ptxas_sm121a_kernels_total": 19,
+        "gb10_mma_m16n8k16_64x64x128_max_abs_err": 8.34e-7,
+        "gb10_mma_m16n8k16_1024_tflops": 8.18,
+        "gb10_mla_absorption_54_57_max_abs_err": 2.83e-7,
+        "live_mesh_llm_noble_models": 3,
+        "failed_systemd_units": 0,
+    },
 }
 
 
@@ -1001,6 +1048,33 @@ def main() -> int:
                 / SWEEP_LEDGER["stage11_noble_deepseek_mla_coopmat_v2_gen54_and_spark_wave12"]["spark_wave12_dspark_lm_head_m16_ms_wave12"]
             )
             > 1.55
+        ),
+        "stage12_noble_wave9_nssa_gpu_18of53_3backend_mla_absorb_gen55_and_gb10_mma_verified": (
+            SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["tcb_hygiene_gates_passed"] == 20
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["lean435_section17_theorems"] == 2
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["nssa_gpu_production_shaders"] == 18
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["nfat_v3_total_shaders"] == 53
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["nssa_gpu_backends"] == 3
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["khronos_spirv_val_nfat_53_shaders_pass"]
+            and (
+                SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["deepseek_unabsorbed_fp32_kv_mb_2048"]
+                / SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["deepseek_absorbed_latent_fp32_kv_mb_2048"]
+            )
+            > 8.88
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["deepseek_absorbed_vs_fp32_exact_token_parity"]
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["deepseek_absorbed_b1_to_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["deepseek_absorbed_b1_to_b16_all_slots_identical"]
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["deepseek_absorbed_b8_agg_tps"] > 200.0
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["deepseek_suffix_spec_mean_acc_d7"]
+            > SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["deepseek_suffix_spec_mean_acc_d3"]
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["qwen3_4b_b8_exact_b1_parity"]
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["qwen3_coder_30b_b1_to_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["gb10_ptxas_sm121a_kernels_passed"] == 19
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["gb10_mma_m16n8k16_64x64x128_max_abs_err"] < 1e-5
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["gb10_mla_absorption_54_57_max_abs_err"] < 1e-5
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["live_mesh_llm_noble_models"] == 3
+            and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["failed_systemd_units"] == 0
         ),
     }
     passed = all(checks.values())
