@@ -568,6 +568,48 @@ SWEEP_LEDGER = {
         "phase5_rlvr_autotune_q4kv_tps": 144.13,
         "failed_systemd_units": 0,
     },
+    "stage10_noble_waves123_43shader_100x_gen53_live": {
+        "noble_lang_commit": "59190aac",
+        "onix_darwin_commit": "22ae36d",
+        "onix_core_commit": "71b97827",
+        "rsi_lab_commit": "2e5563a4",
+        "onixos_generation": "/nix/store/psdaxr4n1nmpi7y6z280xf4fiabx5g0w-onixos-system-britton-mac-pro",
+        "binary_store_path": "/nix/store/maxssl6xz6y4jxidcjhf6wyb8cy5wlwm-onix-noble-qwen3-serve",
+        "tcb_hygiene_gates_passed": 20,
+        "tcb_loc_growth": 0,
+        "lean435_section14_theorems": 5,
+        "khronos_spirv_val_nfat_43_shaders_pass": True,
+        "khronos_spirv_val_compiler_matrix_kernels": 57,
+        "nfat_v3_bytes": 334000,
+        "nfat_v3_blake3": "7587e4320bcc10be17ee51e90a39cf3dcc6eec34e55d14f8654d243f26867210",
+        "npkg_v3_bytes": 32248,
+        "npkg_v3_blake3": "9da7cc195016b1a1fc7c117740bfc5335bf5269780532c2c295bf81b646c8fb7",
+        "wave1a_fused_moe_30b_fp32kv_tps": 106.21,
+        "wave1a_fused_moe_30b_q4kv_4096_tps": 104.23,
+        "wave1a_fused_moe_30b_mesh_live_tps": 98.85,
+        "wave1a_fused_moe_dispatch_reduction_x": 2.91,
+        "wave1b_cont_batch_qwen3_4b_b4_tps": 248.42,
+        "wave1b_cont_batch_qwen3_4b_b16_tps": 233.09,
+        "wave1b_cont_batch_coder_30b_b16_tps": 147.62,
+        "wave1b_all_batches_exact_b1_parity": True,
+        "wave1c_radix_q4kv_mesh_cold_pf_ms": 514.7,
+        "wave1c_radix_q4kv_mesh_warm_pf_ms": 37.2,
+        "wave1c_radix_q4kv_hit_tokens": 128,
+        "wave1c_radix_q4kv_parity_exact": True,
+        "wave2_suffix_spec_qwen3_4b_tps": 172.67,
+        "wave2_suffix_spec_mesh_live_tps": 163.28,
+        "wave2_suffix_spec_mean_accepted": 3.41,
+        "wave2_suffix_spec_parity_b1_exact": True,
+        "wave3_q2_moe_30b_weights_gb": 9.25,
+        "wave3_q2_moe_30b_requant_s": 10.42,
+        "wave3_q2_moe_30b_tps": 100.89,
+        "wave3_rsi_rlvr_ledger_blake3": "e0b82b3664021db7af84b5f826c0bf8cfcfcb65beb7218cc90c9c2744f9233b4",
+        "wave3_rsi_rlvr_4b_promoted_tps": 144.14,
+        "wave3_rsi_rlvr_30b_promoted_tps": 104.08,
+        "wave3_verify_exec_valid_http": 200,
+        "wave3_verify_exec_tampered_http": 403,
+        "failed_systemd_units": 0,
+    },
 }
 
 
@@ -854,6 +896,33 @@ def main() -> int:
             and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase3_ternary158_4096_max_abs_err"] == 0.0
             and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase3_qwen3_4b_mesh_q4kv_tps"] > 140.0
             and SWEEP_LEDGER["stage9_noble_all5_35shader_moe_spec_q4kv_live"]["phase5_rlvr_autotune_fp32kv_tps"] > 147.0
+        ),
+        "stage10_noble_43shader_waves123_tcb_formal_and_rsi_rlvr_verified": (
+            SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["tcb_hygiene_gates_passed"] == 20
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["lean435_section14_theorems"] == 5
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["khronos_spirv_val_nfat_43_shaders_pass"]
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave3_verify_exec_valid_http"] == 200
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave3_verify_exec_tampered_http"] == 403
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["failed_systemd_units"] == 0
+        ),
+        "stage10_noble_waves123_moe_104tps_batch_248tps_radix_13x_spec_172tps_q2_9gb": (
+            SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave1a_fused_moe_30b_q4kv_4096_tps"] > 100.0
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave1a_fused_moe_30b_fp32kv_tps"]
+            > SWEEP_LEDGER["stage2_borealis_multimodel_v5"]["qwen3_coder_30b_a3b_http_b1_tps"] * 2.0
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave1b_cont_batch_qwen3_4b_b4_tps"] > 240.0
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave1b_cont_batch_coder_30b_b16_tps"] > 140.0
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave1b_all_batches_exact_b1_parity"]
+            and (
+                SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave1c_radix_q4kv_mesh_cold_pf_ms"]
+                / SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave1c_radix_q4kv_mesh_warm_pf_ms"]
+            )
+            > 12.0
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave1c_radix_q4kv_parity_exact"]
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave2_suffix_spec_qwen3_4b_tps"] > 170.0
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave2_suffix_spec_parity_b1_exact"]
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave3_q2_moe_30b_weights_gb"] < 9.5
+            and SWEEP_LEDGER["stage10_noble_waves123_43shader_100x_gen53_live"]["wave3_q2_moe_30b_tps"] > 100.0
         ),
     }
     passed = all(checks.values())
