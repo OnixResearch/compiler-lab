@@ -918,6 +918,57 @@ SWEEP_LEDGER = {
         "deepseek_v4_1_flash_weights_present_on_spark_e442": False,
         "macos_host_hardware_online": False,
     },
+    "stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60": {
+        "noble_lang_commit": "63120a16",
+        "onix_darwin_commit": "ef660e3",
+        "onix_core_commit": "fb6bfaf3",
+        "onixos_generation": "/nix/store/x21l65zlnxd1adczcd3p3y88b1bhbgg8-onixos-system-britton-mac-pro",
+        "onixos_generation_number": 60,
+        "package_store_path": "/nix/store/a91p9rgrc6da30g87v17d806fvfacv5q-onix-noble-qwen3-serve",
+        "package_binary_bytes": 3060072,
+        "net_closure_delta_bytes": 177352,
+        "tcb_hygiene_gates_passed": 20,
+        "tcb_loc_growth": 0,
+        "lean435_vc_cert_passed": True,
+        "noble_store_manifest_schema": "noble-universal-gpu-store-manifest/v2",
+        "noble_store_manifest_blake3": "3e7026a64ed6009a",
+        "noble_store_castore_envelopes_verified": 217,
+        "noble_store_standalone_fn_nodes": 159,
+        "noble_store_composed_fn_chains": 12,
+        "noble_store_single_kernel_hotswap_dedup_reused": 158,
+        "noble_store_fn_1byte_tamper_rejected": True,
+        "noble_store_chain_1byte_tamper_rejected": True,
+        "live_compose_valid_http": 200,
+        "live_compose_1char_tamper_http": 403,
+        "live_compose_unadmitted_fn_http": 403,
+        "gb10_qwen3_4b_4warp_64x64_arch2053_max_abs_err": 1.1444092e-5,
+        "gb10_qwen3_4b_b8_4warp_tps": 157.68,
+        "gb10_qwen3_4b_b16_4warp_tps": 269.32,
+        "gb10_qwen3_4b_b16_speedup_vs_scalar_x": 2.98,
+        "gb10_qwen3_4b_1m_target_tokens": 1048576,
+        "gb10_qwen3_4b_1m_full_kv_fp16_gb": 144.0,
+        "gb10_qwen3_4b_1m_noble_kv_q4_mb": 13.5,
+        "gb10_qwen3_4b_1m_kv_compression_x": 10923.0,
+        "gb10_qwen3_4b_1m_peak_vram_gb": 2.12,
+        "gb10_qwen3_4b_1m_seg_tok_s": 1021.3,
+        "gb10_qwen3_4b_1m_nan_count": 0,
+        "gb10_qwen3_4b_1m_base_pass_pct": 0.0,
+        "gb10_qwen3_4b_1m_noble_pass_pct": 100.0,
+        "gb10_qwen3_06b_64k_seg_tok_s": 4236.9,
+        "gb10_qwen3_06b_64k_peak_vram_gb": 0.32,
+        "m2_ultra_qwen3_4b_512k_target_tokens": 524288,
+        "m2_ultra_qwen3_4b_512k_full_kv_fp16_gb": 72.0,
+        "m2_ultra_qwen3_4b_512k_noble_kv_q4_mb": 13.5,
+        "m2_ultra_qwen3_4b_512k_kv_compression_x": 5461.0,
+        "m2_ultra_qwen3_4b_512k_peak_vram_gb": 2.12,
+        "m2_ultra_qwen3_4b_512k_seg_tok_s": 682.8,
+        "m2_ultra_qwen3_4b_512k_nan_count": 0,
+        "m2_ultra_qwen3_4b_512k_base_pass_pct": 0.0,
+        "m2_ultra_qwen3_4b_512k_noble_pass_pct": 100.0,
+        "m2_ultra_qwen3_06b_64k_seg_tok_s": 4158.1,
+        "m2_ultra_gen60_live_ports_ok": 3,
+        "failed_systemd_units": 0,
+    },
 }
 
 
@@ -1415,6 +1466,36 @@ def main() -> int:
             and SWEEP_LEDGER["stage16_noble_wave13_blackwell_tc_cuda_graphs_burst_disagg_gen59"]["disagg_gb10_to_m2_ultra_tamper_1byte_http"] == 403
             and SWEEP_LEDGER["stage16_noble_wave13_blackwell_tc_cuda_graphs_burst_disagg_gen59"]["m2_ultra_gen59_live_ports_ok"] == 3
             and SWEEP_LEDGER["stage16_noble_wave13_blackwell_tc_cuda_graphs_burst_disagg_gen59"]["failed_systemd_units"] == 0
+        ),
+        "stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60_verified": (
+            SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["tcb_hygiene_gates_passed"] == 20
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["lean435_vc_cert_passed"]
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["noble_store_manifest_schema"] == "noble-universal-gpu-store-manifest/v2"
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["noble_store_castore_envelopes_verified"] == 217
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["noble_store_standalone_fn_nodes"] == 159
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["noble_store_composed_fn_chains"] == 12
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["noble_store_single_kernel_hotswap_dedup_reused"] == 158
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["noble_store_fn_1byte_tamper_rejected"]
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["noble_store_chain_1byte_tamper_rejected"]
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["live_compose_valid_http"] == 200
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["live_compose_1char_tamper_http"] == 403
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["live_compose_unadmitted_fn_http"] == 403
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["gb10_qwen3_4b_b16_4warp_tps"] > 265.0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["gb10_qwen3_4b_1m_target_tokens"] == 1048576
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["gb10_qwen3_4b_1m_kv_compression_x"] > 10000.0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["gb10_qwen3_4b_1m_seg_tok_s"] > 1000.0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["gb10_qwen3_4b_1m_nan_count"] == 0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["gb10_qwen3_4b_1m_base_pass_pct"] == 0.0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["gb10_qwen3_4b_1m_noble_pass_pct"] == 100.0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["gb10_qwen3_06b_64k_seg_tok_s"] > 4200.0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["m2_ultra_qwen3_4b_512k_target_tokens"] == 524288
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["m2_ultra_qwen3_4b_512k_kv_compression_x"] > 5000.0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["m2_ultra_qwen3_4b_512k_nan_count"] == 0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["m2_ultra_qwen3_4b_512k_base_pass_pct"] == 0.0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["m2_ultra_qwen3_4b_512k_noble_pass_pct"] == 100.0
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["m2_ultra_gen60_live_ports_ok"] == 3
+            and SWEEP_LEDGER["stage17_noble_wave14_composable_store_v2_and_o1_1m_stream_gen60"]["failed_systemd_units"] == 0
         ),
     }
     passed = all(checks.values())
