@@ -705,6 +705,53 @@ SWEEP_LEDGER = {
         "live_mesh_llm_noble_models": 3,
         "failed_systemd_units": 0,
     },
+    "stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56": {
+        "noble_lang_commit": "6a73b914",
+        "onix_darwin_commit": "58e986d",
+        "onix_core_commit": "2fc32657",
+        "onixos_generation": "/nix/store/sawfyibyq75785kvdi05g858qfl4fm63-onixos-system-britton-mac-pro",
+        "onixos_generation_number": 56,
+        "package_store_path": "/nix/store/dk49iybkc1vl7bmrdxdm8wy1gsnflij9-onix-noble-qwen3-serve",
+        "tcb_hygiene_gates_passed": 20,
+        "tcb_loc_growth": 0,
+        "lean435_section18_theorems": 3,
+        "nssa_gpu_production_shaders": 28,
+        "nfat_v3_spirv_total_shaders": 53,
+        "metal_nfat_v3_total_shaders": 29,
+        "metal_nfat_v3_nssa_gpu_shaders": 28,
+        "metal_nfat_v3_simdgroup_matrix_gemm_arch_id": 1053,
+        "metal_nfat_v3_bytes": 201480,
+        "metal_nfat_v3_blake3": "8610cd64869938d872dd042ae6ccb46be74cb9719db3a351b1b24fc9ada5fdf1",
+        "spirv_nfat_v3_bytes": 357044,
+        "spirv_nfat_v3_blake3": "d30793f1bd0b3bbc8e2dfbe06bce6c01c56f8376534b0eecaaeed0ae8c87dccb",
+        "dual_pinned_npkg_v3_bytes": 32248,
+        "dual_pinned_npkg_v3_blake3": "b0f3a55718c1399467c544dbbee37e2c936e7faee7625accc7543ff015172510",
+        "lms_pinned_metal_nfat_match": True,
+        "khronos_spirv_val_nfat_53_shaders_pass": True,
+        "khronos_spirv_val_compiler_matrix_kernels": 57,
+        "gxx16_strict_cpp17_werror_msl31_shaders_passed": 29,
+        "gxx16_strict_cpp17_werror_msl31_shaders_total": 29,
+        "gb10_ptxas_sm121a_kernels_passed": 29,
+        "gb10_ptxas_sm121a_kernels_total": 29,
+        "gb10_live_arch11_max_abs_err": 1.07e-6,
+        "gb10_live_arch40_max_abs_err": 1.18e-5,
+        "gb10_live_arch43_max_abs_err": 2.43e-6,
+        "m2_ultra_verify_metal_bundle_lean4_replay_ms": 71.48,
+        "m2_ultra_verify_metal_bundle_amx_wx_executed": True,
+        "m2_ultra_verify_metal_bundle_amx_err": 0,
+        "m2_ultra_verify_metal_bundle_tamper_rejected": True,
+        "m2_ultra_qwen3_4b_nssa_gpu_tps": 146.10,
+        "m2_ultra_qwen3_4b_parity_b1_and_radix": True,
+        "m2_ultra_deepseek_v2_lite_nssa_gpu_tps": 150.63,
+        "m2_ultra_deepseek_v2_lite_http_live_tps": 184.1,
+        "m2_ultra_deepseek_v2_lite_parity_b1_and_radix": True,
+        "m2_ultra_qwen3_coder_30b_nssa_gpu_tps": 106.17,
+        "m2_ultra_qwen3_coder_30b_parity_b1_and_radix": True,
+        "live_forgery_1byte_http_status": 403,
+        "live_mesh_llm_noble_models": 3,
+        "failed_systemd_units": 0,
+        "macos_host_hardware_online": False,
+    },
 }
 
 
@@ -1075,6 +1122,30 @@ def main() -> int:
             and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["gb10_mla_absorption_54_57_max_abs_err"] < 1e-5
             and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["live_mesh_llm_noble_models"] == 3
             and SWEEP_LEDGER["stage12_noble_wave9_nssa_gpu_3backend_mla_absorption_gen55_and_gb10"]["failed_systemd_units"] == 0
+        ),
+        "stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56_verified": (
+            SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["tcb_hygiene_gates_passed"] == 20
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["lean435_section18_theorems"] == 3
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["nssa_gpu_production_shaders"] == 28
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["nfat_v3_spirv_total_shaders"] == 53
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["metal_nfat_v3_total_shaders"] == 29
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["lms_pinned_metal_nfat_match"]
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["khronos_spirv_val_nfat_53_shaders_pass"]
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["gxx16_strict_cpp17_werror_msl31_shaders_passed"] == 29
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["gb10_ptxas_sm121a_kernels_passed"] == 29
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["gb10_live_arch11_max_abs_err"] < 1e-5
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["gb10_live_arch40_max_abs_err"] < 1e-4
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["gb10_live_arch43_max_abs_err"] < 1e-5
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["m2_ultra_verify_metal_bundle_amx_wx_executed"]
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["m2_ultra_verify_metal_bundle_amx_err"] == 0
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["m2_ultra_verify_metal_bundle_tamper_rejected"]
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["m2_ultra_qwen3_4b_parity_b1_and_radix"]
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["m2_ultra_deepseek_v2_lite_parity_b1_and_radix"]
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["m2_ultra_qwen3_coder_30b_parity_b1_and_radix"]
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["live_forgery_1byte_http_status"] == 403
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["live_mesh_llm_noble_models"] == 3
+            and SWEEP_LEDGER["stage13_noble_metal_100pct_npkg_v3_28of53_nssa_gpu_gen56"]["failed_systemd_units"] == 0
         ),
     }
     passed = all(checks.values())
