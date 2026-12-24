@@ -18,11 +18,11 @@ def _valid_health() -> dict:
         "status": "ok",
         "model_id": "noble/qwen3-4b-4bit",
         "noble_store": {
-            "castore_envelopes_verified": 295,
-            "manifest_blake3": "745829f0315b0a944123d85b0cc0fa1366280d4fac76a6ea62c38a8efbb44bc3",
+            "castore_envelopes_verified": 301,
+            "manifest_blake3": "e0cea2c70b9238b277b4a96091a8ab38e328a8b41610bb564d022f6163d6a73a",
         },
         "attestation": {
-            "fn_nodes_bound_to_nfat": 237,
+            "fn_nodes_bound_to_nfat": 243,
             "composed_fn_chains_admitted": 12,
             "fn_fusions_admitted": 6,
             "lean4_axioms_standard_only": True,
@@ -81,7 +81,7 @@ class NobleGpuAdvisorTests(unittest.TestCase):
 
         res = audit_noble_health(_valid_health())
         self.assertTrue(res["health_passed"])
-        self.assertEqual(res["fn_nodes_bound_to_nfat"], 237)
+        self.assertEqual(res["fn_nodes_bound_to_nfat"], 243)
 
         tampered = _valid_health()
         tampered["attestation"]["lean4_axioms_standard_only"] = False
