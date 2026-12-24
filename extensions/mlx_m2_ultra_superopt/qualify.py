@@ -1040,6 +1040,63 @@ SWEEP_LEDGER = {
         "m2_ultra_gen61_live_ports_ok": 3,
         "failed_systemd_units": 0,
     },
+    "stage19_noble_wave16_universal_live_inference_gen62": {
+        "noble_lang_commit": "43f53c1d",
+        "onix_darwin_commit": "6550a8a",
+        "onix_core_commit": "154cd34c",
+        "onixos_generation": "/nix/store/m6j4l8523xaxp3vv8l8m7xfqm7kcmf7b-onixos-system-britton-mac-pro",
+        "onixos_generation_number": 62,
+        "package_store_path": "/nix/store/c2g3svm5828npxdsd3aw9i2sj34pywbv-onix-noble-qwen3-serve",
+        "package_binary_bytes": 3291776,
+        "net_closure_delta_bytes": 4960,
+        "tcb_hygiene_gates_passed": 21,
+        "tcb_loc_growth": 0,
+        "lean435_vc_cert_passed": True,
+        "khronos_spirv_val_shaders_passed": 58,
+        "gb10_ptxas_sm121a_shaders_passed": 58,
+        "gb10_live_ptx_modules_loaded": 58,
+        "noble_store_manifest_schema": "noble-universal-gpu-store-manifest/v2",
+        "noble_store_manifest_blake3": "07d1e072030a5be7",
+        "noble_store_castore_envelopes_verified": 232,
+        "noble_store_standalone_fn_nodes": 174,
+        "noble_store_composed_fn_chains": 12,
+        "noble_store_fn_fusions_verified": 6,
+        "track16a_live_oversized_chat_prompt_tokens": 6223,
+        "track16a_live_oversized_chat_budget_slots": 4096,
+        "track16a_live_oversized_chat_laps_scored": 3,
+        "track16a_live_oversized_chat_promoted_spans": 6,
+        "track16a_live_oversized_chat_promoted_slots": 192,
+        "track16a_live_oversized_chat_peak_attn_mass": 9.5194,
+        "track16a_live_oversized_chat_overwritten_ring_recall": True,
+        "track16b_m2u_deepseek_v2_lite_b16_baseline_tps": 217.56,
+        "track16b_m2u_deepseek_v2_lite_b16_wave16_tps": 403.67,
+        "track16b_m2u_deepseek_v2_lite_b16_gain_pct": 85.5,
+        "track16b_m2u_deepseek_v2_lite_b16_exact_b1_parity": True,
+        "track16b_m2u_qwen3_coder_30b_b16_baseline_tps": 145.75,
+        "track16b_m2u_qwen3_coder_30b_b16_wave16_tps": 321.18,
+        "track16b_m2u_qwen3_coder_30b_b16_gain_pct": 120.4,
+        "track16b_m2u_qwen3_coder_30b_b16_exact_b1_parity": True,
+        "track16b_gb10_deepseek_v2_lite_b1_tps": 57.84,
+        "track16b_gb10_deepseek_v2_lite_b16_tps": 294.39,
+        "track16b_gb10_deepseek_v2_lite_b16_scaling_x": 5.09,
+        "track16b_gb10_deepseek_v2_lite_b16_exact_b1_parity": True,
+        "track16c_gqa_q4_disagg_gb10_to_m2u_prompt_tokens": 505,
+        "track16c_gqa_q4_disagg_gb10_to_m2u_wire_bytes": 27924480,
+        "track16c_gqa_q4_disagg_gb10_to_m2u_import_ms": 1.11,
+        "track16c_gqa_q4_disagg_gb10_to_m2u_zero_reprefill": True,
+        "track16c_gqa_q4_disagg_gb10_to_m2u_exact_parity": True,
+        "track16c_gqa_q4_disagg_1byte_tamper_http": 403,
+        "track16c_auto_threshold_short_26t_local_routed": False,
+        "track16c_auto_threshold_long_505t_remote_routed": True,
+        "track16c_auto_threshold_long_exact_parity": True,
+        "track16d_live_qwen3_4b_novel_burst8_tps": 142.79,
+        "track16d_live_qwen3_4b_suffix_spec_tps": 177.18,
+        "track16d_live_qwen3_30b_moe_code_tps": 118.02,
+        "track16d_live_deepseek_v2_lite_novel_burst8_tps": 147.30,
+        "track16d_live_deepseek_v2_lite_suffix_spec_tps": 167.39,
+        "m2_ultra_gen62_live_ports_ok": 3,
+        "failed_systemd_units": 0,
+    },
 }
 
 
@@ -1605,6 +1662,36 @@ def main() -> int:
             and SWEEP_LEDGER["stage18_noble_wave15_fusion_silicon_4m_dynamic_disagg_gen61"]["m2_ultra_qwen3_4b_1m_noble_dynamic_pass_pct"] == 100.0
             and SWEEP_LEDGER["stage18_noble_wave15_fusion_silicon_4m_dynamic_disagg_gen61"]["m2_ultra_gen61_live_ports_ok"] == 3
             and SWEEP_LEDGER["stage18_noble_wave15_fusion_silicon_4m_dynamic_disagg_gen61"]["failed_systemd_units"] == 0
+        ),
+        "stage19_noble_wave16_universal_live_inference_gen62_verified": (
+            SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["tcb_hygiene_gates_passed"] == 21
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["tcb_loc_growth"] == 0
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["lean435_vc_cert_passed"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["khronos_spirv_val_shaders_passed"] == 58
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["gb10_ptxas_sm121a_shaders_passed"] == 58
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["gb10_live_ptx_modules_loaded"] == 58
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["noble_store_castore_envelopes_verified"] == 232
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["noble_store_standalone_fn_nodes"] == 174
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16a_live_oversized_chat_prompt_tokens"] > 6000
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16a_live_oversized_chat_laps_scored"] >= 3
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16a_live_oversized_chat_overwritten_ring_recall"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16b_m2u_deepseek_v2_lite_b16_wave16_tps"] > 400.0
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16b_m2u_deepseek_v2_lite_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16b_m2u_qwen3_coder_30b_b16_wave16_tps"] > 320.0
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16b_m2u_qwen3_coder_30b_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16b_gb10_deepseek_v2_lite_b16_tps"] > 290.0
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16b_gb10_deepseek_v2_lite_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16c_gqa_q4_disagg_gb10_to_m2u_zero_reprefill"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16c_gqa_q4_disagg_gb10_to_m2u_exact_parity"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16c_gqa_q4_disagg_1byte_tamper_http"] == 403
+            and not SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16c_auto_threshold_short_26t_local_routed"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16c_auto_threshold_long_505t_remote_routed"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16c_auto_threshold_long_exact_parity"]
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16d_live_qwen3_4b_suffix_spec_tps"] > 170.0
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16d_live_qwen3_30b_moe_code_tps"] > 115.0
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["track16d_live_deepseek_v2_lite_novel_burst8_tps"] > 145.0
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["m2_ultra_gen62_live_ports_ok"] == 3
+            and SWEEP_LEDGER["stage19_noble_wave16_universal_live_inference_gen62"]["failed_systemd_units"] == 0
         ),
     }
     passed = all(checks.values())
