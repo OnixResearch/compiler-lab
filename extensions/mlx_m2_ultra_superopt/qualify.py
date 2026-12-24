@@ -1512,6 +1512,31 @@ SWEEP_LEDGER = {
         "lattice_13node_5lab_5port_gate_passed": True,
         "m2_ultra_gen82_live_ports_ok": 5,
     },
+    "stage29_noble_wave26_full_noble_store_v2_gen85": {
+        "noble_lang_commit": "3f8bdbff0",
+        "onix_darwin_commit": "381d97e",
+        "onix_core_commit": "31be349a",
+        "onixos_generation": "/nix/store/lgp537lzia3lb8ywmxg99lpa0896spsn-onixos-system-britton-mac-pro",
+        "onixos_generation_number": 85,
+        "package_store_path": "/nix/store/kgc0m7y4qy5ha5kx4kvn4v4s122pr3fi-onix-noble-qwen3-serve",
+        "noble_store_manifest_blake3": "626411d3dbc92701829d5a28c00030e1827673be771d47d0134a92f20ac7b796",
+        "noble_store_total_castore_envelopes": 342,
+        "noble_store_code_castore_envelopes": 301,
+        "noble_store_index_contracts_verified": 243,
+        "noble_store_index_by_key_verified": 243,
+        "noble_store_index_recipes_verified": 1,
+        "noble_store_index_slots_verified": 1,
+        "noble_store_index_outputs_verified": 1,
+        "noble_store_model_slots_verified": 5,
+        "noble_store_weights_shards_verified_total": 23,
+        "noble_store_weights_bytes_verified_total": 105858515704,
+        "noble_store_radix_kv_castore_verified": True,
+        "noble_store_p2p_sync_cold_envelopes": 301,
+        "noble_store_p2p_sync_warm_dedup_pct": 100.0,
+        "tcb_rx_ratchet_passed": True,
+        "tcb_rx_compile_fail_forgery_proofs": 3,
+        "m2_ultra_gen85_live_ports_weights_verified": 5,
+    },
 }
 
 
@@ -2380,6 +2405,24 @@ def main() -> int:
             and SWEEP_LEDGER["stage28_noble_wave25_m2_ultra_superopt_gen82"]["fleet_5port_combined_live_http_b16_wall_tps"] > 1425.0
             and SWEEP_LEDGER["stage28_noble_wave25_m2_ultra_superopt_gen82"]["lattice_13node_5lab_5port_gate_passed"]
             and SWEEP_LEDGER["stage28_noble_wave25_m2_ultra_superopt_gen82"]["m2_ultra_gen82_live_ports_ok"] == 5
+        ),
+        "stage29_noble_wave26_full_noble_store_v2_gen85_verified": (
+            SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_total_castore_envelopes"] == 342
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_code_castore_envelopes"] == 301
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_index_contracts_verified"] == 243
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_index_by_key_verified"] == 243
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_index_recipes_verified"] == 1
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_index_slots_verified"] == 1
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_index_outputs_verified"] == 1
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_model_slots_verified"] == 5
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_weights_shards_verified_total"] == 23
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_weights_bytes_verified_total"] > 105_000_000_000
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_radix_kv_castore_verified"]
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_p2p_sync_cold_envelopes"] == 301
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["noble_store_p2p_sync_warm_dedup_pct"] == 100.0
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["tcb_rx_ratchet_passed"]
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["tcb_rx_compile_fail_forgery_proofs"] == 3
+            and SWEEP_LEDGER["stage29_noble_wave26_full_noble_store_v2_gen85"]["m2_ultra_gen85_live_ports_weights_verified"] == 5
         ),
     }
     passed = all(checks.values())
