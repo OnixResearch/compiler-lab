@@ -1144,6 +1144,48 @@ SWEEP_LEDGER = {
         "m2_ultra_gen65_live_ports_ok": 3,
         "failed_systemd_units": 0,
     },
+    "stage21_noble_wave18_hyperopt_gen66": {
+        "noble_lang_commits": ["d9ebc5324", "7031cab2"],
+        "onix_darwin_commit": "c46b381",
+        "onix_core_commit": "dca9ea5a",
+        "onixos_generation": "/nix/store/712j67n7yxmqlmcx3pywrj05qh2qxlmx-onixos-system-britton-mac-pro",
+        "onixos_generation_number": 66,
+        "package_store_path": "/nix/store/shbnmxxsnz40df6bpldrn1qq5622xx2b-onix-noble-qwen3-serve",
+        "noble_store_manifest_blake3": "3cc6a70cd8e8101e",
+        "noble_store_castore_envelopes": 247,
+        "noble_store_fn_nodes": 189,
+        "universal_spirv_slices_spirv_val_pass": 63,
+        "universal_metal_slices_admitted": 63,
+        "universal_ptx_slices_ptxas_sm121a_pass": 63,
+        "nssa_gpu_vc_lean435_pass": 59,
+        "tcb_rx_ratchet_passed": True,
+        "tcb_rx_compile_fail_forgery_proofs": 3,
+        "tcb_noble_npkg_amx_unsafe_count": 0,
+        "tcb_noble_lang_loc_delta": 0,
+        "arch48_v3_zero_sram_24reg_0ulp_bit_exact": True,
+        "m2u_qwen3_4b_fused_qkv_dispatches_saved_per_tok": 72,
+        "m2u_qwen3_4b_live_solo_burst8_tps": 147.69,
+        "m2u_qwen3_4b_live_http_b8_prefill_ms": 719.0,
+        "m2u_qwen3_4b_live_http_b8_agg_decode_tps": 239.68,
+        "m2u_qwen3_coder_30b_fused_qkv_dispatches_saved_per_tok": 96,
+        "m2u_qwen3_coder_30b_solo_burst8_tps": 105.21,
+        "m2u_qwen3_coder_30b_live_solo_suffix_spec_tps": 109.67,
+        "m2u_qwen3_coder_30b_live_http_b8_agg_decode_tps": 275.20,
+        "m2u_qwen3_coder_30b_b16_agg_decode_tps": 315.24,
+        "m2u_qwen3_coder_30b_b16_exact_b1_parity": True,
+        "m2u_deepseek_v2_lite_solo_burst8_tps": 159.08,
+        "m2u_deepseek_v2_lite_live_solo_suffix_spec_tps": 164.89,
+        "m2u_deepseek_v2_lite_b16_agg_decode_tps": 383.02,
+        "m2u_deepseek_v2_lite_b16_exact_b1_parity": True,
+        "gb10_qwen3_4b_baseline_tps": 80.67,
+        "gb10_qwen3_4b_fused_qkv_tps": 83.90,
+        "gb10_qwen3_4b_b8_agg_decode_tps": 263.07,
+        "gb10_qwen3_4b_b16_agg_decode_tps": 441.73,
+        "gb10_ptx_modules_loaded_live": 63,
+        "m2_ultra_gen66_5of5_deterministic_all3_ports": True,
+        "m2_ultra_gen66_live_ports_ok": 3,
+        "failed_systemd_units": 0,
+    },
 }
 
 
@@ -1769,6 +1811,35 @@ def main() -> int:
             and SWEEP_LEDGER["stage20_noble_wave17_inference_leap_gen65"]["track17d_live_sampling_diff_seed_distinct"]
             and SWEEP_LEDGER["stage20_noble_wave17_inference_leap_gen65"]["m2_ultra_gen65_live_ports_ok"] == 3
             and SWEEP_LEDGER["stage20_noble_wave17_inference_leap_gen65"]["failed_systemd_units"] == 0
+        ),
+        "stage21_noble_wave18_hyperopt_gen66_verified": (
+            SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["noble_store_castore_envelopes"] == 247
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["noble_store_fn_nodes"] == 189
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["universal_spirv_slices_spirv_val_pass"] == 63
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["universal_metal_slices_admitted"] == 63
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["universal_ptx_slices_ptxas_sm121a_pass"] == 63
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["nssa_gpu_vc_lean435_pass"] == 59
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["tcb_rx_ratchet_passed"]
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["tcb_rx_compile_fail_forgery_proofs"] == 3
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["tcb_noble_npkg_amx_unsafe_count"] == 0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["tcb_noble_lang_loc_delta"] == 0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["arch48_v3_zero_sram_24reg_0ulp_bit_exact"]
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_qwen3_4b_live_solo_burst8_tps"] > 145.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_qwen3_4b_live_http_b8_prefill_ms"] < 750.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_qwen3_coder_30b_solo_burst8_tps"] > 104.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_qwen3_coder_30b_live_http_b8_agg_decode_tps"] > 270.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_qwen3_coder_30b_b16_agg_decode_tps"] > 310.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_qwen3_coder_30b_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_deepseek_v2_lite_solo_burst8_tps"] > 158.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_deepseek_v2_lite_live_solo_suffix_spec_tps"] > 160.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_deepseek_v2_lite_b16_agg_decode_tps"] > 380.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2u_deepseek_v2_lite_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["gb10_qwen3_4b_fused_qkv_tps"] > 83.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["gb10_qwen3_4b_b16_agg_decode_tps"] > 440.0
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["gb10_ptx_modules_loaded_live"] == 63
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2_ultra_gen66_5of5_deterministic_all3_ports"]
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["m2_ultra_gen66_live_ports_ok"] == 3
+            and SWEEP_LEDGER["stage21_noble_wave18_hyperopt_gen66"]["failed_systemd_units"] == 0
         ),
     }
     passed = all(checks.values())
