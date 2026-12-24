@@ -18,9 +18,9 @@ import sys
 from typing import Any
 
 
-MIN_UNIVERSAL_SHADERS_PER_TARGET = 65
-MIN_UNIVERSAL_FN_NODES = 195
-MIN_CASTORE_ENVELOPES = 253
+MIN_UNIVERSAL_SHADERS_PER_TARGET = 71
+MIN_UNIVERSAL_FN_NODES = 213
+MIN_CASTORE_ENVELOPES = 271
 MIN_FN_CHAINS = 12
 MIN_FN_FUSIONS = 6
 MAX_PROT_EXEC_SITES = 1
@@ -85,7 +85,7 @@ def select_gemm_schedule(
             return KernelSchedule(43, "noble_q4_gemm_batch_uvec4_bf16", 4, 8, 64, 0, 4, 8, False)
         if batch <= 9:
             return KernelSchedule(48, "noble_q4_gemm_batch16_uvec4_bf16_v3", 4, 16, 64, 0, 4, 16, False)
-        if batch <= 31:
+        if batch <= 48:
             return KernelSchedule(69, "noble_coopmat_q4_gemm_b16_32x16x128_v3", 32, 16, 128, 17_408, 32, 16, False)
         return KernelSchedule(53, "noble_coopmat_q4_gemm_64x64x64_8sg_v4", 64, 64, 64, 21_504, 64, 64, False)
     if silicon == "blackwell-gb10":
@@ -108,7 +108,7 @@ def select_gqa_schedule(silicon: str, batch: int, kv_len: int) -> KernelSchedule
             return KernelSchedule(70, "noble_gqa_attn_4h_q4kv_batch_d128", 4, 1, 128, 0, 4, 1, False)
         return KernelSchedule(45, "noble_gqa_attn_flash8_q4kv_batch_d128", 1, 1, 128, 1_024, 1, 1, False)
     if silicon == "blackwell-gb10":
-        if batch >= 32:
+        if batch >= 32 and kv_len >= 512:
             return KernelSchedule(2070, "noble_gqa_attn_4h_q4kv_batch_d128_ptx", 4, 1, 128, 0, 4, 1, True)
         return KernelSchedule(2045, "noble_gqa_attn_flash8_q4kv_batch_d128_ptx", 1, 1, 128, 1_024, 1, 1, True)
     raise ValueError(f"unsupported silicon target `{silicon}`")

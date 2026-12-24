@@ -18,11 +18,11 @@ def _valid_health() -> dict:
         "status": "ok",
         "model_id": "noble/qwen3-4b-4bit",
         "noble_store": {
-            "castore_envelopes_verified": 253,
-            "manifest_blake3": "b73234aeaaf67d894a5c477cd6e6a589c228338d50946f1f54b11bce27b7d257",
+            "castore_envelopes_verified": 271,
+            "manifest_blake3": "6db051cc8682663862f9f018016a41be10c231164ee14db443f52a7eea75bf40",
         },
         "attestation": {
-            "fn_nodes_bound_to_nfat": 195,
+            "fn_nodes_bound_to_nfat": 213,
             "composed_fn_chains_admitted": 12,
             "fn_fusions_admitted": 6,
             "lean4_axioms_standard_only": True,
@@ -45,6 +45,7 @@ class NobleGpuAdvisorTests(unittest.TestCase):
     def test_m2_ultra_and_gb10_gemm_schedules(self) -> None:
         self.assertEqual(select_gemm_schedule("m2-ultra", 1).arch_id, 42)
         self.assertEqual(select_gemm_schedule("m2-ultra", 16).arch_id, 69)
+        self.assertEqual(select_gemm_schedule("m2-ultra", 32).arch_id, 69)
         self.assertEqual(select_gemm_schedule("m2-ultra", 64).arch_id, 53)
         self.assertEqual(select_gemm_schedule("m2-ultra", 64).grid_n_div, 64)
         self.assertEqual(select_gemm_schedule("blackwell-gb10", 1, is_lm_head=False).arch_id, 2017)
@@ -56,7 +57,8 @@ class NobleGpuAdvisorTests(unittest.TestCase):
         self.assertEqual(select_gqa_schedule("m2-ultra", 32, 256).arch_id, 45)
         self.assertEqual(select_gqa_schedule("m2-ultra", 32, 512).arch_id, 70)
         self.assertEqual(select_gqa_schedule("blackwell-gb10", 16, 1024).arch_id, 2045)
-        self.assertEqual(select_gqa_schedule("blackwell-gb10", 32, 128).arch_id, 2070)
+        self.assertEqual(select_gqa_schedule("blackwell-gb10", 32, 128).arch_id, 2045)
+        self.assertEqual(select_gqa_schedule("blackwell-gb10", 32, 512).arch_id, 2070)
 
     def test_ptx_readonly_buffer_classification(self) -> None:
         res = classify_ptx_readonly_buffers(7, {5})
@@ -79,7 +81,7 @@ class NobleGpuAdvisorTests(unittest.TestCase):
 
         res = audit_noble_health(_valid_health())
         self.assertTrue(res["health_passed"])
-        self.assertEqual(res["fn_nodes_bound_to_nfat"], 195)
+        self.assertEqual(res["fn_nodes_bound_to_nfat"], 213)
 
         tampered = _valid_health()
         tampered["attestation"]["lean4_axioms_standard_only"] = False
