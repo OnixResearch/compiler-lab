@@ -1227,6 +1227,57 @@ SWEEP_LEDGER = {
         "m2_ultra_gen67_live_ports_ok": 3,
         "failed_systemd_units": 0,
     },
+    "stage23_noble_wave20_prefill_gqa4h_gb10_gen68": {
+        "noble_lang_commit": "ba1ad312",
+        "onix_darwin_commit": "bcb7473",
+        "onix_core_commit": "acdd1104",
+        "onixos_generation": "/nix/store/lijhl9zxvywkshj7pc254blh10d5l94y-onixos-system-britton-mac-pro",
+        "onixos_generation_number": 68,
+        "package_store_path": "/nix/store/hf3r7gpdhwp1xv08ar6d06yp6jr2pka2-onix-noble-qwen3-serve",
+        "noble_store_manifest_blake3": "b73234aeaaf67d894a5c477cd6e6a589c228338d50946f1f54b11bce27b7d257",
+        "noble_store_castore_envelopes": 253,
+        "noble_store_fn_nodes": 195,
+        "noble_store_fn_chains": 12,
+        "noble_store_fn_fusions": 6,
+        "universal_spirv_slices_spirv_val_pass": 65,
+        "universal_metal_slices_admitted": 65,
+        "universal_ptx_slices_ptxas_sm121a_pass": 65,
+        "tcb_rx_ratchet_passed": True,
+        "tcb_rx_compile_fail_forgery_proofs": 3,
+        "tcb_noble_npkg_amx_unsafe_count": 0,
+        "tcb_noble_lang_loc_delta": 0,
+        "arch53_v4_tile_shape": "64N x 64B x 64K 8-SG (256T) uvec2 W + stride=68 + FP16 dequant, unified (N/64, B/64) grid",
+        "arch70_kernel": "noble_gqa_attn_4h_q4kv_batch_d128.nssa.gpu (4-head GQA Q4-KV, 4x fewer KV reads, TV <1e-5 vs arch 45)",
+        "gb10_ptx_ld_global_nc_enabled": True,
+        "m2u_qwen3_4b_prefill_1696t_baseline_ms": 2034.2,
+        "m2u_qwen3_4b_prefill_1696t_wave20_ms": 1788.2,
+        "m2u_qwen3_4b_prefill_1696t_wave20_tps": 948.4,
+        "m2u_qwen3_4b_stream_4096t_baseline_tps": 885.2,
+        "m2u_qwen3_4b_stream_4096t_wave20_tps": 961.2,
+        "m2u_qwen3_4b_stream_4096t_recall_pct": 100.0,
+        "m2u_qwen3_4b_b16_wave20_tps": 401.18,
+        "m2u_qwen3_4b_b16_exact_b1_parity": True,
+        "m2u_qwen3_4b_live_http_b16_wall_tps": 306.44,
+        "m2u_qwen3_coder_30b_b16_wave20_tps": 398.95,
+        "m2u_qwen3_coder_30b_b16_exact_b1_parity": True,
+        "m2u_qwen3_coder_30b_live_http_b16_wall_tps": 281.15,
+        "m2u_deepseek_v2_lite_b16_wave20_tps": 496.11,
+        "m2u_deepseek_v2_lite_b16_exact_b1_parity": True,
+        "m2u_deepseek_v2_lite_live_http_b16_wall_tps": 365.73,
+        "gb10_ptx_modules_loaded_live": 65,
+        "gb10_qwen3_4b_b1_baseline_tps": 83.90,
+        "gb10_qwen3_4b_b1_wave20_tps": 85.16,
+        "gb10_qwen3_4b_prefill_1696t_baseline_ms": 1422.1,
+        "gb10_qwen3_4b_prefill_1696t_wave20_ms": 1306.5,
+        "gb10_qwen3_4b_prefill_1696t_wave20_tps": 1298.1,
+        "gb10_qwen3_4b_stream_4096t_wave20_tps": 1022.8,
+        "gb10_qwen3_4b_stream_4096t_recall_pct": 100.0,
+        "gb10_qwen3_4b_b16_wave20_tps": 441.16,
+        "gb10_qwen3_4b_b16_exact_b1_parity": True,
+        "m2_ultra_gen68_5of5_deterministic_all3_ports": True,
+        "m2_ultra_gen68_live_ports_ok": 3,
+        "failed_systemd_units": 0,
+    },
 }
 
 
@@ -1904,6 +1955,38 @@ def main() -> int:
             and SWEEP_LEDGER["stage22_noble_wave19_coopmat_b16_gen67"]["m2_ultra_gen67_5of5_deterministic_all3_ports"]
             and SWEEP_LEDGER["stage22_noble_wave19_coopmat_b16_gen67"]["m2_ultra_gen67_live_ports_ok"] == 3
             and SWEEP_LEDGER["stage22_noble_wave19_coopmat_b16_gen67"]["failed_systemd_units"] == 0
+        ),
+        "stage23_noble_wave20_prefill_gqa4h_gb10_gen68_verified": (
+            SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["noble_store_castore_envelopes"] == 253
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["noble_store_fn_nodes"] == 195
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["universal_spirv_slices_spirv_val_pass"] == 65
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["universal_metal_slices_admitted"] == 65
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["universal_ptx_slices_ptxas_sm121a_pass"] == 65
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["tcb_rx_ratchet_passed"]
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["tcb_rx_compile_fail_forgery_proofs"] == 3
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["tcb_noble_npkg_amx_unsafe_count"] == 0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["tcb_noble_lang_loc_delta"] == 0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_qwen3_4b_prefill_1696t_wave20_tps"] > 940.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_qwen3_4b_stream_4096t_wave20_tps"] > 955.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_qwen3_4b_stream_4096t_recall_pct"] == 100.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_qwen3_4b_b16_wave20_tps"] > 400.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_qwen3_4b_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_qwen3_4b_live_http_b16_wall_tps"] > 300.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_qwen3_coder_30b_b16_wave20_tps"] > 395.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_qwen3_coder_30b_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_qwen3_coder_30b_live_http_b16_wall_tps"] > 275.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_deepseek_v2_lite_b16_wave20_tps"] > 495.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_deepseek_v2_lite_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2u_deepseek_v2_lite_live_http_b16_wall_tps"] > 360.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["gb10_ptx_modules_loaded_live"] == 65
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["gb10_qwen3_4b_b1_wave20_tps"] > 85.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["gb10_qwen3_4b_prefill_1696t_wave20_tps"] > 1290.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["gb10_qwen3_4b_stream_4096t_wave20_tps"] > 1020.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["gb10_qwen3_4b_b16_wave20_tps"] > 440.0
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["gb10_qwen3_4b_b16_exact_b1_parity"]
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2_ultra_gen68_5of5_deterministic_all3_ports"]
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["m2_ultra_gen68_live_ports_ok"] == 3
+            and SWEEP_LEDGER["stage23_noble_wave20_prefill_gqa4h_gb10_gen68"]["failed_systemd_units"] == 0
         ),
     }
     passed = all(checks.values())
